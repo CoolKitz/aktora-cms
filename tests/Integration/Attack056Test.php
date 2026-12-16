@@ -58,6 +58,9 @@ final class Attack056Test extends AppTestCase
             $this->markTestSkipped('MySQL/MariaDB');
         }
         $this->legacy();
+        // A real older site applied its migrations long before the newer one was installed: without this, on a fast
+        // machine both lists can carry the same dates to the second and look like a copy left by a way back.
+        $this->app->db()->raw()->exec("UPDATE migrations SET applied_at = '2026-01-01 00:00:00'");
         $old = $this->app->config();
         // The newer site: its own configuration with the default prefix, same database.
         $newer = $old;
