@@ -1,0 +1,12 @@
+parameters:
+    level: 6
+    paths:
+        - src
+        - public
+        - migrations
+    tmpDir: .phpstan.cache
+    ignoreErrors:
+        # The WordPress compatibility functions deliberately mirror WordPress' loosely typed signatures.
+        -
+            identifiers: [missingType.iterableValue, missingType.parameter, return.unusedType]
+            path: src/Wp/functions.php

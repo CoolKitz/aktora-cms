@@ -1,0 +1,11 @@
+Copyright (c) 2026-present Mauro Vallotti. Tutti i diritti riservati.
+
+Questi file (logo, icone, mascotte e altri segni distintivi del progetto Aktora) non sono coperti dalla licenza del
+codice. È consentito usarli solo per identificare il progetto Aktora non modificato, secondo le regole di
+TRADEMARK.md. Ogni altro uso, compresa la modifica e l'uso in versioni modificate del software, richiede il permesso
+scritto del titolare.
+
+All rights reserved. These files (logo, icons, mascot and other distinctive signs of the Aktora project) are not
+covered by the licence of the code. They may be used only to identify the unmodified Aktora project, as described in
+TRADEMARK.md. Any other use, including modification and use in modified versions of the software, requires the
+written permission of the holder.

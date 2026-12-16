@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<psalm
+    errorLevel="4"
+    resolveFromConfigFile="true"
+    findUnusedBaselineEntry="true"
+    findUnusedCode="false"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns="https://getpsalm.org/schema/config"
+    xsi:schemaLocation="https://getpsalm.org/schema/config vendor/vimeo/psalm/config.xsd"
+>
+    <projectFiles>
+        <directory name="src" />
+        <directory name="public" />
+        <directory name="migrations" />
+        <ignoreFiles>
+            <directory name="vendor" />
+        </ignoreFiles>
+    </projectFiles>
+    <issueHandlers>
+        <!-- View::render() extracts arrays whose keys are defined in controller code; values are escaped in templates. -->
+        <TaintedExtract>
+            <errorLevel type="suppress">
+                <file name="src/Core/View.php" />
+            </errorLevel>
+        </TaintedExtract>
+        <!-- wp_remote_request() deliberately requests plugin-chosen URLs; destinations are resolved, vetted and pinned. -->
+        <TaintedSSRF>
+            <errorLevel type="suppress">
+                <file name="src/Wp/functions.php" />
+            </errorLevel>
+        </TaintedSSRF>
+    </issueHandlers>
+</psalm>

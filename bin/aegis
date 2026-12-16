@@ -1,0 +1,165 @@
+#!/usr/bin/env php
+<?php
+// SPDX-FileCopyrightText: 2026-present Mauro Vallotti
+// SPDX-License-Identifier: GPL-2.0-or-later
+declare(strict_types=1);
+
+$root = dirname(__DIR__);
+require $root . '/vendor/autoload.php';
+
+use Aegis\Core\App;
+use Aegis\Security\Crypto;
+use Aegis\Users\Roles;
+
+// Inside a closure so that no App object ever sits in $GLOBALS.
+(static function () use ($root): void {
+$argv = $_SERVER['argv'];
+$cmd = $argv[1] ?? 'help';
+
+if ($cmd === 'key') {
+    echo Crypto::generateKey(), PHP_EOL;
+    exit(0);
+}
+
+$config = App::loadConfig($root);
+if ($config === null && $cmd !== 'help') {
+    fwrite(STDERR, "config/config.php non trovato. Esegui l'installer web o copia config.example.php.\n");
+    exit(1);
+}
+$app = new App($config ?? [], $root);
+$app->useTestSession();
+
+switch ($cmd) {
+    case 'migrate':
+        $done = $app->migrator()->migrate();
+        echo $done ? 'Applicate: ' . implode(', ', $done) : 'Nessuna migrazione da applicare', PHP_EOL;
+        break;
+
+    case 'user:create':
+        [$email, $username, $password, $role] = [$argv[2] ?? '', $argv[3] ?? '', $argv[4] ?? '', $argv[5] ?? Roles::ADMIN];
+        $errors = array_merge(
+            \Aegis\Users\UserRepository::validateEmail($email),
+            \Aegis\Users\UserRepository::validateUsername($username),
+            $app->hasher()->validatePolicy($password, $username, $email)
+        );
+        if (!Roles::isValid($role)) {
+            $errors[] = 'Ruolo non valido';
+        }
+        if ($errors) {
+            fwrite(STDERR, implode("\n", $errors) . "\n");
+            exit(1);
+        }
+        $id = $app->users()->create($email, $username, $app->hasher()->hash($password), $role);
+        echo "Utente #$id creato ($role)", PHP_EOL;
+        break;
+
+    case 'user:reset-2fa':
+        $u = $app->users()->findByLogin($argv[2] ?? '');
+        if ($u === null) {
+            fwrite(STDERR, "Utente non trovato\n");
+            exit(1);
+        }
+        $app->auth()->resetTotp((int)$u['id']);
+        echo "2FA azzerata per {$u['username']}", PHP_EOL;
+        $app->runDeferred(); // the email with the passkeys that still sign in
+        break;
+
+    case 'cache:clear':
+        $app->pageCache()->clear();
+        echo 'Cache pagine svuotata', PHP_EOL;
+        break;
+
+    case 'plugin:scan':
+        $slug = $argv[2] ?? '';
+        $scan = $app->plugins()->scan($slug);
+        printf("%s: %d file, %d bloccanti, %d avvisi\n", $slug, $scan['files'], count($scan['blocked']), count($scan['warnings']));
+        foreach ($scan['blocked'] as $b) {
+            echo "  BLOCCATO {$b['file']}:{$b['line']} {$b['message']}\n";
+        }
+        foreach ($scan['warnings'] as $w) {
+            echo "  avviso   {$w['file']}:{$w['line']} {$w['message']}\n";
+        }
+        break;
+
+    case 'plugin:list':
+        foreach ($app->plugins()->discover() as $p) {
+            printf("%-30s %-10s %s\n", $p['slug'], (int)($p['status']['enabled'] ?? 0) ? 'ATTIVO' : 'inattivo', $p['name']);
+        }
+        break;
+
+    case 'plugin:disable':
+        $app->plugins()->disable($argv[2] ?? '');
+        $app->pageCache()->clear();
+        echo "Plugin disattivato\n";
+        break;
+
+    case 'backup:create':
+        $pwd = getenv('AEGIS_BACKUP_PASSWORD') ?: null;
+        $path = $app->backups()->create($pwd, $pwd ? 'download' : 'manuale');
+        echo 'Backup creato: ', $path, PHP_EOL;
+        break;
+
+    case 'backup:restore':
+        $name = basename($argv[2] ?? '');
+        $summary = $app->backups()->restore($name, getenv('AEGIS_BACKUP_PASSWORD') ?: null);
+        printf("Ripristinate %d tabelle (%d righe), %d file\n", $summary['tables'], $summary['rows'], $summary['files']);
+        break;
+
+    case 'maintenance:run':
+        print_r($app->maintenance()->run());
+        break;
+
+    case 'cron':
+    case 'update:tick':
+        // "cron" (every 15 minutes): daily housekeeping when due, the link check, and the automatic updates;
+        // "update:tick": the automatic updates only. Units of work follow one another; after the code swap the
+        // check must run on the new code, so it continues in a new process.
+        if ($cmd === 'cron') {
+            $app->maintenance()->runIfDue();
+            $app->linkChecker()->tickIfDue();
+        }
+        for ($i = 0; $i < 12; $i++) {
+            $did = $app->autoUpdater()->tick();
+            echo $did, PHP_EOL;
+            if ($did === 'swapped' || $did === 'rescue') {
+                passthru(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' update:tick');
+                break;
+            }
+            if (in_array($did, ['idle', 'busy', 'check', 'rescued'], true) || str_starts_with($did, 'step:finish')) {
+                break;
+            }
+        }
+        $app->runDeferred();
+        break;
+
+    case 'links:check':
+        print_r($app->linkChecker()->runAll(isset($argv[2]) && $argv[2] === '--auto' ? 'auto' : 'manual'));
+        $app->runDeferred(); // the email of a weekly-style check
+        break;
+
+    case 'ratelimit:clear':
+        $app->db()->exec('DELETE FROM {rate_limits}');
+        echo 'Rate limit azzerati (sblocca login bloccati)', PHP_EOL;
+        break;
+
+    case 'help':
+    default:
+        echo <<<TXT
+Aegis CLI
+  key                                   genera una app_key
+  migrate                               applica le migrazioni
+  user:create <email> <user> <pass> [role]
+  user:reset-2fa <email|username>
+  cache:clear
+  ratelimit:clear
+  plugin:list | plugin:scan <slug> | plugin:disable <slug>
+  cron                                  ogni 15 minuti: lavori giornalieri, link, aggiornamenti automatici
+  update:tick                           solo gli aggiornamenti automatici
+  backup:create                         (AEGIS_BACKUP_PASSWORD=... per un backup portabile)
+  backup:restore <file.aegisbak>        (file in storage/backups/)
+  maintenance:run                       retention GDPR + backup automatico (per cron giornaliero)
+  links:check [--auto]                  controllo completo dei link (--auto: come quello settimanale, con email)
+
+TXT;
+}
+})();

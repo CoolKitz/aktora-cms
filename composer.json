@@ -1,0 +1,39 @@
+{
+    "name": "aktora/cms",
+    "description": "Aktora - lightweight, security-first CMS for AI-authored websites",
+    "type": "project",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=8.2",
+        "ext-fileinfo": "*",
+        "ext-gd": "*",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "ext-pdo": "*",
+        "ext-sodium": "*",
+        "phpmailer/phpmailer": "^7.2"
+    },
+    "require-dev": {
+        "chillerlan/php-qrcode": "^6.0",
+        "phpstan/phpstan": "^2.3",
+        "phpunit/phpunit": "^11.0",
+        "vimeo/psalm": "^7.6"
+    },
+    "autoload": {
+        "psr-4": {
+            "Aegis\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Aegis\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    },
+    "scripts": {
+        "test": "phpunit"
+    }
+}

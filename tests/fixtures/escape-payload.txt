@@ -1,0 +1,1 @@
+<?php putenv('AEGIS_ESC_TXT=1'); return 'TXT-EXECUTED';
