@@ -9,6 +9,8 @@ La data è quella in cui la versione è stata completata nel codice. Le versioni
 ### Aggiunto
 - Licenza GPL-2.0-or-later (`LICENSE`); regole sul marchio (`TRADEMARK.md`); file `SECURITY.md`, `CONTRIBUTING.md` con DCO, `CODE_OF_CONDUCT.md`, `THIRD-PARTY-NOTICES.md`.
 - Conformità REUSE: ogni file dichiara copyright e licenza; logo, icone e mascotte hanno una licenza riservata.
+- Integrazione continua su GitHub Actions (PHP 8.2–8.5, SQLite e MariaDB, PHPStan, Psalm con analisi taint, editor, REUSE, DCO); rilasci con pacchetto, SHA-256, SBOM CycloneDX e firma Sigstore; OpenSSF Scorecard e Dependabot.
+- `tools/release.php build`: il pacchetto di una versione senza firma né elenco (per la CI).
 - Generatore di codici QR scritto per Aktora per la verifica in due passaggi: il pacchetto non contiene più una libreria esterna per i QR.
 - Identità del prodotto (nome, cartella del marchio, server degli aggiornamenti) in un punto solo del codice.
 

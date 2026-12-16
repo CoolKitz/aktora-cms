@@ -23,6 +23,24 @@ Un sito Aktora si aggiorna dal pannello (Sistema → Aggiornamenti), senza FTP. 
 
 Fonte: `src/Update/Manifest.php`, `src/Update/Package.php`.
 
+## Rilasci su GitHub e firme
+
+Ci sono due firme diverse, con due scopi diversi.
+
+- **Firma degli aggiornamenti (Ed25519)**: è quella di cui si fidano i siti. Chi la possiede può far installare codice a ogni sito collegato. Per questo la chiave privata resta sul computer di chi pubblica (`tools/release.php publish`) e **non entra mai nella CI**: chiunque potesse avviare o modificare un workflow potrebbe firmare un aggiornamento.
+- **Firma Sigstore dei rilasci su GitHub (senza chiavi)**: per ogni tag `v*`, `.github/workflows/release.yml` costruisce il pacchetto (`tools/release.php build`), calcola le impronte SHA-256 (`SHA256SUMS`), genera gli SBOM CycloneDX e firma ogni file con l'identità del workflow (certificato a breve scadenza di Sigstore, registrato nel registro pubblico Rekor). Dimostra solo che quei file sono stati costruiti da quel workflow a partire da quel tag. I siti non la usano.
+
+Il pacchetto del rilascio su GitHub e quello firmato per gli aggiornamenti sono costruiti dallo stesso commit ma in due posti diversi: la loro impronta può differire (date dei file nell'archivio). Per installare a mano vanno bene entrambi.
+
+Verifica di un file del rilascio:
+
+```sh
+cosign verify-blob --bundle aktora-X.Y.Z.zip.sigstore.json \
+  --certificate-identity "https://github.com/CoolKitz/aktora-cms/.github/workflows/release.yml@refs/tags/vX.Y.Z" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com aktora-X.Y.Z.zip
+sha256sum -c SHA256SUMS
+```
+
 ## I passi
 
 Un passo per richiesta, per stare nei limiti di tempo degli hosting condivisi, e mai due insieme:

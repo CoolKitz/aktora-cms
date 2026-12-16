@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026-present Mauro Vallotti
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# Weekly update proposals for the PHP dependencies, the code editor (npm) and the GitHub Actions (kept pinned to a
+# commit hash: Dependabot updates the hash and the version in the comment). Security updates arrive at any time.
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dev-tools:
+        dependency-type: development
+    commit-message:
+      prefix: composer
+
+  - package-ecosystem: npm
+    directory: /resources/editor
+    schedule:
+      interval: weekly
+    groups:
+      codemirror:
+        patterns: ['@codemirror/*', 'codemirror']
+    commit-message:
+      prefix: editor
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci

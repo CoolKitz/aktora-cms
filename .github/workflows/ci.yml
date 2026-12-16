@@ -1,0 +1,167 @@
+# SPDX-FileCopyrightText: 2026-present Mauro Vallotti
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# Checks of every push and pull request: syntax, tests on SQLite and MariaDB for every supported PHP version,
+# static analysis (PHPStan, Psalm with taint analysis), the build of the code editor with its licence notices,
+# REUSE compliance and, on pull requests, the Developer Certificate of Origin (Signed-off-by).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PHP_EXTENSIONS: curl, fileinfo, gd, intl, json, mbstring, pdo, pdo_mysql, pdo_sqlite, sodium, zip
+  # The newest PHP: used by the jobs that do not need the whole matrix.
+  PHP_LATEST: '8.5'
+
+jobs:
+  lint:
+    name: Sintassi PHP (php -l)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: none
+      - name: php -l su tutti i file PHP
+        run: |
+          set -euo pipefail
+          { git ls-files -z -- '*.php'; printf 'bin/aegis\0'; } | xargs -0 -n 1 -P 4 php -l > lint.log || { grep -v '^No syntax errors' lint.log; exit 1; }
+          echo "$(wc -l < lint.log) file controllati"
+
+  tests:
+    name: PHPUnit (PHP ${{ matrix.php }}, ${{ matrix.db }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4', '8.5']
+        db: [sqlite, mariadb]
+    services:
+      mariadb:
+        # Only used by the "mariadb" half of the matrix; the same version as tests/mariadb.sh.
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: ci-only-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          ini-values: memory_limit=1G
+          coverage: none
+          tools: composer:v2
+      - name: Dipendenze (composer.lock)
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: PHPUnit su SQLite
+        if: matrix.db == 'sqlite'
+        run: vendor/bin/phpunit --no-progress --display-deprecations
+      - name: PHPUnit su MariaDB 10.11
+        if: matrix.db == 'mariadb'
+        env:
+          AEGIS_TEST_DB: mysql://root:ci-only-password@127.0.0.1:3306
+        run: vendor/bin/phpunit --no-progress --display-deprecations
+
+  static:
+    name: PHPStan e Psalm (taint)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_LATEST }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: PHPStan
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G --error-format=github
+      - name: Psalm
+        run: vendor/bin/psalm --no-progress --output-format=github --threads=4
+      - name: Psalm, analisi taint
+        run: vendor/bin/psalm --taint-analysis --no-progress --output-format=github --threads=4
+      - name: composer audit
+        run: composer audit --locked
+
+  editor:
+    name: Editor (build e avvisi di licenza)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: resources/editor
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: npm run build
+        run: npm run build
+      - name: Avvisi di licenza presenti per ogni pacchetto nel bundle
+        run: |
+          set -euo pipefail
+          out=../../public/assets/editor.js
+          grep -q '^/\*! Third-party software in this file:' "$out"
+          grep -q 'Permission is hereby granted' "$out"
+          # Every dependency of the lock file that esbuild kept must be named in the notices (build.mjs fails on
+          # a package without LICENSE or with a licence other than MIT; this checks the result really carries them).
+          n=$(grep -c '^ \* .* (MIT): Copyright' "$out")
+          test "$n" -ge 10 || { echo "solo $n avvisi MIT in editor.js"; exit 1; }
+          echo "$n avvisi MIT in editor.js"
+      - name: Il bundle nel repository è quello costruito dai sorgenti
+        working-directory: .
+        run: git diff --exit-code --stat -- public/assets/editor.js
+
+  reuse:
+    name: REUSE (licenze e copyright)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5 # v6.0.0
+
+  dco:
+    name: DCO (Signed-off-by)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Ogni commit della pull request ha la firma DCO del suo autore
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: .github/scripts/dco-check.sh "$BASE" "$HEAD"

@@ -135,7 +135,8 @@ Le migrazioni si applicano da sole alla prima richiesta dopo l'aggiornamento, op
 ## Pull request
 
 - Una modifica per pull request, con una descrizione di cosa cambia e perché.
-- Prove e analisi statica verdi, `reuse lint` compreso.
+- **Prove automatiche**: ogni funzione nuova e ogni correzione arriva con le sue prove in `tests/` (una correzione, con una prova che fallisce senza di essa).
+- Prove e analisi statica verdi, `reuse lint` compreso: la CI (`.github/workflows/ci.yml`) le ripete su PHP 8.2–8.5, SQLite e MariaDB, e controlla la firma DCO di ogni commit.
 - Commit firmati (`git commit -s`).
 - Se la modifica cambia qualcosa che le persone vedono o usano, aggiorna la sezione «Non ancora pubblicato» del `CHANGELOG.md`.
 

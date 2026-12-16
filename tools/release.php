@@ -5,6 +5,7 @@
 //
 //   php tools/release.php keygen                      signing key in ~/.config/aegis/signing.key (once; keep a copy)
 //   php tools/release.php publish preview "Novità…"   builds the package of HEAD and lists it in the channel
+//   php tools/release.php build                       builds the package of HEAD only: no signature, no list (CI)
 //   php tools/release.php promote 0.33.0              lists a preview version in the stable channel too
 //   php tools/release.php refresh                     signs both lists again (they expire after 180 days)
 //   php tools/release.php withdraw 0.33.5             takes a version off both lists (sites that have it keep it)
@@ -99,6 +100,7 @@ function run(string $command): void
 function build(string $root, string $out, string $version): string
 {
     $zipPath = "$out/aegis-updates-data/packages/aegis-$version.zip";
+    @mkdir(dirname($zipPath), 0700, true);
     $tmp = sys_get_temp_dir() . '/aegis-build-' . bin2hex(random_bytes(4));
     mkdir($tmp, 0700, true);
     run('cd ' . escapeshellarg($root) . ' && git archive HEAD bin migrations public src templates composer.json composer.lock .htaccess THIRD-PARTY-NOTICES.md | tar -x -C ' . escapeshellarg($tmp));
@@ -220,6 +222,14 @@ switch ($cmd) {
 
     case 'pubkey':
         echo base64_encode(sodium_crypto_sign_publickey_from_secretkey(secretKey($keyFile))) . "\n";
+        break;
+
+    case 'build':
+        // The package of HEAD only, unsigned and listed nowhere: for the releases on GitHub (CI). The update lists
+        // are signed on the publisher's computer, with the package built there.
+        $version = \Aegis\Core\App::VERSION;
+        $zip = build($root, $out, $version);
+        echo $zip . "\n" . hash_file('sha256', $zip) . "\n";
         break;
 
     case 'publish':
