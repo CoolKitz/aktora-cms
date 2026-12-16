@@ -21,6 +21,8 @@ jobs:
     name: OpenSSF Scorecard
     runs-on: ubuntu-24.04
     permissions:
+      contents: read           # check out the repository (needed while it is private)
+      actions: read            # read the workflows (needed while it is private)
       security-events: write   # upload the results to Code scanning
       id-token: write          # publish the results (public repository only)
     steps:
