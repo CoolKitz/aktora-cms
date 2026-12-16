@@ -72,6 +72,9 @@ final class MediaVariantsTest extends AppTestCase
 
     public function testATagTheBrowserSeesIsNeverRewrittenFromInside(): void
     {
+        if (!class_exists(\Dom\HTMLDocument::class)) {
+            $this->markTestSkipped('Dom\\HTMLDocument (the HTML5 parser of the browsers) arrives with PHP 8.4.');
+        }
         require_once dirname(__DIR__, 2) . '/src/Wp/functions.php';
         $id = $this->photo(1700, 900);
         // Text a plugin may show from a visitor: wp_kses_post lets it through as it is.

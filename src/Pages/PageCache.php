@@ -19,6 +19,8 @@ final class PageCache
             return null;
         }
         if ($ttlMinutes > 0) {
+            // A long process (cron) may have stat()ed the file before: PHP would answer from its stat cache.
+            clearstatcache(true, $file);
             $mtime = @filemtime($file);
             if ($mtime !== false && time() - $mtime > $ttlMinutes * 60) {
                 @unlink($file);

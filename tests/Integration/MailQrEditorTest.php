@@ -33,10 +33,12 @@ final class MailQrEditorTest extends AppTestCase
             $cmd[] = 'reject-auth';
         }
         $this->proc = proc_open($cmd, [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
-        for ($i = 0; $i < 100 && !is_file($portFile); $i++) {
+        // The file may exist before the port is written into it (file_put_contents is not atomic): wait for the number.
+        $port = 0;
+        for ($i = 0; $i < 250 && $port === 0; $i++) {
             usleep(20000);
+            $port = (int)@file_get_contents($portFile);
         }
-        $port = (int)@file_get_contents($portFile);
         $this->assertGreaterThan(0, $port, 'fake SMTP server did not start');
         return $port;
     }

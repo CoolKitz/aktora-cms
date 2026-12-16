@@ -1,5 +1,9 @@
 parameters:
     level: 6
+    # Every supported PHP version (composer.json "platform" is 8.2 only so that the dev tools install everywhere).
+    phpVersion:
+        min: 80200
+        max: 80599
     paths:
         - src
         - public
@@ -10,3 +14,9 @@ parameters:
         -
             identifiers: [missingType.iterableValue, missingType.parameter, return.unusedType]
             path: src/Wp/functions.php
+        # PDO::connect() exists from PHP 8.4 and is called only behind PHP_VERSION_ID >= 80400.
+        -
+            identifier: staticMethod.notFound
+            message: '#^Call to an undefined static method PDO::connect\(\)\.$#'
+            path: src/Core/Database.php
+            count: 1
