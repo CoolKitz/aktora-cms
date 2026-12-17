@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026-present Mauro Vallotti
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Aktora update server: everything goes through index.php; the data folder is never served directly.
+# The rewrite follows the pattern WordPress uses on shared hosting (Ionos included): requests already on index.php
+# stop at once, so the rewrite can never loop.
+Options -Indexes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # Pass the site key header to PHP under CGI/FastCGI as well.
+    RewriteCond %{HTTP:X-Aktora-Key} .
+    RewriteRule .* - [E=HTTP_X_AKTORA_KEY:%{HTTP:X-Aktora-Key}]
+
+    RewriteRule ^data(/|$) - [F,L]
+    RewriteRule ^index\.php$ - [L]
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule . /index.php [L]
+</IfModule>

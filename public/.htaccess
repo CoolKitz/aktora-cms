@@ -1,0 +1,46 @@
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Pass the Authorization header (MCP bearer tokens) to PHP under CGI/FastCGI, where Apache drops it.
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Base path of this folder as seen in the URL (empty when the domain points here). Rewriting to an absolute
+    # URL path avoids broken relative rewrites on hosts with virtual document roots (e.g. Ionos).
+    RewriteCond %{REQUEST_URI}::$0 ^(/.+)/(.*)::\2$
+    RewriteRule .* - [E=BASE:%1]
+
+    # The update lock and the rescue helpers' leftovers are never served as files.
+    RewriteRule ^\.aktora-updating$ - [F,L]
+
+    # Assets asked for with their version (?v=…) never change: the browser may keep them for a year.
+    RewriteCond %{QUERY_STRING} (^|&)v=[0-9A-Za-z.-]+
+    RewriteRule ^assets/ - [E=AKTORA_VERSIONED:1]
+
+    # Self-hosted fonts never change after being shipped (a font swap ships under a new file name), and pages of
+    # the site reach them straight from CSS (@font-face), without ?v=: cache them for a year regardless.
+    RewriteRule ^assets/fonts/ - [E=AKTORA_VERSIONED:1]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ %{ENV:BASE}/index.php [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always unset X-Powered-By
+</IfModule>
+
+# Static files of the panel and the site: compressed, and kept by the browser (a day; a year for versioned ones),
+# so a page of the panel does not ask for its stylesheet and scripts again every time.
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/css text/javascript application/javascript image/svg+xml application/json text/plain
+</IfModule>
+<IfModule mod_headers.c>
+    <FilesMatch "\.(css|js|mjs|svg|webp|png|jpe?g|gif|ico|woff2?)$">
+        Header set Cache-Control "public, max-age=86400"
+        Header set Cache-Control "public, max-age=31536000, immutable" env=AKTORA_VERSIONED
+        Header set Cache-Control "public, max-age=31536000, immutable" env=REDIRECT_AKTORA_VERSIONED
+    </FilesMatch>
+</IfModule>

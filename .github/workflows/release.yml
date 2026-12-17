@@ -1,0 +1,109 @@
+# SPDX-FileCopyrightText: 2026-present Mauro Vallotti
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# A GitHub release for every tag v*: the package of the tag (tools/release.php build), its SHA-256, the SBOMs
+# (CycloneDX: PHP dependencies of the package, npm dependencies of the code editor) and a keyless Sigstore
+# signature of each file, made with the identity of this workflow.
+#
+# Not here, on purpose: the Ed25519 key that signs the update lists the sites trust (tools/release.php publish).
+# It stays on the publisher's computer: whoever can run or change a workflow could otherwise sign an update that
+# every site installs. The Sigstore signatures only prove that these files were built by this workflow from this tag.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Pacchetto, SHA-256, SBOM e firma
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # create the release and upload its files
+      id-token: write   # Sigstore keyless signature (OIDC identity of this workflow)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          extensions: curl, fileinfo, gd, intl, mbstring, pdo, pdo_sqlite, sodium, zip
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Il tag corrisponde alla versione nel codice
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          v=$(php -r 'preg_match("/VERSION = \x27([^\x27]+)\x27/", file_get_contents("src/Core/App.php"), $m); echo $m[1];')
+          test "$TAG" = "v$v" || { echo "::error::il tag $TAG non corrisponde ad App::VERSION $v"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Pacchetto (tools/release.php build)
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          composer install --no-interaction --no-progress --prefer-dist
+          AKTORA_UPDATES_DIR="$RUNNER_TEMP/updates" php tools/release.php build
+          mkdir dist
+          cp "$RUNNER_TEMP/updates/aktora-updates-data/packages/aktora-$V.zip" "dist/aktora-$V.zip"
+
+      - name: SBOM delle dipendenze PHP (CycloneDX, solo quelle nel pacchetto)
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          composer global config --no-interaction allow-plugins.cyclonedx/cyclonedx-php-composer true
+          composer global require --no-interaction --no-progress cyclonedx/cyclonedx-php-composer:7.0.0
+          composer CycloneDX:make-sbom --omit=dev --output-reproducible --output-format=JSON --output-file="dist/aktora-$V.php.cdx.json"
+
+      - name: SBOM dell'editor (npm sbom, CycloneDX)
+        working-directory: resources/editor
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm sbom --sbom-format=cyclonedx > "../../dist/aktora-$V.editor.cdx.json"
+
+      - name: SHA-256
+        working-directory: dist
+        run: sha256sum -- * | tee SHA256SUMS
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Firma Sigstore senza chiavi di ogni file
+        working-directory: dist
+        run: |
+          set -euo pipefail
+          for f in *; do cosign sign-blob --yes --bundle "$f.sigstore.json" "$f" > /dev/null; done
+          ls -l
+
+      - name: Release su GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<EOF
+          Aktora $V. Cosa cambia: CHANGELOG.md.
+
+          - \`aktora-$V.zip\`: il pacchetto (codice e dipendenze di produzione), da caricare via FTP; i siti già installati si aggiornano dal pannello.
+          - \`SHA256SUMS\`: impronte SHA-256 dei file.
+          - \`*.cdx.json\`: SBOM CycloneDX (dipendenze PHP del pacchetto, dipendenze dell'editor).
+          - \`*.sigstore.json\`: firma Sigstore di ogni file, fatta da questo workflow. Verifica:
+            \`cosign verify-blob --bundle aktora-$V.zip.sigstore.json --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@refs/tags/$TAG" --certificate-oidc-issuer https://token.actions.githubusercontent.com aktora-$V.zip\`
+
+          Gli aggiornamenti dal pannello usano un'altra firma (Ed25519), fatta fuori da GitHub: vedi docs/aggiornamenti.md.
+          EOF
+          gh release create "$TAG" dist/* --verify-tag --title "Aktora $V" --notes-file notes.md --prerelease

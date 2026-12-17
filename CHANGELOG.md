@@ -1,0 +1,483 @@
+# Novità
+
+Tutte le modifiche importanti di Aktora, dalla più recente. Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e i numeri di versione seguono il [Versionamento Semantico](https://semver.org/lang/it/). Finché la versione è 0.x, Aktora è in beta: anche una versione minore può cambiare il comportamento.
+
+La data è quella in cui la versione è stata completata nel codice. Le versioni arrivano ai siti dai canali di aggiornamento, Anteprima prima e Stabile poi, anche giorni dopo.
+
+## [Non ancora pubblicato]
+
+## [0.57.0] - 2026-12-16
+
+### Modificato
+- **Il prodotto si chiama Aktora**, ovunque: pannello, email, namespace PHP `Aktora\`, tabelle `aktora_…` (le tabelle senza prefisso delle installazioni precedenti e quelle dei plugin vengono rinominate alla prima richiesta), comando `bin/aktora`, intestazioni `X-Aktora-…`, indirizzi `/aktora/…`, classi CSS `.aktora-…`, file del marchio, formato dei backup (`AKTORABK1`, `.aktorabak`), token per l'AI `akt_…`.
+- Dalla versione precedente si passa a questa **via FTP**, non dal pannello: vedi le note di aggiornamento. I backup fatti con le versioni precedenti si ripristinano con quelle.
+- I token per l'AI e i client OAuth già emessi restano validi fino alla 0.58.0.
+
+### Aggiunto
+- Licenza GPL-2.0-or-later (`LICENSE`); regole sul marchio (`TRADEMARK.md`); file `SECURITY.md`, `CONTRIBUTING.md` con DCO, `CODE_OF_CONDUCT.md`, `THIRD-PARTY-NOTICES.md`.
+- Conformità REUSE: ogni file dichiara copyright e licenza; logo, icone e mascotte hanno una licenza riservata.
+- Integrazione continua su GitHub Actions (PHP 8.2–8.5, SQLite e MariaDB, PHPStan, Psalm con analisi taint, editor, REUSE, DCO); rilasci con pacchetto, SHA-256, SBOM CycloneDX e firma Sigstore; OpenSSF Scorecard e Dependabot.
+- `tools/release.php build`: il pacchetto di una versione senza firma né elenco (per la CI).
+- Generatore di codici QR scritto per Aktora per la verifica in due passaggi: il pacchetto non contiene più una libreria esterna per i QR.
+- Identità del prodotto (nome, cartella del marchio, server degli aggiornamenti) in un punto solo del codice.
+
+### Modificato
+- L'editor di codice del pannello riporta gli avvisi di licenza dei pacchetti che contiene.
+- Documentazione pubblica in `docs/`.
+
+## [0.56.0] - 2026-12-15
+
+### Aggiunto
+- Prefisso per tutte le tabelle di Aktora, scelto all'installazione (predefinito `aktora_`): più siti Aktora, o altre applicazioni, possono condividere lo stesso database.
+- Le tabelle dei plugin stanno dentro il prefisso del sito.
+- I backup si ripristinano anche in un'installazione con un prefisso diverso.
+
+### Modificato
+- Le installazioni esistenti prendono il prefisso da sole all'aggiornamento.
+
+### Sicurezza
+- Correzioni da una revisione interna della nuova funzione, prima del rilascio.
+- Aggiornata la libreria per l'invio delle email.
+
+## [0.55.0] - 2026-12-15
+
+### Aggiunto
+- Migrazione guidata: installazione da un backup su un altro hosting e cambio di dominio guidato, con i link aggiornati e i redirect per il vecchio dominio.
+
+### Sicurezza
+- Un sito spostato su un nuovo dominio resta sempre raggiungibile per l'accesso e il cambio di dominio.
+- Correzioni da una revisione interna.
+
+## [0.54.0] - 2026-12-14
+
+### Aggiunto
+- Tabelle dei plugin con un prefisso proprio, separate da quelle di Aktora e di altre applicazioni.
+- Eliminando un plugin si possono eliminare anche i suoi dati.
+
+### Sicurezza
+- Correzioni da una revisione interna.
+
+## [0.53.2] - 2026-12-14
+### Corretto
+- Un aggiornamento dal pannello poteva fermarsi a metà dopo un tentativo precedente non concluso.
+
+## [0.53.1] - 2026-12-14
+### Corretto
+- Il cambio del nome del cookie di sessione interrompeva l'aggiornamento in corso.
+
+## [0.53.0] - 2026-12-14
+### Aggiunto
+- Isolamento tra pagine pubbliche e pannello: il pannello rifiuta le richieste che non arrivano da una persona (Fetch Metadata) e può avere un indirizzo tutto suo.
+### Sicurezza
+- Correzioni da una revisione interna.
+
+## [0.52.1] - 2026-12-14
+### Modificato
+- Le istruzioni per l'AI hanno una scheda propria in Accesso AI.
+
+## [0.52.0] - 2026-12-13
+### Aggiunto
+- Istruzioni pronte per gli assistenti AI (strumento MCP `get_guide`, file scaricabile), con le regole del sito scritte dall'amministratore.
+### Sicurezza
+- Correzioni da una revisione interna.
+
+## [0.51.0] - 2026-12-10
+### Aggiunto
+- I plugin possono avere pagine su indirizzi propri (regole di riscrittura, permesso dedicato).
+### Corretto
+- `exit` e `die` di un plugin non chiudono più la risposta di Aktora.
+### Sicurezza
+- Correzioni da una revisione interna.
+
+## [0.50.2] - 2026-12-10
+### Corretto
+- Le pagine dei plugin nel pannello caricano il loro CSS e JavaScript.
+
+## [0.50.1] - 2026-12-10
+### Corretto
+- La scansione dei plugin non scambia più font e immagini per codice.
+
+## [0.50.0] - 2026-12-10
+### Aggiunto
+- Permessi dei plugin in ambiente chiuso (rete, email, database, pagine pubbliche…), mostrati e approvati all'attivazione e fatti rispettare mentre il plugin gira.
+### Sicurezza
+- Correzioni da una revisione interna.
+
+## [0.49.0] - 2026-12-09
+### Aggiunto
+- Ricerca a testo completo nel database (FULLTEXT su MySQL/MariaDB, FTS5 su SQLite), senza limiti di dimensione.
+
+## [0.48.0] - 2026-12-08
+### Aggiunto
+- Importazione da WordPress collegandosi al sito (API REST, anche con una password per le applicazioni).
+- Rapporto di migrazione in PDF: plugin e loro equivalenti, codice personalizzato, tag di verifica, statistiche, redirect.
+
+## [0.47.0] - 2026-12-07
+### Aggiunto
+- Ruolo Autore: propone modifiche senza pubblicarle.
+### Modificato
+- Solo amministratori ed editor possono scrivere JavaScript nelle pagine.
+
+## [0.46.1] - 2026-12-07
+### Aggiunto
+- Diagnosi degli errori della verifica anti-bot (Turnstile).
+
+## [0.46.0] - 2026-12-07
+### Aggiunto
+- Accesso con un link via email, facoltativo e mai per gli amministratori.
+
+## [0.45.0] - 2026-12-06
+### Aggiunto
+- Copie ridotte delle immagini per ogni dispositivo, cache lunga per i file statici e altre ottimizzazioni della velocità delle pagine.
+
+## [0.44.1] - 2026-12-04
+### Sicurezza
+- Correzioni da una revisione interna sulle proposte e sui frammenti.
+
+## [0.44.0] - 2026-12-04
+### Aggiunto
+- Una proposta non si applica se i frammenti che usa sono cambiati nel frattempo.
+- Anteprime nel pannello con la vista telefono/computer e il tema.
+
+## [0.43.2] - 2026-12-03
+### Corretto
+- Messaggio chiaro quando un file supera il limite di caricamento del server.
+
+## [0.43.1] - 2026-12-03
+### Aggiunto
+- Caricamento di più file insieme e trascinamento nei media.
+
+## [0.43.0] - 2026-12-03
+### Aggiunto
+- Pannello pensato anche per il telefono: menu compatto, campi e pulsanti più grandi, editor adattato.
+
+## [0.42.1] - 2026-12-03
+### Sicurezza
+- Correzioni da una revisione interna sulle email.
+
+## [0.42.0] - 2026-12-03
+### Aggiunto
+- Email in HTML con tema chiaro e scuro automatico.
+
+## [0.41.2] - 2026-12-03
+### Modificato
+- Con l'IP anonimizzato, l'indirizzo di chi invia un modulo è ridotto anche nelle email e nel registro.
+
+## [0.41.1] - 2026-12-02
+### Corretto
+- Le pagine degli aggiornamenti restano raggiungibili anche prima di aggiungere una passkey.
+
+## [0.41.0] - 2026-12-01
+### Aggiunto
+- Passkey: obbligatorie per gli amministratori, facoltative per gli altri; più passkey per persona, recupero.
+
+## [0.40.0] - 2026-12-01
+### Aggiunto
+- «Dove è usato» per ogni file dei media e sostituzione di un file mantenendo l'indirizzo.
+
+## [0.39.0] - 2026-11-30
+### Aggiunto
+- Cartelle dei media.
+
+## [0.38.0] - 2026-11-30
+### Aggiunto
+- Anteprima dal vivo nell'editor di pagine e frammenti.
+
+## [0.37.0] - 2026-11-30
+### Modificato
+- Pannello a tutta larghezza sugli schermi grandi.
+
+## [0.36.1] - 2026-11-30
+### Corretto
+- La modalità Hub mostra la versione aggiornata subito dopo un aggiornamento.
+
+## [0.36.0] - 2026-11-30
+### Aggiunto
+- Modalità Hub, seconda parte: gestione delle chiavi dei siti e «Aggiorna ora» per sito o per tutti.
+
+## [0.35.5] - 2026-11-30
+### Modificato
+- Mascotte più visibile sul tema scuro.
+
+## [0.35.4] - 2026-11-30
+### Modificato
+- Mascotte rifatta; compressione e cache dei file statici.
+
+## [0.35.3] - 2026-11-30
+### Aggiunto
+- Mascotte nella pagina di accesso.
+### Corretto
+- Recensioni Google: motivo dei rifiuti e attività senza indirizzo pubblico.
+
+## [0.35.2] - 2026-11-29
+### Corretto
+- La modalità Hub mostra la versione comunicata per ultima.
+
+## [0.35.1] - 2026-11-29
+### Modificato
+- Pagina «Siti collegati» più leggibile.
+
+## [0.35.0] - 2026-11-28
+### Aggiunto
+- Modalità Hub, prima parte: rapporti dei siti, pagina «Siti collegati», email giornaliera dei problemi.
+### Sicurezza
+- Correzioni da una revisione interna.
+
+## [0.34.3] - 2026-11-28
+### Aggiunto
+- Avviso di nuova versione nella dashboard e nel menu.
+
+## [0.34.2] - 2026-11-27
+### Modificato
+- Versione di prova degli aggiornamenti automatici notturni.
+
+## [0.34.1] - 2026-11-27
+### Aggiunto
+- Cron via web per gli hosting senza riga di comando.
+
+## [0.34.0] - 2026-11-26
+### Aggiunto
+- Aggiornamenti automatici delle versioni di correzione di notte, con avvisi email e ritorno indietro automatico.
+
+## [0.33.2] - 2026-11-26
+### Corretto
+- Dopo la conferma della password l'aggiornamento parte da solo.
+
+## [0.33.1] - 2026-11-26
+### Modificato
+- Versione di prova degli aggiornamenti dal pannello.
+
+## [0.33.0] - 2026-11-26
+### Aggiunto
+- Aggiornamenti dal pannello: elenchi firmati (Ed25519), pacchetti controllati, backup prima di ogni aggiornamento, ritorno indietro automatico.
+
+## [0.32.3] - 2026-11-26
+### Corretto
+- Stili in linea rimossi dai template: ora rispettano la Content-Security-Policy del pannello.
+
+## [0.32.2] - 2026-11-26
+### Modificato
+- Tema Vetro: menu e verifica in due passaggi più comodi.
+
+## [0.32.1] - 2026-11-26
+### Modificato
+- Tema Vetro: barre di scorrimento nei colori del tema.
+
+## [0.32.0] - 2026-11-26
+### Aggiunto
+- Temi del pannello Vetro e Lavanda, chiari e scuri, scelti da ogni utente.
+
+## [0.31.0] - 2026-11-26
+### Aggiunto
+- Esportazione delle statistiche in CSV e PDF ed email mensile.
+
+## [0.30.0] - 2026-11-25
+### Aggiunto
+- Content-Security-Policy delle pagine pubbliche costruita da Aktora, con impronte degli script e siti ammessi.
+
+## [0.29.2] - 2026-11-25
+### Corretto
+- La pagina Privacy non funzionava su MySQL/MariaDB. Le prove ora girano anche su MariaDB.
+
+## [0.29.1] - 2026-11-25
+### Corretto
+- Nelle anteprime i link e i moduli non escono più dalla cornice.
+
+## [0.29.0] - 2026-11-25
+### Aggiunto
+- Anteprima dal vivo per il pulsante WhatsApp e la barra avvisi.
+
+## [0.28.3] - 2026-11-25
+### Modificato
+- Menu a tendina del pannello con la loro freccia.
+
+## [0.28.2] - 2026-11-25
+### Corretto
+- Barra di scorrimento superflua nelle schede.
+
+## [0.28.1] - 2026-11-25
+### Corretto
+- Errore su MariaDB nella pagina Strumenti.
+
+## [0.28.0] - 2026-11-25
+### Aggiunto
+- Catalogo degli strumenti con ricerca e filtri, e una pagina per ogni strumento.
+
+## [0.27.0] - 2026-11-24
+### Aggiunto
+- Multilingua: testi per i visitatori in più lingue, home e selettore della lingua, frammenti e moduli per lingua.
+
+## [0.26.1] - 2026-11-24
+### Modificato
+- Menu laterale con i gruppi in schede.
+
+## [0.26.0] - 2026-11-24
+### Aggiunto
+- Controllo dei link rotti e recensioni Google.
+
+## [0.25.2] - 2026-11-24
+### Modificato
+- Nuovo logo e font Outfit.
+
+## [0.25.1] - 2026-11-24
+### Modificato
+- Dopo la conferma della password il modulo si reinvia da solo; le ricerche nel sito entrano nelle statistiche.
+
+## [0.25.0] - 2026-11-24
+### Aggiunto
+- Ricerca nel sito, pagine protette da password, statistiche senza cookie.
+
+## [0.24.0] - 2026-11-24
+### Aggiunto
+- Indice dei contenuti, galleria, slider, video e mappe caricati solo con il consenso.
+
+## [0.23.1] - 2026-11-24
+### Aggiunto
+- Opzioni di aspetto per i pulsanti di contatto e la barra avvisi.
+
+## [0.23.0] - 2026-11-24
+### Aggiunto
+- Pagina Strumenti: duplica pagina, modalità manutenzione, pulsante WhatsApp o chiamata, barra avvisi.
+### Modificato
+- Menu del pannello in gruppi; nuovo logo.
+
+## [0.22.2] - 2026-11-23
+### Corretto
+- I pulsanti di Google nei moduli del pannello.
+
+## [0.22.1] - 2026-11-23
+### Corretto
+- Link di invito e di reimpostazione della password aperti da una webmail.
+
+## [0.22.0] - 2026-11-23
+### Aggiunto
+- Accesso con Google e inviti via email.
+
+## [0.21.0] - 2026-11-23
+### Aggiunto
+- Monitoraggio e pixel (GA4, GTM, Meta, LinkedIn, Clarity) con categorie di consenso.
+
+## [0.20.0] - 2026-11-23
+### Aggiunto
+- Stile del sito: colori e font come variabili CSS, CSS e JavaScript globali, versioni.
+
+## [0.19.1] - 2026-11-23
+### Modificato
+- Pagina Media più comoda.
+
+## [0.19.0] - 2026-11-23
+### Aggiunto
+- Ottimizzazione delle foto, foto HEIC dell'iPhone, cruscotto dello spazio risparmiato.
+
+## [0.18.0] - 2026-11-20
+### Aggiunto
+- Importazione da WordPress dal file di esportazione; elenchi di pagine, blog e feed RSS.
+
+## [0.17.3] - 2026-11-20
+### Corretto
+- La pagina iniziale segue la home quando ne cambia l'indirizzo.
+
+## [0.17.2] - 2026-11-20
+### Corretto
+- I dati di un modulo respinto per la conferma della password ricompaiono dopo la conferma.
+
+## [0.17.1] - 2026-11-20
+### Modificato
+- Conferma della password più diretta.
+
+## [0.17.0] - 2026-11-19
+### Aggiunto
+- Crawler e AI: blocco dei bot AI, `robots.txt` personalizzabile, `llms.txt`, registro dei crawler.
+
+## [0.16.1] - 2026-11-19
+### Modificato
+- Pannello chiaro.
+
+## [0.16.0] - 2026-11-19
+### Aggiunto
+- Sitemap avanzata e IndexNow.
+
+## [0.15.0] - 2026-11-18
+### Aggiunto
+- Esclusione delle pagine dai motori di ricerca e controllo delle pagine (titoli, descrizioni, H1, testi alternativi).
+
+## [0.14.0] - 2026-11-18
+### Aggiunto
+- Gestione della cache delle pagine dal pannello.
+
+## [0.13.1] - 2026-11-18
+### Modificato
+- Pagina Utenti e verifica anti-bot più ordinate.
+
+## [0.13.0] - 2026-11-18
+### Aggiunto
+- Password dimenticata via email.
+
+## [0.12.1] - 2026-11-18
+### Modificato
+- Identità visiva del pannello.
+
+## [0.12.0] - 2026-11-18
+### Aggiunto
+- Redirect e registro degli indirizzi non trovati.
+
+## [0.11.0] - 2026-11-18
+### Aggiunto
+- Condivisione e dati strutturati: canonical, Open Graph, dati JSON-LD della pagina e del sito.
+
+## [0.10.0] - 2026-11-17
+### Aggiunto
+- Pubblicazione e ritiro programmati, fuso orario del sito.
+
+## [0.9.2] - 2026-11-17
+### Modificato
+- Messaggi dei moduli più leggibili.
+
+## [0.9.1] - 2026-11-17
+### Sicurezza
+- Correzioni da una revisione interna.
+
+## [0.9.0] - 2026-11-17
+### Aggiunto
+- Moduli con editor visuale e inserimento automatico.
+
+## [0.8.0] - 2026-11-17
+### Aggiunto
+- Notifica email delle proposte dell'AI.
+
+## [0.7.1] - 2026-11-17
+### Aggiunto
+- Permessi modificabili per le app collegate.
+
+## [0.7.0] - 2026-11-17
+### Aggiunto
+- Inserimento automatico dei frammenti.
+
+## [0.6.0] - 2026-11-17
+### Aggiunto
+- Confronto fra revisioni.
+
+## [0.5.1] - 2026-11-17
+### Aggiunto
+- Permessi dei token modificabili.
+
+## [0.5.0] - 2026-11-17
+### Aggiunto
+- Frammenti riusabili (intestazione, footer, menu).
+
+## [0.4.0] - 2026-11-16
+### Aggiunto
+- OAuth 2.1 per gli assistenti AI collegati da remoto.
+
+## [0.3.1] - 2026-11-16
+### Modificato
+- Nuova grafica del pannello e versione per telefono.
+
+## [0.3.0] - 2026-11-16
+### Aggiunto
+- Accesso per l'AI via MCP, token personali, limiti giornalieri.
+
+## [0.2.0] - 2026-11-16
+### Aggiunto
+- Prima versione: pagine HTML/CSS/JS, moduli, plugin WordPress in ambiente chiuso, backup, privacy, lingue, email, verifica in due passaggi, editor.
+

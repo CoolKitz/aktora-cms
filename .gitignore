@@ -1,0 +1,30 @@
+/vendor/
+/config/config.php
+/storage/media/*
+/storage/cache/*
+/storage/logs/*
+/storage/sessions/*
+/storage/*.sqlite*
+!/storage/.htaccess
+/.phpunit.cache/
+/.phpunit.result.cache
+.DS_Store
+.phpstan.cache/
+/storage/plugins/*
+/storage/plugins-data/*
+/storage/backups/*
+/storage/.restore-*
+/storage/.old-*
+/resources/editor/node_modules/
+
+# Signing keys never belong in the repository (the private key lives in ~/.config/aktora/).
+signing.key
+*.key
+.claude/
+
+# Python bytecode (tools/screenshots)
+__pycache__/
+*.pyc
+
+# Packages built by tools/release.php (AKTORA_UPDATES_DIR not set)
+/build/

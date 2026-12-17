@@ -1,0 +1,106 @@
+<?php
+// SPDX-FileCopyrightText: 2026-present Mauro Vallotti
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Aktora: way back after an update. Written by the updater from the code of the version to restore; puts that code
+// back (phase "code"), then the database as it was just before the update (phase "db", run by a second request so
+// that only the restored code is loaded), and removes itself. Answers only to POST with the secret, until it expires.
+declare(strict_types=1);
+
+(static function (): void {
+    $storage = '__STORAGE__';
+    $root = '__ROOT__';
+    $hash = '__HASH__';
+    $expires = '__EXPIRES__';
+    $items = '__ITEMS__';
+    $dir = $storage . '/updates';
+
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    header('X-Robots-Tag: noindex');
+    $reply = static function (int $code, array $data): void {
+        http_response_code($code);
+        echo json_encode($data, JSON_UNESCAPED_UNICODE);
+    };
+    if (time() > $expires) {
+        @unlink(__FILE__);
+        $reply(410, ['ok' => false, 'message' => 'Il ritorno alla versione precedente è scaduto.']);
+        return;
+    }
+    $secret = $_POST['secret'] ?? null;
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !is_string($secret) || !hash_equals($hash, hash('sha256', $secret))) {
+        $reply(403, ['ok' => false]);
+        return;
+    }
+    $state = json_decode((string)@file_get_contents($dir . '/state.json'), true);
+    if (!is_array($state) || !in_array($state['step'] ?? '', ['swap', 'verify', 'finish', 'rescue', 'rescue-db', 'rollback'], true)) {
+        $reply(409, ['ok' => false, 'message' => 'Non c\'è nessun aggiornamento da annullare.']);
+        return;
+    }
+    @set_time_limit(900);
+    // The same lock as the updater: never together with one of its steps.
+    $lock = fopen($dir . '/step.lock', 'c');
+    if ($lock === false || !flock($lock, LOCK_EX)) {
+        $reply(503, ['ok' => false, 'message' => 'Riprova tra qualche secondo.']);
+        return;
+    }
+    require_once $dir . '/rescue/CodeSwap.php';
+    $codeDone = $dir . '/rescue/code-done';
+
+    if (($_POST['phase'] ?? '') === 'code') {
+        $problems = \Aktora\Update\CodeSwap::restore($root, $dir . '/previous', $items, $dir . '/trash-' . bin2hex(random_bytes(4)));
+        if ($problems !== []) {
+            $reply(500, ['ok' => false, 'message' => 'Non è stato possibile rimettere: ' . implode(', ', $problems) . '. Ricarica la versione precedente via FTP.']);
+            return;
+        }
+        file_put_contents($codeDone, (string)time());
+        $reply(200, ['ok' => true, 'next' => 'db']);
+        return;
+    }
+
+    if (($_POST['phase'] ?? '') === 'db') {
+        // Only once the old code is back: otherwise this would remove the only copy of it.
+        if (!is_file($codeDone)) {
+            $reply(409, ['ok' => false, 'message' => 'Prima va rimesso il codice.']);
+            return;
+        }
+        $backup = (string)($state['backup'] ?? '');
+        $message = 'Versione ' . ($state['from'] ?? '') . ' rimessa, con il database com\'era prima dell\'aggiornamento.';
+        $ok = true;
+        try {
+            require $root . '/vendor/autoload.php';
+            require_once $dir . '/rescue/SchemaSnapshot.php';
+            $app = new \Aktora\Core\App(\Aktora\Core\App::loadConfig($root) ?? [], $root);
+            $schema = \Aktora\Update\SchemaSnapshot::open((string)@file_get_contents($dir . '/schema.json'), (string)($app->config()['app_key'] ?? ''));
+            if ($schema === null) {
+                throw new \RuntimeException('schema.json missing or not sealed by this installation');
+            }
+            \Aktora\Update\SchemaSnapshot::restore($app->db(), $schema['tables'], $schema['added']);
+            // During an update nothing changed meanwhile: tokens and OAuth apps are kept. Back from a finished
+            // update they are revoked, as in any restore.
+            $app->backups()->restore($backup, null, empty($state['revoke']));
+            // The restored settings are those of before the update: the automatic updates must not install this
+            // version again by themselves.
+            $app->settings()->set('update_auto_skip', (string)($state['to'] ?? ''));
+            $app->audit()->record(isset($state['user']) ? (int)$state['user'] : null, 'update.rolledback', 'aktora', (string)($state['from'] ?? ''), '', '', ['from' => $state['to'] ?? '']);
+        } catch (\Throwable $e) {
+            error_log('Aktora rescue, database: ' . $e->getMessage());
+            $ok = false;
+            $message = 'Il codice precedente è a posto, ma il database non è stato ripristinato: ripristina il backup ' . $backup . ' dalla pagina Backup.';
+        }
+        $state['step'] = 'rolledback';
+        $state['message'] = ($state['message'] ?? '') !== '' ? $state['message'] . ' ' . $message : $message;
+        $state['rescue'] = '';
+        $tmp = $dir . '/state.json.' . bin2hex(random_bytes(4));
+        file_put_contents($tmp, (string)json_encode($state, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        rename($tmp, $dir . '/state.json');
+        \Aktora\Update\CodeSwap::rrmdir($dir . '/previous');
+        @unlink($codeDone);
+        \Aktora\Update\CodeSwap::rrmdir($dir . '/staging');
+        @unlink($dir . '/package.zip');
+        @unlink($root . '/public/.aktora-updating');
+        @unlink(__FILE__);
+        $reply($ok ? 200 : 500, ['ok' => $ok, 'message' => $message]);
+        return;
+    }
+    $reply(400, ['ok' => false]);
+})();

@@ -1,0 +1,20 @@
+# Aktora – fallback when the domain points to the project folder instead of /public (typical shared hosting).
+# Preferred setup: point the domain's document root to /public.
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+    # Base path of this folder as seen in the URL (empty when the domain points here).
+    RewriteCond %{REQUEST_URI}::$0 ^(/.+)/(.*)::\2$
+    RewriteRule .* - [E=BASE:%1]
+
+    RewriteRule ^(src|config|storage|templates|migrations|vendor|tests|bin|\.git)(/|$) - [R=404,L]
+    RewriteRule ^(composer\.(json|lock)|phpunit\.xml|psalm\.xml|phpstan\.neon|README\.md|\.gitignore|\.env.*)$ - [R=404,L]
+
+    # Only on the original request, so the internal rewrite cannot loop.
+    RewriteCond %{ENV:REDIRECT_STATUS} ^$
+    RewriteRule ^(.*)$ %{ENV:BASE}/public/$1 [L]
+</IfModule>
