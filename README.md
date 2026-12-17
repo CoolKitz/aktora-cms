@@ -1,5 +1,9 @@
 # Aktora
 
+[![CI](https://github.com/CoolKitz/aktora-cms/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CoolKitz/aktora-cms/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/CoolKitz/aktora-cms/badge)](https://scorecard.dev/viewer/?uri=github.com/CoolKitz/aktora-cms)
+[![Licenza: GPL-2.0-or-later](https://img.shields.io/badge/licenza-GPL--2.0--or--later-blue)](LICENSE)
+
 *[English](README.en.md)*
 
 CMS leggero e attento alla sicurezza per siti scritti in HTML, CSS e JavaScript, anche con l'aiuto di un assistente AI. Si installa via FTP su un normale hosting condiviso.
