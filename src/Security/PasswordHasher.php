@@ -41,7 +41,10 @@ final class PasswordHasher
     {
         static $dummy = null;
         $dummy ??= $this->hash('aktora-dummy-password-for-timing');
-        password_verify($password, $dummy);
+        // The result does not matter: only the time the check takes.
+        if (password_verify($password, $dummy)) {
+            return;
+        }
     }
 
     /** @return list<string> validation errors (empty = valid) */
