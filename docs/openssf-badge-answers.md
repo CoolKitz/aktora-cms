@@ -8,6 +8,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 Bozza delle risposte al questionario di <https://www.bestpractices.dev> per il livello **passing**, da copiare nel modulo a mano. Il modulo lo compila il responsabile del progetto: questo file serve solo a prepararlo.
 
 - **Repository**: <https://github.com/CoolKitz/aktora-cms> (oggi **privato**: diversi criteri si soddisfano solo quando diventa pubblico, segnati qui sotto).
+- **Badge ottenuto**: livello **passing** il 17/12/2026, progetto [18295](https://www.bestpractices.dev/projects/18295) (risposte inserite in inglese nel modulo).
 - **Aggiornato al**: 17/12/2026, versione 0.57.1.
 - **Legenda**: *MUST* = obbligatorio, *SHOULD* = consigliato (se non soddisfatto va spiegato), *SUGGESTED* = facoltativo. Risposte: **Met**, **Unmet**, **N/A**.
 - I percorsi sono relativi alla radice del repository.
