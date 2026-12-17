@@ -57,6 +57,10 @@ final class PluginManager
     /** @return array{slug:string, dir:string, file:string, name:string, version:string, description:string, author:string}|null */
     public function header(string $slug): ?array
     {
+        // The slug becomes a path: checked here too, not only by the callers (routes, scan, the plugins table).
+        if (!self::isValidSlug($slug)) {
+            return null;
+        }
         $dir = $this->pluginsDir . '/' . $slug;
         foreach (glob($dir . '/*.php') ?: [] as $file) {
             $head = (string)file_get_contents($file, false, null, 0, 8192);
