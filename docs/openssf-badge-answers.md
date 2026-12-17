@@ -8,7 +8,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 Bozza delle risposte al questionario di <https://www.bestpractices.dev> per il livello **passing**, da copiare nel modulo a mano. Il modulo lo compila il responsabile del progetto: questo file serve solo a prepararlo.
 
 - **Repository**: <https://github.com/CoolKitz/aktora-cms> (oggi **privato**: diversi criteri si soddisfano solo quando diventa pubblico, segnati qui sotto).
-- **Aggiornato al**: 17/12/2026, versione 0.57.0.
+- **Aggiornato al**: 17/12/2026, versione 0.57.1.
 - **Legenda**: *MUST* = obbligatorio, *SHOULD* = consigliato (se non soddisfatto va spiegato), *SUGGESTED* = facoltativo. Risposte: **Met**, **Unmet**, **N/A**.
 - I percorsi sono relativi alla radice del repository.
 
@@ -24,7 +24,7 @@ Bozza delle risposte al questionario di <https://www.bestpractices.dev> per il l
 | `dynamic_analysis` | SUGGESTED | Nessuno strumento di analisi dinamica automatico (fuzzer, scanner web). Ci sono prove nel browser vero e giri d'attacco manuali con un agente: da descrivere nel modulo. |
 | `crypto_weaknesses` | SHOULD | SHA-1 e MD5 restano dove li impongono standard o compatibilità (TOTP RFC 6238, `wp_hash()` di WordPress, impronte non di sicurezza): da spiegare nel modulo, vedi sotto. |
 
-Con il repository pubblico, gli unici punti ancora aperti sono `version_tags` e `dynamic_analysis` (SUGGESTED, non richiesti per il livello passing). `version_tags` si chiude con il primo tag `v0.57.0`.
+Con il repository pubblico, gli unici punti ancora aperti sono `version_tags` e `dynamic_analysis` (SUGGESTED, non richiesti per il livello passing). `version_tags` si chiude con il primo tag `v0.57.1`.
 
 ## Basi
 

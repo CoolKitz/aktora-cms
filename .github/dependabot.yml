@@ -12,6 +12,12 @@ updates:
     groups:
       dev-tools:
         dependency-type: development
+    ignore:
+      # Psalm 7.39 follows values through the database, but cannot read the {table} names of Database::sql(): every
+      # write would taint every read (about 120 false positives, checked by hand on 17/12/2026). Fixes of 7.6 only,
+      # until a newer Psalm is checked again.
+      - dependency-name: vimeo/psalm
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
     commit-message:
       prefix: composer
 

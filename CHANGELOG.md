@@ -6,6 +6,16 @@ La data è quella in cui la versione è stata completata nel codice. Le versioni
 
 ## [Non ancora pubblicato]
 
+## [0.57.1] - 2026-12-17
+
+### Sicurezza
+- Il nome di un plugin viene controllato anche dove diventa un percorso (`PluginManager::header()`), non solo da chi lo chiama: un nome con `../` arrivato nella tabella dei plugin per altre vie non legge più file fuori dalla cartella dei plugin. Trovato nel giro di verifica dei 229 avvisi di Psalm 7.39 (gli altri sono falsi allarmi, controllati uno per uno).
+
+### Modificato
+- Editor di codice del pannello con CodeMirror commands 6.11.2 e view 6.44.3.
+- README in inglese; la prima risposta alle segnalazioni di sicurezza arriva entro 7 giorni di calendario.
+- I rilasci su GitHub hanno anche l'attestazione di provenienza SLSA del pacchetto; CodeQL controlla i workflow di GitHub Actions.
+
 ## [0.57.0] - 2026-12-16
 
 ### Modificato
