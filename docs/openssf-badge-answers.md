@@ -8,7 +8,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
 Bozza delle risposte al questionario di <https://www.bestpractices.dev> per il livello **passing**, da copiare nel modulo a mano. Il modulo lo compila il responsabile del progetto: questo file serve solo a prepararlo.
 
 - **Repository**: <https://github.com/CoolKitz/aktora-cms> (oggi **privato**: diversi criteri si soddisfano solo quando diventa pubblico, segnati qui sotto).
-- **Aggiornato al**: 16/12/2026, versione 0.56.0.
+- **Aggiornato al**: 17/12/2026, versione 0.57.0.
 - **Legenda**: *MUST* = obbligatorio, *SHOULD* = consigliato (se non soddisfatto va spiegato), *SUGGESTED* = facoltativo. Risposte: **Met**, **Unmet**, **N/A**.
 - I percorsi sono relativi alla radice del repository.
 
@@ -19,13 +19,12 @@ Bozza delle risposte al questionario di <https://www.bestpractices.dev> per il l
 | `repo_public` | MUST | Rendere pubblico il repository. |
 | `discussion` | MUST | Con il repository pubblico bastano le issue di GitHub (ricercabili, con un indirizzo per ogni discussione). |
 | `report_archive` | MUST | Come sopra: l'archivio pubblico delle segnalazioni sono le issue. |
-| `english` | SHOULD | La documentazione è in italiano. Le segnalazioni in inglese sono già accettate (`CONTRIBUTING.md`, `SECURITY.md`); serve almeno un README e una guida all'installazione in inglese, oppure spiegare nel modulo perché no. |
 | `version_tags` | SUGGESTED | Nessun tag di versione nel repository nuovo: il primo `v0.56.0` (o successivo) avvia anche `release.yml`. |
-| `vulnerability_report_response` | MUST | Oggi soddisfatto (nessuna segnalazione). Attenzione: `SECURITY.md` promette la prima risposta entro **14 giorni lavorativi**, mentre il criterio chiede **14 giorni di calendario** in media sugli ultimi 6 mesi. Va rispettato nei fatti (o accorciato il tempo scritto). |
+| `vulnerability_report_response` | MUST | Oggi soddisfatto (nessuna segnalazione). `SECURITY.md` promette la prima risposta entro **7 giorni di calendario**, sotto i 14 chiesti dal criterio: va rispettato nei fatti. |
 | `dynamic_analysis` | SUGGESTED | Nessuno strumento di analisi dinamica automatico (fuzzer, scanner web). Ci sono prove nel browser vero e giri d'attacco manuali con un agente: da descrivere nel modulo. |
 | `crypto_weaknesses` | SHOULD | SHA-1 e MD5 restano dove li impongono standard o compatibilità (TOTP RFC 6238, `wp_hash()` di WordPress, impronte non di sicurezza): da spiegare nel modulo, vedi sotto. |
 
-Con il repository pubblico, gli unici punti ancora aperti sono `english` (SHOULD), `version_tags` e `dynamic_analysis` (SUGGESTED): il livello passing si può ottenere anche senza, perché per SHOULD basta una giustificazione e i SUGGESTED non sono richiesti.
+Con il repository pubblico, gli unici punti ancora aperti sono `version_tags` e `dynamic_analysis` (SUGGESTED, non richiesti per il livello passing). `version_tags` si chiude con il primo tag `v0.57.0`.
 
 ## Basi
 
@@ -42,7 +41,7 @@ Con il repository pubblico, gli unici punti ancora aperti sono `english` (SHOULD
 | `documentation_interface` | MUST | Met | Interfacce esterne: `docs/mcp.md` (strumenti per l'AI), `docs/aggiornamenti.md` (protocollo degli aggiornamenti), `docs/plugin-sandbox.md` (API WordPress disponibili ai plugin), `php bin/aktora` (riga di comando). |
 | `sites_https` | MUST | Met | Repository e rilasci su GitHub (https). |
 | `discussion` | MUST | **Unmet** | Le issue di GitHub, quando il repository sarà pubblico. |
-| `english` | SHOULD | **Unmet** | Documentazione in italiano; identificatori e commenti nel codice in inglese; segnalazioni accettate in inglese (`CONTRIBUTING.md`, `SECURITY.md`). |
+| `english` | SHOULD | Met | `README.en.md`: descrizione, requisiti, installazione, aggiornamenti, sicurezza e come contribuire in inglese; identificatori e commenti nel codice in inglese; segnalazioni accettate in inglese (`CONTRIBUTING.md`, `SECURITY.md`). Il resto di `docs/` è in italiano. |
 | `maintained` | MUST | Met | Sviluppo attivo: `CHANGELOG.md`, commit recenti. |
 
 ## Controllo delle modifiche
@@ -70,7 +69,7 @@ Con il repository pubblico, gli unici punti ancora aperti sono `english` (SHOULD
 | `report_archive` | MUST | **Unmet** | Le issue diventano un archivio pubblico con il repository pubblico. |
 | `vulnerability_report_process` | MUST | Met | `SECURITY.md`. |
 | `vulnerability_report_private` | MUST | Met | `SECURITY.md`: Private Vulnerability Reporting di GitHub (da attivare quando il repository è pubblico) ed email. |
-| `vulnerability_report_response` | MUST | Met | Nessuna segnalazione negli ultimi 6 mesi. Vedi l'attenzione sui 14 giorni nel riepilogo. |
+| `vulnerability_report_response` | MUST | Met | Nessuna segnalazione negli ultimi 6 mesi; `SECURITY.md` promette la prima risposta entro 7 giorni di calendario. |
 
 ## Qualità
 

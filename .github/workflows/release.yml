@@ -3,7 +3,8 @@
 
 # A GitHub release for every tag v*: the package of the tag (tools/release.php build), its SHA-256, the SBOMs
 # (CycloneDX: PHP dependencies of the package, npm dependencies of the code editor) and a keyless Sigstore
-# signature of each file, made with the identity of this workflow.
+# signature of each file, made with the identity of this workflow, and a SLSA build provenance attestation of the
+# package (GitHub artifact attestations: `gh attestation verify aktora-X.Y.Z.zip -R <owner>/<repo>`).
 #
 # Not here, on purpose: the Ed25519 key that signs the update lists the sites trust (tools/release.php publish).
 # It stays on the publisher's computer: whoever can run or change a workflow could otherwise sign an update that
@@ -24,6 +25,7 @@ jobs:
     permissions:
       contents: write   # create the release and upload its files
       id-token: write   # Sigstore keyless signature (OIDC identity of this workflow)
+      attestations: write   # SLSA build provenance of the package
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,6 +90,11 @@ jobs:
           for f in *; do cosign sign-blob --yes --bundle "$f.sigstore.json" "$f" > /dev/null; done
           ls -l
 
+      - name: Provenienza SLSA del pacchetto
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/aktora-${{ steps.version.outputs.version }}.zip
+
       - name: Release su GitHub
         env:
           GH_TOKEN: ${{ github.token }}
@@ -101,6 +108,7 @@ jobs:
           - \`aktora-$V.zip\`: il pacchetto (codice e dipendenze di produzione), da caricare via FTP; i siti già installati si aggiornano dal pannello.
           - \`SHA256SUMS\`: impronte SHA-256 dei file.
           - \`*.cdx.json\`: SBOM CycloneDX (dipendenze PHP del pacchetto, dipendenze dell'editor).
+          - Provenienza SLSA del pacchetto: \`gh attestation verify aktora-$V.zip -R $GITHUB_REPOSITORY\`.
           - \`*.sigstore.json\`: firma Sigstore di ogni file, fatta da questo workflow. Verifica:
             \`cosign verify-blob --bundle aktora-$V.zip.sigstore.json --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@refs/tags/$TAG" --certificate-oidc-issuer https://token.actions.githubusercontent.com aktora-$V.zip\`
 

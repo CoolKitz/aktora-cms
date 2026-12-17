@@ -22,7 +22,7 @@ Aktora è sviluppato da una sola persona. I tempi indicati sono obiettivi, non g
 
 | Passo | Entro |
 |---|---|
-| Conferma di ricezione e prima valutazione (riproducibile? quanto è grave?) | 14 giorni lavorativi |
+| Conferma di ricezione e prima valutazione (riproducibile? quanto è grave?) | 7 giorni di calendario |
 | Correzione pubblicata, gravità alta o critica | 30 giorni dalla conferma |
 | Correzione pubblicata, gravità media o bassa | nella versione successiva, di solito entro 90 giorni |
 

@@ -1,5 +1,7 @@
 # Aktora
 
+*[English](README.en.md)*
+
 CMS leggero e attento alla sicurezza per siti scritti in HTML, CSS e JavaScript, anche con l'aiuto di un assistente AI. Si installa via FTP su un normale hosting condiviso.
 
 - **Pagine fatte di codice**, senza temi né costruttori visuali: ogni pagina ha il suo HTML, CSS, JavaScript e head. Le parti comuni sono frammenti riusabili.
