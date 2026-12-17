@@ -121,7 +121,8 @@ final class PasskeyController extends BaseController
     {
         $user = $this->app->auth()->user() ?? [];
         $passkeys = $this->app->passkeys();
-        if ($this->app->auth()->requiresPasskey((string)$user['role']) && $passkeys->count((int)$user['id']) <= 1) {
+        // Only the last passkey that works here is kept: one made for another address (before the site moved) can go.
+        if ($this->app->auth()->requiresPasskey((string)$user['role']) && $passkeys->worksHere((int)$user['id'], (int)$params['id']) && $passkeys->count((int)$user['id']) <= 1) {
             $this->flash('error', 'Il tuo ruolo richiede una passkey: aggiungine un\'altra prima di rimuovere questa.');
         } elseif ($passkeys->remove($user, (int)$params['id'], $request)) {
             $this->flash('success', 'Passkey rimossa.');
