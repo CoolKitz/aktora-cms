@@ -135,7 +135,7 @@ textarea.code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:
 .btn-danger.armed,.btn-danger.armed:hover{background:var(--err);border-color:var(--err);color:#fff}
 .btn.armed:not(.btn-danger){background:var(--warn);border-color:var(--warn);color:#fff}
 /* A longer confirmation wraps inside the button instead of pushing it out of its row. */
-.btn.armed{white-space:normal;max-width:12rem;line-height:1.25;text-align:center}
+.btn.armed{white-space:normal;max-width:min(100%,20rem);overflow-wrap:anywhere;line-height:1.25;text-align:center}
 .btn-sm{padding:.32rem .7rem;min-height:0;font-size:.84rem}
 .btn-block{width:100%;margin-top:1.4rem}
 .actions{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:1.4rem}

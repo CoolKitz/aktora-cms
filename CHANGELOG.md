@@ -6,6 +6,15 @@ La data è quella in cui la versione è stata completata nel codice. Le versioni
 
 ## [Non ancora pubblicato]
 
+## [0.57.2] - 2026-12-17
+
+### Corretto
+- Dopo un cambio di dominio la passkey del vecchio indirizzo si può togliere: il pannello rifiutava qualunque rimozione quando restava una sola passkey valida sul nuovo indirizzo, anche se quella da togliere non funzionava più. Resta il blocco sull'ultima passkey che funziona.
+- Il pulsante di conferma a due passaggi va a capo dentro i suoi bordi anche con un indirizzo lungo (pagina Cambio di dominio), su computer e telefono.
+
+### Modificato
+- La pagina che risponde a un modulo inviato senza JavaScript è una pagina del sito, come la ricerca: stile del sito, frammenti automatici, una scheda con i colori e i font del sito e il pulsante per tornare indietro. Non viene indicizzata né salvata in cache.
+
 ## [0.57.1] - 2026-12-17
 
 ### Sicurezza

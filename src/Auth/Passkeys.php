@@ -47,6 +47,17 @@ final class Passkeys
         return (int)$this->app->db()->value('SELECT COUNT(*) FROM {passkeys} WHERE user_id = ? AND (rp_id = ? OR (rp_id IS NULL AND 1 = ?))', [$userId, $this->expected($request)[1], $legacy]);
     }
 
+    /** Whether this passkey of the user is one of those count() counts: removing one that does not work here takes nothing away. */
+    public function worksHere(int $userId, int $id): bool
+    {
+        $request = $this->app->request();
+        if ($request === null) {
+            return true;
+        }
+        $legacy = $this->app->panelAddress()->active() ? 0 : 1;
+        return $this->app->db()->value('SELECT id FROM {passkeys} WHERE id = ? AND user_id = ? AND (rp_id = ? OR (rp_id IS NULL AND 1 = ?))', [$id, $userId, $this->expected($request)[1], $legacy]) !== null;
+    }
+
     /** The host the request came to, without port (lower case). */
     public static function rpId(Request $request): string
     {

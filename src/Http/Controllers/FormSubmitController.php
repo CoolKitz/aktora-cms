@@ -149,7 +149,7 @@ final class FormSubmitController extends BaseController
         }
         $referer = $request->header('referer');
         $back = $this->sameSite($request) && is_string($referer) && preg_match('#^https?://#i', $referer) === 1 ? $referer : $this->app->url('/');
-        return Response::html($this->page($message, $back, true));
+        return Response::html($this->page($message, $back, true))->withHeader('Cache-Control', 'no-store')->withHeader('X-Robots-Tag', 'noindex');
     }
 
     /**
@@ -164,7 +164,7 @@ final class FormSubmitController extends BaseController
         $referer = $request->header('referer');
         $back = $this->sameSite($request) && is_string($referer) && preg_match('#^https?://#i', $referer) === 1 ? $referer : $this->app->url('/');
         $text = implode(' ', array_map(fn($k, $v) => ($k === '_form' ? '' : "$k: ") . $v, array_keys($errors), $errors));
-        return Response::html($this->page($text, $back, false), $status);
+        return Response::html($this->page($text, $back, false), $status)->withHeader('Cache-Control', 'no-store')->withHeader('X-Robots-Tag', 'noindex');
     }
 
     /**
@@ -198,13 +198,39 @@ final class FormSubmitController extends BaseController
         return is_string($host) && strtolower($host) === $expected;
     }
 
+    /**
+     * The answer to a form sent without JavaScript: a page of the site (its style, automatic fragments and
+     * tracking, like /cerca) with the outcome in a card that takes the site's colours and fonts when it has them.
+     */
     private function page(string $message, string $back, bool $ok): string
     {
         $e = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $siteName = $this->app->settings()->get('site_name', '');
         $t = $this->app->text();
-        return '<!DOCTYPE html><html lang="' . $e($t->lang()) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . $e($siteName) . '</title>'
-            . '<style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;color:#222;background:#fafafa}.box{max-width:520px;padding:2rem;text-align:center}a{color:#2563eb}</style></head>'
-            . '<body><div class="box"><h1>' . $e($t->t($ok ? 'form.thanks' : 'form.oops')) . '</h1><p>' . $e($message) . '</p><p><a href="' . $e($back) . '">' . $e($t->t('form.back')) . '</a></p></div></body></html>';
+        $title = $t->t($ok ? 'form.thanks' : 'form.oops');
+        $icon = $ok
+            ? '<path d="M5 12.5l4.2 4.2L19 7"/>'
+            : '<path d="M12 7v6"/><path d="M12 16.5v.5"/>';
+        $html = '<main class="aktora-form-result' . ($ok ? '' : ' is-error') . '"><div class="afr-card">'
+            . '<svg class="afr-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' . $icon . '</svg>'
+            . '<h1>' . $e($title) . '</h1><p class="afr-message">' . $e($message) . '</p>'
+            . '<p><a class="afr-back" href="' . $e($back) . '">' . $e($t->t('form.back')) . '</a></p></div></main>';
+        $css = '.aktora-form-result{min-height:70vh;display:grid;place-items:center;padding:3rem 1rem;box-sizing:border-box;font-family:var(--font-testo,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);line-height:1.55}'
+            . '.aktora-form-result .afr-card{width:100%;max-width:34rem;box-sizing:border-box;padding:2.5rem 2rem;text-align:center;border-radius:1.25rem;color:var(--colore-testo,#1a1440);'
+            . 'background:color-mix(in srgb,var(--colore-sfondo,#fff) 88%,var(--colore-primario,#5b31e3) 12%);border:1px solid color-mix(in srgb,var(--colore-primario,#5b31e3) 25%,transparent);box-shadow:0 24px 60px -30px color-mix(in srgb,var(--colore-primario,#5b31e3) 55%,transparent)}'
+            . '.aktora-form-result .afr-icon{width:3.5rem;height:3.5rem;padding:.75rem;box-sizing:border-box;border-radius:50%;color:#fff;background:var(--colore-primario,#5b31e3)}'
+            . '.aktora-form-result.is-error .afr-icon{background:#c0362c}'
+            . '.aktora-form-result h1{margin:1rem 0 .5rem;font-family:var(--font-h1,inherit);font-size:clamp(1.8rem,5vw,2.4rem);line-height:1.15}'
+            . '.aktora-form-result .afr-message{margin:0 0 1.75rem;opacity:.85;overflow-wrap:anywhere}'
+            . '.aktora-form-result .afr-back{display:inline-flex;align-items:center;min-height:2.9rem;padding:0 1.5rem;border-radius:999px;background:var(--colore-primario,#5b31e3);color:#fff;font-weight:600;text-decoration:none}'
+            . '.aktora-form-result .afr-back:hover,.aktora-form-result .afr-back:focus-visible{filter:brightness(1.1)}';
+        $virtual = [
+            'id' => 0, 'slug' => '', 'lang' => $t->lang(), 'html' => $html, 'css' => $css, 'js' => '', 'head' => '',
+            'title' => $title, 'meta_title' => '', 'meta_description' => '', 'no_index' => 1,
+        ];
+        $composer = $this->app->composer();
+        $virtual = $composer->withTracking($composer->withAutomatic($virtual));
+        $virtual['tools_body_end'] = $this->app->tools()->forPage(0, true);
+        $out = $this->app->renderer()->render($virtual, $this->app->settings()->get('site_name', ''), [], $composer->fragmentsFor((string)$virtual['html']));
+        return $this->app->tools()->enhance($out, $virtual);
     }
 }

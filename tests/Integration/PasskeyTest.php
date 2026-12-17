@@ -245,6 +245,14 @@ final class PasskeyTest extends AppTestCase
         $id = (int)$this->app->db()->value('SELECT id FROM {passkeys}');
         $this->post('/admin/passkey/' . $id . '/delete');
         $this->assertSame(1, $this->app->passkeys()->count($admin));
+        // One made for the old address of a site that moved works nowhere here: it can be removed (17/12/2026).
+        $this->app->db()->insert('passkeys', ['user_id' => $admin, 'name' => 'Vecchio dominio', 'cred_hash' => str_repeat('b', 64), 'credential_id' => 'BBBB', 'alg' => -7, 'public_key' => 'k', 'sign_count' => 0, 'created_at' => '2026-12-01 00:00:00', 'rp_id' => 'vecchio.example']);
+        $old = (int)$this->app->db()->value('SELECT id FROM {passkeys} WHERE rp_id = ?', ['vecchio.example']);
+        $this->post('/admin/passkey/' . $old . '/delete');
+        $this->assertNull($this->app->db()->value('SELECT id FROM {passkeys} WHERE id = ?', [$old]), 'the passkey of the old address is gone');
+        $this->assertSame(1, $this->app->passkeys()->count($admin), 'the one that works here stays');
+        $this->post('/admin/passkey/' . $id . '/delete');
+        $this->assertSame(1, $this->app->passkeys()->count($admin), 'and is still the last one: it cannot be removed');
         $editor = $this->createUser(Roles::EDITOR, 'editor');
         $this->app->db()->insert('passkeys', ['user_id' => $editor, 'name' => 'x', 'cred_hash' => str_repeat('a', 64), 'credential_id' => 'AAAA', 'alg' => -7, 'public_key' => 'k', 'sign_count' => 0, 'created_at' => '2026-12-01 00:00:00']);
         $this->assertStringContainsString('Rimuovi le passkey', $this->get('/admin/users/' . $editor . '/edit')->body());
