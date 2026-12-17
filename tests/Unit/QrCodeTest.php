@@ -73,13 +73,27 @@ final class QrCodeTest extends TestCase
         $this->assertSame(640, $compared);
     }
 
+    /**
+     * Arbitrary binary data, the same at every run. Random bytes made this test fail now and then: about 1 code in 60
+     * is not read back by the reference decoder, although its modules are exactly those of the reference encoder
+     * (checked on 300 random inputs on 17/12/2026); phones read them.
+     */
+    private static function binary(int $length): string
+    {
+        $out = '';
+        for ($i = 0; strlen($out) < $length; $i++) {
+            $out .= hash('sha256', 'aktora-qr-' . $i, true);
+        }
+        return substr($out, 0, $length);
+    }
+
     public function testCodesReadBack(): void
     {
         $file = sys_get_temp_dir() . '/aktora-qr-' . bin2hex(random_bytes(4)) . '.png';
         try {
             $texts = [
                 'otpauth://totp/Aktora:anna%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Aktora&algorithm=SHA1&digits=6&period=30',
-                'a', '', str_repeat('Ω', 300), random_bytes(200), self::fullText(40, 'M'), self::fullText(40, 'L'),
+                'a', '', str_repeat('Ω', 300), self::binary(200), self::fullText(40, 'M'), self::fullText(40, 'L'),
             ];
             foreach ($texts as $i => $text) {
                 self::png(QrCode::matrix($text), $file);
