@@ -67,11 +67,20 @@ PHP
         $s->set("update_key", $app->crypto()->encrypt($argv[1]));
         $app->users()->update(1, ["totp_enabled" => 1, "totp_secret" => $app->crypto()->encrypt($argv[2])]);
         $app->pages()->create(["slug" => "home", "title" => "Home", "status" => "published", "html" => "<p>home</p>", "css" => "", "js" => "", "head" => ""], null);
-        // Data of a sandboxed plugin, under the prefix of the starting version (wp_ before 0.54, aeg_ since).
-        $p = $app->db()->value("SELECT name FROM sqlite_master WHERE name = ?", ["wp_options"]) !== null ? "wp_" : "aeg_";
-        $app->db()->insert($p . "options", ["option_name" => "e2e_opt", "option_value" => "j:1", "autoload" => "yes", "plugin" => "e2e"]);
-        $app->db()->exec("CREATE TABLE {$p}e2e_items (id INTEGER)");
-        $app->db()->exec("INSERT INTO {$p}e2e_items (id) VALUES (42)");
+        // Data of a sandboxed plugin, under the prefix of the starting version (wp_ before 0.54, aeg_ since,
+        // {wp_*} = aktora_wp_* since 0.57). The file e2e-prefix keeps the name the tables have in the database.
+        $master = fn(string $n): bool => $app->db()->value("SELECT name FROM sqlite_master WHERE name = ?", [$n]) !== null;
+        if ($master("aktora_wp_options")) {
+            $app->db()->insert("wp_options", ["option_name" => "e2e_opt", "option_value" => "j:1", "autoload" => "yes", "plugin" => "e2e"]);
+            $app->db()->exec("CREATE TABLE {wp_e2e_items} (id INTEGER)");
+            $app->db()->exec("INSERT INTO {wp_e2e_items} (id) VALUES (42)");
+            $p = "aktora_wp_";
+        } else {
+            $p = $master("wp_options") ? "wp_" : "aeg_";
+            $app->db()->insert($p . "options", ["option_name" => "e2e_opt", "option_value" => "j:1", "autoload" => "yes", "plugin" => "e2e"]);
+            $app->db()->exec("CREATE TABLE {$p}e2e_items (id INTEGER)");
+            $app->db()->exec("INSERT INTO {$p}e2e_items (id) VALUES (42)");
+        }
         // Recorded as the table of a plugin, as $wpdb does (since 0.54): only those take the prefix of 0.56.
         if ($p === "aeg_") {
             $app->db()->insert("plugins", ["slug" => "e2e", "name" => "E2E", "enabled" => 0, "updated_at" => "now", "data_tables" => json_encode(["aeg_e2e_items"])]);
@@ -88,7 +97,7 @@ PHP
             $back = $argv[2] === "rollback";
             $p = $back ? file_get_contents($argv[1] . "/storage/e2e-prefix") : "aktora_wp_";
             $tables = $db->query("SELECT name FROM sqlite_master WHERE type = \"table\"")->fetchAll(PDO::FETCH_COLUMN);
-            $core = $back ? ["pages", "users", "migrations"] : ["aktora_pages", "aktora_users", "aktora_migrations"];
+            $core = $back && $p !== "aktora_wp_" ? ["pages", "users", "migrations"] : ["aktora_pages", "aktora_users", "aktora_migrations"];
             // After the way back the renamed copies may stay (the old code does not know them): the next update
             // drops them before moving the tables again. After the update no old name is left.
             $gone = $back ? [] : ["pages", "users", "migrations", "aeg_options", "aeg_e2e_items", "wp_options", "wp_e2e_items"];
