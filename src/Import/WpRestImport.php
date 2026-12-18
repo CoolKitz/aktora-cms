@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Import;
 
 use Aktora\Core\App;
+use Aktora\I18n\PanelText;
 use Aktora\Pages\PageValidator;
 
 /**
@@ -23,6 +24,23 @@ final class WpRestImport
         'redirection' => 'Lettura dei redirect', 'sample' => 'Analisi delle pagine pubbliche', 'prepare' => 'Preparazione del riepilogo',
     ];
     public const SOURCE_LABEL = 'Collegamento al sito (API REST)';
+
+    /** The name of a reading phase in the language of the panel (READ_PHASES stays the list of the phases). */
+    public static function phaseLabel(string $phase): string
+    {
+        return match ($phase) {
+            'pages' => \Aktora\I18n\PanelText::t('Lettura delle pagine'),
+            'posts' => \Aktora\I18n\PanelText::t('Lettura degli articoli'),
+            'blocks' => \Aktora\I18n\PanelText::t('Lettura dei blocchi riutilizzabili'),
+            'thumbs' => \Aktora\I18n\PanelText::t('Lettura delle immagini in evidenza'),
+            'plugins' => \Aktora\I18n\PanelText::t('Lettura dei plugin'),
+            'snippets' => \Aktora\I18n\PanelText::t('Lettura degli snippet di codice'),
+            'redirection' => \Aktora\I18n\PanelText::t('Lettura dei redirect'),
+            'sample' => \Aktora\I18n\PanelText::t('Analisi delle pagine pubbliche'),
+            'prepare' => \Aktora\I18n\PanelText::t('Preparazione del riepilogo'),
+            default => \Aktora\I18n\PanelText::t('In corso'),
+        };
+    }
     /** Exception code of an error worth trying again (the site did not answer in time). */
     public const RETRY = 1;
     private const PER_PAGE = 50;
@@ -46,15 +64,15 @@ final class WpRestImport
     {
         $site = WpRest::siteUrl($address);
         if ($site === null) {
-            return [null, 'Indirizzo del sito non valido: scrivi l\'indirizzo del sito WordPress, per esempio https://www.esempio.it.'];
+            return [null, PanelText::t('Indirizzo del sito non valido: scrivi l\'indirizzo del sito WordPress, per esempio https://www.esempio.it.')];
         }
         $user = trim($user);
         $password = trim($password);
         if (($user === '') !== ($password === '')) {
-            return [null, 'Per leggere anche bozze, plugin e snippet servono sia il nome utente sia la password per le applicazioni; per i soli contenuti pubblicati lasciali vuoti entrambi.'];
+            return [null, PanelText::t('Per leggere anche bozze, plugin e snippet servono sia il nome utente sia la password per le applicazioni; per i soli contenuti pubblicati lasciali vuoti entrambi.')];
         }
         if (str_contains($user, ':') || strlen($user) > 100 || strlen($password) > 200 || preg_match('/[\x00-\x1F\x7F]/', $user . $password) === 1) {
-            return [null, 'Nome utente o password per le applicazioni non validi.'];
+            return [null, PanelText::t('Nome utente o password per le applicazioni non validi.')];
         }
         $auth = $user !== '' ? $user . ':' . $password : null;
         $deadline = microtime(true) + 25.0;
@@ -69,7 +87,7 @@ final class WpRestImport
                 return [null, $error];
             }
             if (!$wpUser['caps']['edit_posts'] && !$wpUser['caps']['edit_pages']) {
-                return [null, 'L\'utente WordPress "' . $wpUser['name'] . '" non può modificare pagine né articoli, quindi non vede le bozze: usa un utente editor o amministratore, oppure lascia vuoti i campi per importare i soli contenuti pubblicati.'];
+                return [null, PanelText::t('L\'utente WordPress "{user}" non può modificare pagine né articoli, quindi non vede le bozze: usa un utente editor o amministratore, oppure lascia vuoti i campi per importare i soli contenuti pubblicati.', ['user' => (string)$wpUser['name']])];
             }
         }
         $base = self::baseUrl((string)($index['home'] ?? ''), $site);
@@ -113,7 +131,7 @@ final class WpRestImport
         if (!($options['auth'] ?? false)) {
             $auth = null; // an import started without a password never sends one, whatever the session holds
         } elseif ($auth === null) {
-            throw new \RuntimeException('La password per le applicazioni non è più disponibile (la sessione in cui è stata scritta è finita): elimina questa importazione e ricollegati al sito.');
+            throw new \RuntimeException(PanelText::t('La password per le applicazioni non è più disponibile (la sessione in cui è stata scritta è finita): elimina questa importazione e ricollegati al sito.'));
         }
         $phase = (string)$job['phase'];
         $page = max(1, (int)($options['read_page'] ?? 1));
@@ -155,7 +173,7 @@ final class WpRestImport
     {
         $options['bytes'] = (int)($options['bytes'] ?? 0) + $bytes;
         if ($options['bytes'] > self::MAX_TOTAL_BYTES) {
-            throw new \RuntimeException('Il sito è troppo grande per un\'importazione sola (più di ' . intdiv(self::MAX_TOTAL_BYTES, 1048576) . ' MB di contenuti): usa il file di esportazione per una parte dei contenuti alla volta.');
+            throw new \RuntimeException(PanelText::t('Il sito è troppo grande per un\'importazione sola (più di {n} MB di contenuti): usa il file di esportazione per una parte dei contenuti alla volta.', ['n' => intdiv(self::MAX_TOTAL_BYTES, 1048576)]));
         }
     }
 
@@ -189,13 +207,16 @@ final class WpRestImport
         }
         if ($error !== null || !is_array($data) || !array_is_list($data)) {
             if ($page === 1 && $type === 'page' && in_array($status, [401, 403, 404], true)) {
-                throw new \RuntimeException('Il sito non lascia leggere le pagine dall\'API REST (' . ($error ?? 'risposta inattesa') . '). Usa il file di esportazione.');
+                throw new \RuntimeException(PanelText::t('Il sito non lascia leggere le pagine dall\'API REST ({error}). Usa il file di esportazione.', ['error' => ($error ?? PanelText::t('risposta inattesa'))]));
             }
             if ($page === 1 && $type === 'post' && in_array($status, [401, 403, 404], true)) {
-                $this->note($options, 'Articoli non letti: ' . ($error ?? 'risposta inattesa') . '.');
+                $this->note($options, PanelText::t('Articoli non letti: {error}.', ['error' => ($error ?? PanelText::t('risposta inattesa'))]));
                 return false;
             }
-            throw new \RuntimeException('Lettura ' . ($type === 'page' ? 'delle pagine' : 'degli articoli') . ' interrotta: ' . ($error ?? 'risposta inattesa') . '. Riprova più tardi, oppure usa il file di esportazione.', $status === 0 || $status >= 500 ? self::RETRY : 0);
+            $vars = ['error' => ($error ?? PanelText::t('risposta inattesa'))];
+            throw new \RuntimeException($type === 'page'
+                ? PanelText::t('Lettura delle pagine interrotta: {error}. Riprova più tardi, oppure usa il file di esportazione.', $vars)
+                : PanelText::t('Lettura degli articoli interrotta: {error}. Riprova più tardi, oppure usa il file di esportazione.', $vars), $status === 0 || $status >= 500 ? self::RETRY : 0);
         }
         $db = $this->app->db();
         $count = (int)$db->value("SELECT COUNT(*) FROM {import_items} WHERE import_id = ? AND kind IN ('page', 'post')", [$id]);
@@ -204,7 +225,7 @@ final class WpRestImport
                 continue;
             }
             if (++$count > WordPressImport::MAX_CONTENT) {
-                throw new \RuntimeException('Troppe pagine e articoli (al massimo ' . WordPressImport::MAX_CONTENT . ').');
+                throw new \RuntimeException(PanelText::t('Troppe pagine e articoli (al massimo {n}).', ['n' => WordPressImport::MAX_CONTENT]));
             }
             $status = is_string($row['status'] ?? null) ? $row['status'] : 'publish';
             $content = self::field($row['content'] ?? '', $edit);
@@ -241,14 +262,14 @@ final class WpRestImport
         [$status, $data, $error] = $this->api($options, $auth)->get('/wp/v2/blocks', ['per_page' => self::PER_PAGE, 'page' => $page, 'context' => 'edit', 'status' => 'publish', '_fields' => 'id,title,content'], $until);
         if ($status === 400 || !is_array($data) || !array_is_list($data)) {
             if ($error !== null && $status !== 400) {
-                $this->note($options, 'Blocchi riutilizzabili non letti (' . $error . '): dove le pagine li usano resteranno vuoti.');
+                $this->note($options, PanelText::t('Blocchi riutilizzabili non letti ({error}): dove le pagine li usano resteranno vuoti.', ['error' => $error]));
             }
             return false;
         }
         $count = (int)$this->app->db()->value("SELECT COUNT(*) FROM {import_items} WHERE import_id = ? AND kind = 'block'", [$id]);
         foreach ($data as $row) {
             if ($count >= self::MAX_BLOCKS) {
-                $this->note($options, 'Blocchi riutilizzabili: letti i primi ' . self::MAX_BLOCKS . '.');
+                $this->note($options, PanelText::t('Blocchi riutilizzabili: letti i primi {n}.', ['n' => self::MAX_BLOCKS]));
                 return false;
             }
             if (is_array($row)) {
@@ -284,7 +305,7 @@ final class WpRestImport
         }
         [, $data, $error] = $this->api($options, $auth)->get('/wp/v2/media', ['include' => implode(',', $chunk), 'per_page' => self::PER_PAGE, '_fields' => 'id,source_url'], $until);
         if ($error !== null || !is_array($data) || !array_is_list($data)) {
-            $this->note($options, 'Alcune immagini in evidenza non sono state trovate (' . ($error ?? 'risposta inattesa') . ').');
+            $this->note($options, PanelText::t('Alcune immagini in evidenza non sono state trovate ({error}).', ['error' => ($error ?? PanelText::t('risposta inattesa'))]));
         } else {
             foreach ($data as $row) {
                 $url = is_array($row) && is_string($row['source_url'] ?? null) ? $row['source_url'] : '';
@@ -306,7 +327,7 @@ final class WpRestImport
         }
         [, $data, $error] = $this->api($options, $auth)->get('/wp/v2/plugins', ['context' => 'view', '_fields' => 'plugin,status,name,version'], $until);
         if ($error !== null || !is_array($data) || !array_is_list($data)) {
-            $this->note($options, 'Elenco dei plugin non letto (' . ($error ?? 'risposta inattesa') . '): i plugin del rapporto sono dedotti dai file che le pagine caricano.');
+            $this->note($options, PanelText::t('Elenco dei plugin non letto ({error}): i plugin del rapporto sono dedotti dai file che le pagine caricano.', ['error' => ($error ?? PanelText::t('risposta inattesa'))]));
             return false;
         }
         foreach (array_slice($data, 0, 300) as $row) {
@@ -362,7 +383,7 @@ final class WpRestImport
         $hash = 'h:' . sha1($css);
         if ((int)$db->value("SELECT COUNT(*) FROM {import_items} WHERE import_id = ? AND kind = 'snippet' AND slug = ?", [$id, $hash]) === 0) {
             $this->spend($options, strlen($css));
-            $this->saveCode($id, 'css', $css, ['title' => 'CSS aggiuntivo dell\'editor del sito', 'slug' => $hash, 'wp_status' => 'active'], ['source' => 'site-editor']);
+            $this->saveCode($id, 'css', $css, ['title' => PanelText::t('CSS aggiuntivo dell\'editor del sito'), 'slug' => $hash, 'wp_status' => 'active'], ['source' => 'site-editor']);
         }
     }
 
@@ -377,7 +398,7 @@ final class WpRestImport
         }
         [, $data, $error] = $this->api($options, $auth)->get('/code-snippets/v1/snippets', ['per_page' => self::PER_PAGE, 'page' => $page], $until);
         if ($error !== null || !is_array($data) || !array_is_list($data)) {
-            $this->note($options, 'Snippet di Code Snippets non letti (' . ($error ?? 'risposta inattesa') . '): serve un utente amministratore.');
+            $this->note($options, PanelText::t('Snippet di Code Snippets non letti ({error}): serve un utente amministratore.', ['error' => ($error ?? PanelText::t('risposta inattesa'))]));
             return false;
         }
         $db = $this->app->db();
@@ -430,7 +451,7 @@ final class WpRestImport
         [, $data, $error] = $this->api($options, $auth)->get('/redirection/v1/redirect', ['per_page' => self::RULES_PER_PAGE, 'page' => $page - 1, 'orderby' => 'id', 'direction' => 'asc'], $until);
         $items = is_array($data) ? ($data['items'] ?? null) : null;
         if ($error !== null || !is_array($items) || !array_is_list($items)) {
-            $this->note($options, 'Redirect di Redirection non letti (' . ($error ?? 'risposta inattesa') . '): serve un utente amministratore.');
+            $this->note($options, PanelText::t('Redirect di Redirection non letti ({error}): serve un utente amministratore.', ['error' => ($error ?? PanelText::t('risposta inattesa'))]));
             return false;
         }
         $db = $this->app->db();
@@ -439,7 +460,7 @@ final class WpRestImport
                 continue;
             }
             if ((int)$db->value("SELECT COUNT(*) FROM {import_items} WHERE import_id = ? AND kind = 'redirect'", [$id]) >= \Aktora\Redirects\Redirects::IMPORT_MAX_ROWS) {
-                $this->note($options, 'Redirect di Redirection: letti i primi ' . \Aktora\Redirects\Redirects::IMPORT_MAX_ROWS . '.');
+                $this->note($options, PanelText::t('Redirect di Redirection: letti i primi {n}.', ['n' => \Aktora\Redirects\Redirects::IMPORT_MAX_ROWS]));
                 return false;
             }
             $source = is_string($row['url'] ?? null) ? $row['url'] : '';
@@ -448,12 +469,12 @@ final class WpRestImport
             $target = is_array($row['action_data'] ?? null) && is_string($row['action_data']['url'] ?? null) ? $row['action_data']['url'] : '';
             $path = (string)(parse_url($source, PHP_URL_PATH) ?? '');
             $reason = match (true) {
-                $path === '' || $path === '/' => ('la home: in ' . \Aktora\Core\Brand::NAME . ' la home è una pagina, non si reindirizza'),
-                ($row['regex'] ?? false) === true => ('espressione regolare: in ' . \Aktora\Core\Brand::NAME . ' ci sono solo redirect esatti e per prefisso'),
-                ($row['match_type'] ?? 'url') !== 'url' => ('dipende da una condizione (accesso, browser, provenienza…), che ' . \Aktora\Core\Brand::NAME . ' non ha'),
-                $action === 'error' && $code !== 410 => 'risposta di errore ' . $code . (': in ' . \Aktora\Core\Brand::NAME . ' basta non avere la pagina'),
-                $action !== 'url' && $action !== 'error' => 'azione "' . WpContent::plain($action, 20) . '" non riproducibile',
-                $action === 'url' && $target === '' => 'senza destinazione',
+                $path === '' || $path === '/' => PanelText::t('la home: in {brand} la home è una pagina, non si reindirizza', ['brand' => \Aktora\Core\Brand::NAME]),
+                ($row['regex'] ?? false) === true => PanelText::t('espressione regolare: in {brand} ci sono solo redirect esatti e per prefisso', ['brand' => \Aktora\Core\Brand::NAME]),
+                ($row['match_type'] ?? 'url') !== 'url' => PanelText::t('dipende da una condizione (accesso, browser, provenienza…), che {brand} non ha', ['brand' => \Aktora\Core\Brand::NAME]),
+                $action === 'error' && $code !== 410 => PanelText::t('risposta di errore {code}: in {brand} basta non avere la pagina', ['code' => $code, 'brand' => \Aktora\Core\Brand::NAME]),
+                $action !== 'url' && $action !== 'error' => PanelText::t('azione "{action}" non riproducibile', ['action' => WpContent::plain($action, 20)]),
+                $action === 'url' && $target === '' => PanelText::t('senza destinazione'),
                 default => null,
             };
             $enabled = ($row['enabled'] ?? true) === true;
@@ -511,7 +532,7 @@ final class WpRestImport
                 }
                 $isCss = $kind === 'customizer';
                 $this->saveCode($id, $isCss ? 'css' : 'js', $text, [
-                    'title' => $isCss ? 'CSS aggiuntivo del tema' : mb_substr($page === 1 ? 'Script nella home' : 'Script nella pagina ' . ($title !== '' ? '"' . $title . '"' : $url), 0, 255),
+                    'title' => $isCss ? PanelText::t('CSS aggiuntivo del tema') : mb_substr($page === 1 ? PanelText::t('Script nella home') : ($title !== '' ? PanelText::t('Script nella pagina "{title}"', ['title' => $title]) : PanelText::t('Script nella pagina {url}', ['url' => $url])), 0, 255),
                     'slug' => 'h:' . $hash, 'wp_status' => 'active', 'link' => mb_substr($url, 0, 1000),
                 ], ['source' => $isCss ? 'customizer' : 'page']);
             }
@@ -535,7 +556,7 @@ final class WpRestImport
         $db = $this->app->db();
         if (!isset($options['preparing'])) {
             if ((int)$db->value("SELECT COUNT(*) FROM {import_items} WHERE import_id = ? AND kind IN ('page', 'post')", [$id]) === 0) {
-                throw new \RuntimeException('Il sito non ha pagine né articoli da importare' . (($options['auth'] ?? false) ? '.' : ' tra quelli pubblicati (per le bozze serve la password per le applicazioni).'));
+                throw new \RuntimeException(($options['auth'] ?? false) ? PanelText::t('Il sito non ha pagine né articoli da importare.') : PanelText::t('Il sito non ha pagine né articoli da importare tra quelli pubblicati (per le bozze serve la password per le applicazioni).'));
             }
             $analysis = (array)json_decode((string)$db->value("SELECT content FROM {import_items} WHERE import_id = ? AND kind = 'report'", [$id]), true);
             $options['language'] = is_string($analysis['lang'] ?? null) ? $analysis['lang'] : 'it';

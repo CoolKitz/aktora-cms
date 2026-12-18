@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Tools;
 
 use Aktora\Core\App;
+use Aktora\I18n\PanelText;
 
 /**
  * "Recensioni Google" (as the WP Google Reviews plugin): rating and up to five reviews of one place from the Places
@@ -185,7 +186,7 @@ final class Reviews
         $c = $this->cached($lang);
         $c['tried_at'] = time();
         if (!self::validPlaceId($placeId) || $key === '') {
-            $c['error'] = 'Manca la chiave API o l\'attività.';
+            $c['error'] = PanelText::t('Manca la chiave API o l\'attività.');
             $this->saveCache($c, $lang);
             return $c['error'];
         }
@@ -194,7 +195,7 @@ final class Reviews
         $error = self::apiError($res);
         $json = $error === '' ? json_decode($res['body'], true) : null;
         if ($error === '' && !is_array($json)) {
-            $error = 'Risposta di Google non leggibile.';
+            $error = PanelText::t('Risposta di Google non leggibile.');
         }
         if (!is_array($json)) {
             $c['error'] = $error;
@@ -220,7 +221,7 @@ final class Reviews
     {
         $query = trim(mb_substr($query, 0, 200));
         if ($query === '' || $key === '') {
-            return [[], 'Scrivi il nome dell\'attività (e la città) e salva prima la chiave API.'];
+            return [[], PanelText::t('Scrivi il nome dell\'attività (e la città) e salva prima la chiave API.')];
         }
         $res = ($this->transport)('POST', self::API . 'places:searchText', [
             'X-Goog-Api-Key' => $key, 'X-Goog-FieldMask' => 'places.id,places.displayName,places.formattedAddress', 'Content-Type' => 'application/json',
@@ -230,23 +231,23 @@ final class Reviews
         $error = self::apiError($res);
         $json = $error === '' ? json_decode($res['body'], true) : null;
         if ($error !== '' || !is_array($json)) {
-            return [[], $error !== '' ? $error : 'Risposta di Google non leggibile.'];
+            return [[], $error !== '' ? $error : PanelText::t('Risposta di Google non leggibile.')];
         }
         $out = [];
         foreach (is_array($json['places'] ?? null) ? array_slice($json['places'], 0, 5) : [] as $p) {
             $id = is_array($p) && is_string($p['id'] ?? null) ? $p['id'] : '';
             if (self::validPlaceId($id)) {
-                $out[] = ['id' => $id, 'name' => self::text($p['displayName']['text'] ?? '', 200), 'address' => self::text($p['formattedAddress'] ?? '', 300) ?: 'Senza indirizzo pubblico (attività a domicilio)'];
+                $out[] = ['id' => $id, 'name' => self::text($p['displayName']['text'] ?? '', 200), 'address' => self::text($p['formattedAddress'] ?? '', 300) ?: PanelText::t('Senza indirizzo pubblico (attività a domicilio)')];
             }
         }
-        return [$out, $out === [] ? 'Nessuna attività trovata con questo nome.' : ''];
+        return [$out, $out === [] ? PanelText::t('Nessuna attività trovata con questo nome.') : ''];
     }
 
     /** @param array{status:int, body:string, error:?string} $res */
     private static function apiError(array $res): string
     {
         if ($res['error'] !== null) {
-            return 'Google non raggiungibile: ' . $res['error'];
+            return PanelText::t('Google non raggiungibile: {error}', ['error' => $res['error']]);
         }
         $msg = '';
         $json = json_decode($res['body'], true);
@@ -264,23 +265,23 @@ final class Reviews
             }
         }
         $why = match ($reason) {
-            'SERVICE_DISABLED' => 'la Places API (New) non è attiva nel progetto Google' . $project . ' della chiave: attivala in Google Cloud Console → API e servizi → Libreria → "Places API (New)" (è diversa dalla vecchia "Places API")',
-            'BILLING_DISABLED' => 'il progetto Google' . $project . ' della chiave non ha la fatturazione attiva: collegalo a un account di fatturazione',
-            'API_KEY_SERVICE_BLOCKED' => 'la chiave ha restrizioni API che non comprendono la Places API (New): aggiungila tra le API consentite della chiave',
-            'API_KEY_HTTP_REFERRER_BLOCKED' => ('la chiave è limitata a dei siti web (referrer HTTP): ' . \Aktora\Core\Brand::NAME . ' chiama Google dal server, quindi serve una chiave senza questa restrizione o limitata per indirizzo IP'),
-            'API_KEY_IP_ADDRESS_BLOCKED' => 'la chiave è limitata ad altri indirizzi IP: aggiungi quello di questo server',
-            'API_KEY_INVALID' => 'la chiave non è valida: ricopiala da Google Cloud Console → API e servizi → Credenziali',
+            'SERVICE_DISABLED' => PanelText::t('Google ha rifiutato la richiesta: la Places API (New) non è attiva nel progetto Google{project} della chiave: attivala in Google Cloud Console → API e servizi → Libreria → "Places API (New)" (è diversa dalla vecchia "Places API").', ['project' => $project]),
+            'BILLING_DISABLED' => PanelText::t('Google ha rifiutato la richiesta: il progetto Google{project} della chiave non ha la fatturazione attiva: collegalo a un account di fatturazione.', ['project' => $project]),
+            'API_KEY_SERVICE_BLOCKED' => PanelText::t('Google ha rifiutato la richiesta: la chiave ha restrizioni API che non comprendono la Places API (New): aggiungila tra le API consentite della chiave.'),
+            'API_KEY_HTTP_REFERRER_BLOCKED' => PanelText::t('Google ha rifiutato la richiesta: la chiave è limitata a dei siti web (referrer HTTP): {brand} chiama Google dal server, quindi serve una chiave senza questa restrizione o limitata per indirizzo IP.', ['brand' => \Aktora\Core\Brand::NAME]),
+            'API_KEY_IP_ADDRESS_BLOCKED' => PanelText::t('Google ha rifiutato la richiesta: la chiave è limitata ad altri indirizzi IP: aggiungi quello di questo server.'),
+            'API_KEY_INVALID' => PanelText::t('Google ha rifiutato la richiesta: la chiave non è valida: ricopiala da Google Cloud Console → API e servizi → Credenziali.'),
             default => '',
         };
         if ($why !== '') {
-            return 'Google ha rifiutato la richiesta: ' . $why . '.';
+            return $why;
         }
         return match (true) {
             $res['status'] === 200 => '',
-            in_array($res['status'], [400, 401, 403], true) => 'Google ha rifiutato la richiesta: controlla la chiave API, che la Places API (New) sia attiva e la fatturazione abilitata' . $msg . '.',
-            $res['status'] === 404 => 'Attività non trovata: scegline un\'altra.',
-            $res['status'] === 429 => 'Quota della Places API superata: si riprova più tardi.',
-            default => 'Errore di Google (' . $res['status'] . ')' . $msg . '.',
+            in_array($res['status'], [400, 401, 403], true) => PanelText::t('Google ha rifiutato la richiesta: controlla la chiave API, che la Places API (New) sia attiva e la fatturazione abilitata{details}.', ['details' => $msg]),
+            $res['status'] === 404 => PanelText::t('Attività non trovata: scegline un\'altra.'),
+            $res['status'] === 429 => PanelText::t('Quota della Places API superata: si riprova più tardi.'),
+            default => PanelText::t('Errore di Google ({status}){details}.', ['status' => $res['status'], 'details' => $msg]),
         };
     }
 

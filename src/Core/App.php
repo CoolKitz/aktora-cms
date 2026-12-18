@@ -94,7 +94,7 @@ use Aktora\Users\UserRepository;
 
 final class App
 {
-    public const VERSION = '0.57.2';
+    public const VERSION = '0.60.0';
 
     /** What a user who must add a passkey may still reach: the page that adds it, the password confirmation, exit. */
     private const PASSKEY_FREE_PATHS = ['/admin/passkey/setup', '/admin/passkey/options', '/admin/passkey', '/admin/logout',
@@ -120,6 +120,42 @@ final class App
     {
         $this->router = new Router();
         $this->registerRoutes();
+    }
+
+    /**
+     * The language of the panel for this request: the signed-in user's choice, otherwise the site's (Impostazioni).
+     * Before installation: ?lang= of the installer, otherwise the browser's.
+     */
+    private function panelLanguage(): string
+    {
+        if (!$this->isInstalled()) {
+            $asked = (string)($this->request?->query['lang'] ?? '');
+            if (\Aktora\I18n\PanelText::isLanguage($asked)) {
+                return $asked;
+            }
+            // English only for a browser that asks for another language first; Italian when it says nothing.
+            $browser = strtolower(trim((string)$this->request?->header('accept-language', '')));
+            return $browser === '' || str_starts_with($browser, 'it') ? 'it' : 'en';
+        }
+        try {
+            // The AI assistant (MCP) speaks the site's language, whoever's token it uses.
+            if ($this->request?->path === '/mcp') {
+                return self::panelLanguageOf(null, $this->settings());
+            }
+            return self::panelLanguageOf($this->auth()->user(), $this->settings());
+        } catch (\Throwable) {
+            return \Aktora\I18n\PanelText::DEFAULT;
+        }
+    }
+
+    /**
+     * The panel language of a user (also for what is sent to them: emails, PDFs): their choice or the site's.
+     * @param array<string,mixed>|null $user
+     */
+    public static function panelLanguageOf(?array $user, Settings $settings): string
+    {
+        $mine = (string)($user['lang'] ?? '');
+        return \Aktora\I18n\PanelText::isLanguage($mine) ? $mine : $settings->get('panel_lang', \Aktora\I18n\PanelText::DEFAULT);
     }
 
     /** @return array<string,mixed>|null */
@@ -685,7 +721,15 @@ final class App
 
     public function view(): View
     {
-        return $this->services['view'] ??= new View($this->rootDir . '/templates');
+        if (!isset($this->services['view'])) {
+            $view = new View($this->rootDir . '/templates');
+            // Texts of the panel in its language: $e($t('Salva')), $th('… {a}link{/a}', ['a' => '<a …>', '/a' => '</a>']).
+            $view->share('t', \Closure::fromCallable([\Aktora\I18n\PanelText::class, 't']));
+            $view->share('th', \Closure::fromCallable([\Aktora\I18n\PanelText::class, 'html']));
+            $this->services['view'] = $view;
+        }
+        /** @var View */
+        return $this->services['view'];
     }
 
     public function migrator(): Migrator
@@ -1011,6 +1055,7 @@ final class App
         $r->get('/admin/profile', [ProfileController::class, 'show'], ['auth' => true]);
         $r->post('/admin/profile/password', [ProfileController::class, 'changePassword'], ['auth' => true]);
         $r->post('/admin/profile/appearance', [ProfileController::class, 'appearance'], ['auth' => true]);
+        $r->post('/admin/profile/language', [ProfileController::class, 'language'], ['auth' => true]);
 
         $r->get('/media/{id:\d+}/{name:[^/]+}', [MediaController::class, 'serve']);
         $r->get('/sitemap.xml', [PublicController::class, 'sitemap']);
@@ -1055,6 +1100,8 @@ final class App
         if (isset($this->services['auth'])) {
             $this->auth()->refresh();
         }
+        // The App that answers the request says the language (not one built along the way, as by the restore).
+        \Aktora\I18n\PanelText::setResolver(fn(): string => $this->panelLanguage());
         $isAdmin = str_starts_with($request->path, '/admin') || str_starts_with($request->path, '/install') || str_starts_with($request->path, '/oauth/');
 
         // Everything the response says is in $response: anything printed along the way (a plugin echoing while it
@@ -1068,7 +1115,7 @@ final class App
                 // The secret of the web cron never goes into the log.
                 'file' => $e->getFile(), 'line' => $e->getLine(), 'path' => (string)preg_replace('#^/aktora/cron/.*#', '/aktora/cron/…', $request->path),
             ]);
-            $response = $this->errorResponse(500, 'Errore interno.', $e);
+            $response = $this->errorResponse(500, \Aktora\I18n\PanelText::t('Errore interno.'), $e);
             $isAdmin = true;
         } finally {
             $stray = '';
@@ -1139,7 +1186,7 @@ final class App
             }
             // The panel's address shows no public pages: they live on the site's address.
             $site = rtrim($this->settings()->get('site_url', ''), '/');
-            return $site !== '' && $request->isMethodSafe() ? Response::redirect($site . $request->path . $query, 302) : $this->errorResponse(404, 'Pagina non trovata.');
+            return $site !== '' && $request->isMethodSafe() ? Response::redirect($site . $request->path . $query, 302) : $this->errorResponse(404, \Aktora\I18n\PanelText::t('Pagina non trovata.'));
         }
         // A domain that is neither the site's nor the panel's: the site was moved with its files and database, and
         // the panel address still lives on the old domain. Signing in and the change of domain stay reachable here,
@@ -1152,7 +1199,7 @@ final class App
             if ($request->isMethodSafe()) {
                 return Response::redirect($panel->url() . $request->path . $query, 302);
             }
-            return $this->errorResponse(403, 'Il pannello è su ' . $panel->url() . '.');
+            return $this->errorResponse(403, \Aktora\I18n\PanelText::t('Il pannello è su {url}.', ['url' => $panel->url()]));
         }
         return null;
     }
@@ -1233,7 +1280,7 @@ final class App
                 return Response::redirect($this->url('/install'));
             }
         } elseif ($request->path === '/install') {
-            return $this->errorResponse(404, 'Pagina non trovata.');
+            return $this->errorResponse(404, \Aktora\I18n\PanelText::t('Pagina non trovata.'));
         } else {
             $conflict = $this->ensureSchema();
             if ($conflict !== null) {
@@ -1251,7 +1298,7 @@ final class App
         }
 
         if (strlen($request->path) > 2048) {
-            return $this->errorResponse(414, 'URI troppo lungo.');
+            return $this->errorResponse(414, \Aktora\I18n\PanelText::t('URI troppo lungo.'));
         }
 
         if ($this->isInstalled()) {
@@ -1265,9 +1312,9 @@ final class App
         $match = $this->router->match($request->method, $request->path);
         if ($match === null) {
             if (in_array($request->method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
-                return $this->errorResponse(405, 'Metodo non consentito.');
+                return $this->errorResponse(405, \Aktora\I18n\PanelText::t('Metodo non consentito.'));
             }
-            return $this->errorResponse(404, 'Pagina non trovata.');
+            return $this->errorResponse(404, \Aktora\I18n\PanelText::t('Pagina non trovata.'));
         }
         $route = $match['route'];
         $needsSession = $route['auth'] || $route['csrf'] || ($route['session'] && str_starts_with($request->path, '/admin'));
@@ -1279,12 +1326,12 @@ final class App
         if ($route['csrf'] && !$request->isMethodSafe() && !$this->csrf()->validate($request)) {
             $this->audit()->record($this->auth()->user()['id'] ?? null, 'csrf.rejected', null, $request->path, $request->ip, $request->userAgent());
             if ($request->header('x-aktora-step') === '1') {
-                return Response::json(['status' => 'login', 'message' => 'La sessione è scaduta: ricarica la pagina e accedi di nuovo.'], 419);
+                return Response::json(['status' => 'login', 'message' => \Aktora\I18n\PanelText::t('La sessione è scaduta: ricarica la pagina e accedi di nuovo.')], 419);
             }
             if ($route['live']) {
-                return LivePreview::notice('Anteprima non aggiornata: la sessione è scaduta o la pagina è stata aperta altrove. Salva il lavoro copiandolo, ricarica la pagina e riprova.', 419);
+                return LivePreview::notice(\Aktora\I18n\PanelText::t('Anteprima non aggiornata: la sessione è scaduta o la pagina è stata aperta altrove. Salva il lavoro copiandolo, ricarica la pagina e riprova.'), 419);
             }
-            return $this->errorResponse(419, 'Sessione scaduta o richiesta non valida. Ricarica la pagina e riprova.');
+            return $this->errorResponse(419, \Aktora\I18n\PanelText::t('Sessione scaduta o richiesta non valida. Ricarica la pagina e riprova.'));
         }
 
         if ($route['auth']) {
@@ -1294,10 +1341,10 @@ final class App
                     return Response::redirect($this->url('/admin/2fa/setup'));
                 }
                 if ($request->header('x-aktora-step') === '1') {
-                    return Response::json(['status' => 'login', 'message' => 'La sessione è scaduta: ricarica la pagina e accedi di nuovo.'], 401);
+                    return Response::json(['status' => 'login', 'message' => \Aktora\I18n\PanelText::t('La sessione è scaduta: ricarica la pagina e accedi di nuovo.')], 401);
                 }
                 if ($route['live']) {
-                    return LivePreview::notice('Anteprima non aggiornata: la sessione è scaduta. Accedi di nuovo in un\'altra scheda e premi "Aggiorna".', 401);
+                    return LivePreview::notice(\Aktora\I18n\PanelText::t('Anteprima non aggiornata: la sessione è scaduta. Accedi di nuovo in un\'altra scheda e premi "Aggiorna".'), 401);
                 }
                 $this->session()->set('intended', $request->path);
                 return Response::redirect($this->url('/admin/login'));
@@ -1314,22 +1361,22 @@ final class App
                 && $this->passkeys()->count((int)$user['id']) === 0 && !$this->passkeyGrace()
                 && ($this->passkeys()->pinned() || $request->secure || $this->passkeys()->unavailable($request) === null)) {
                 if ($request->header('x-aktora-step') === '1') {
-                    return Response::json(['status' => 'passkey', 'message' => 'Prima aggiungi una passkey: ricarica la pagina.'], 403);
+                    return Response::json(['status' => 'passkey', 'message' => \Aktora\I18n\PanelText::t('Prima aggiungi una passkey: ricarica la pagina.')], 403);
                 }
                 return Response::redirect($this->url('/admin/passkey/setup'));
             }
             if ($route['capability'] !== null && !$this->auth()->can($route['capability'])) {
                 $this->audit()->record((int)$user['id'], 'authz.denied', null, $request->path, $request->ip, $request->userAgent(), ['capability' => $route['capability']]);
                 if ($route['live']) {
-                    return LivePreview::notice('Non hai i permessi per questa anteprima.', 403);
+                    return LivePreview::notice(\Aktora\I18n\PanelText::t('Non hai i permessi per questa anteprima.'), 403);
                 }
-                return $this->errorResponse(403, 'Non hai i permessi per questa operazione.');
+                return $this->errorResponse(403, \Aktora\I18n\PanelText::t('Non hai i permessi per questa operazione.'));
             }
             if ($route['sudo'] && !$this->auth()->hasSudo()) {
                 $this->audit()->record((int)$user['id'], 'sudo.required', null, $request->path, $request->ip, $request->userAgent());
                 // Steps run by a page script (update, import) get a plain answer instead of a page.
                 if ($request->header('x-aktora-step') === '1') {
-                    return Response::json(['status' => 'reauth', 'message' => 'Per continuare conferma la password: ricarica la pagina.'], 403);
+                    return Response::json(['status' => 'reauth', 'message' => \Aktora\I18n\PanelText::t('Per continuare conferma la password: ricarica la pagina.')], 403);
                 }
                 if (!$request->isMethodSafe()) {
                     // A form was sent: after the password, back to the page that held it (the form's own page),
@@ -1340,14 +1387,13 @@ final class App
                     $kept = $this->keepPendingForm($request, $back);
                     return $this->errorResponse(
                         403,
-                        'Per questa operazione devi confermare la password. Dopo la conferma tornerai alla pagina in cui eri'
-                            . match ($kept) {
-                                'auto' => ' e l\'operazione verrà completata da sola, con i dati che avevi inviato.',
-                                'fill' => ', con i dati che avevi scritto: completa i campi riservati (password, file) e salva di nuovo.',
-                                default => ': ripeti l\'azione.',
-                            },
+                        match ($kept) {
+                            'auto' => \Aktora\I18n\PanelText::t('Per questa operazione devi confermare la password. Dopo la conferma tornerai alla pagina in cui eri e l\'operazione verrà completata da sola, con i dati che avevi inviato.'),
+                            'fill' => \Aktora\I18n\PanelText::t('Per questa operazione devi confermare la password. Dopo la conferma tornerai alla pagina in cui eri, con i dati che avevi scritto: completa i campi riservati (password, file) e salva di nuovo.'),
+                            default => \Aktora\I18n\PanelText::t('Per questa operazione devi confermare la password. Dopo la conferma tornerai alla pagina in cui eri: ripeti l\'azione.'),
+                        },
                         null,
-                        ['url' => $this->url('/admin/reauth'), 'label' => 'Conferma la password']
+                        ['url' => $this->url('/admin/reauth'), 'label' => \Aktora\I18n\PanelText::t('Conferma la password')]
                     );
                 }
                 $this->session()->set('intended', self::adminReturnPath($request->path . ($request->query !== [] ? '?' . http_build_query($request->query, '', '&', PHP_QUERY_RFC3986) : '')) ?? '/admin');
@@ -1404,7 +1450,7 @@ final class App
         } catch (LegacyTablesConflict $e) {
             // Tried again at every request (one look at the tables), never served on the other site's tables.
             $this->logger()->error('Automatic migration stopped: ' . $e->getMessage());
-            return $this->errorResponse(503, ('Il sito non può partire: nel database ci sono tabelle aktora_* di un altro sito. Ricarica la versione precedente di ' . \Aktora\Core\Brand::NAME . ' via FTP (i dati di questo sito non sono stati toccati) e scrivi all\'assistenza.'));
+            return $this->errorResponse(503, \Aktora\I18n\PanelText::t('Il sito non può partire: nel database ci sono tabelle aktora_* di un altro sito. Ricarica la versione precedente di {name} via FTP (i dati di questo sito non sono stati toccati) e scrivi all\'assistenza.', ['name' => \Aktora\Core\Brand::NAME]));
         } catch (\Throwable $e) {
             $this->logger()->error('Automatic migration failed: ' . $e->getMessage());
             @touch($marker . '.failed');
@@ -1637,11 +1683,15 @@ final class App
         if (headers_sent() || !$request->wantsJson() || !str_starts_with($request->path, '/admin/')) {
             return;
         }
-        $message = match ($kind) {
-            'memory' => 'Il server ha esaurito la memoria lavorando questo file. Prova con un file più piccolo, oppure chiedi all\'hosting più memoria per PHP (memory_limit).',
-            'time' => 'Il server ha impiegato troppo tempo con questo file e si è fermato (max_execution_time).',
-            default => ('Errore del server su questo file: il dettaglio è nel registro di ' . \Aktora\Core\Brand::NAME . ' (storage/logs).'),
-        };
+        try {
+            $message = match ($kind) {
+                'memory' => \Aktora\I18n\PanelText::t('Il server ha esaurito la memoria lavorando questo file. Prova con un file più piccolo, oppure chiedi all\'hosting più memoria per PHP (memory_limit).'),
+                'time' => \Aktora\I18n\PanelText::t('Il server ha impiegato troppo tempo con questo file e si è fermato (max_execution_time).'),
+                default => \Aktora\I18n\PanelText::t('Errore del server su questo file: il dettaglio è nel registro di {name} (storage/logs).', ['name' => \Aktora\Core\Brand::NAME]),
+            };
+        } catch (\Throwable) {
+            $message = 'Errore del server su questo file: il dettaglio è nel registro di ' . \Aktora\Core\Brand::NAME . ' (storage/logs).';
+        }
         http_response_code(500);
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['ok' => false, 'error' => $message], JSON_UNESCAPED_UNICODE);

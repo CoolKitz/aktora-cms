@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Tools;
 
 use Aktora\Core\App;
+use Aktora\I18n\PanelText;
 use Aktora\Notify\Email;
 use Aktora\Pages\PageRepository;
 use Aktora\Users\Roles;
@@ -364,10 +365,13 @@ final class LinkChecker
         if (($this->app->tools()->config('links')['email'] ?? true) !== true) {
             return;
         }
+        // One email per language, each in the language of its administrators.
         $to = [];
+        $total = 0;
         foreach ($this->app->users()->all() as $u) {
             if ($u['status'] === 'active' && Roles::can((string)$u['role'], 'manage_settings')) {
-                $to[] = mb_strtolower((string)$u['email']);
+                $to[App::panelLanguageOf($u, $this->app->settings())][] = mb_strtolower((string)$u['email']);
+                $total++;
             }
         }
         if ($to === []) {
@@ -375,33 +379,96 @@ final class LinkChecker
         }
         $clean = static fn(string $v): string => trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $v));
         $site = $clean($this->app->settings()->get('site_name', \Aktora\Core\Brand::NAME));
-        $items = [];
+        $found = [];
         foreach (array_slice($new, 0, 20) as $l) {
             $where = array_map(static fn(array $s): string => $s['title'], $this->sourcesOf((int)$l['id']));
-            $items[] = $clean(mb_substr((string)$l['url'], 0, 300)) . ' — ' . $clean((string)$l['detail']) . ($where !== [] ? ' (in: ' . $clean(implode(', ', array_slice($where, 0, 3))) . ')' : '');
+            $found[] = [$clean(mb_substr((string)$l['url'], 0, 300)), (string)$l['detail'], $where !== [] ? $clean(implode(', ', array_slice($where, 0, 3))) : ''];
         }
-        if (count($new) > 20) {
-            $items[] = '… e altri ' . (count($new) - 20) . '.';
+        $n = count($new);
+        $batches = [];
+        foreach ($to as $lang => $addresses) {
+            $batches[] = PanelText::inLanguage($lang, function () use ($found, $n, $site, $clean, $addresses): array {
+                $items = [];
+                foreach ($found as [$url, $detail, $where]) {
+                    $items[] = $url . ' — ' . $clean(self::detailLabel($detail)) . ($where !== '' ? ' ' . PanelText::t('(in: {pages})', ['pages' => $where]) : '');
+                }
+                if ($n > 20) {
+                    $items[] = PanelText::t('… e altri {count}.', ['count' => $n - 20]);
+                }
+                $title = $n === 1 ? PanelText::t('1 link rotto nuovo') : PanelText::t('{count} link rotti nuovi', ['count' => $n]);
+                $body = (new Email(PanelText::t('Controllo link rotti'), $title))
+                    ->status('warn', PanelText::t('Da correggere'))
+                    ->para($n === 1
+                        ? PanelText::t('Il controllo settimanale dei link di {site} ha trovato un link rotto nuovo.', ['site' => $site])
+                        : PanelText::t('Il controllo settimanale dei link di {site} ha trovato {count} link rotti nuovi.', ['site' => $site, 'count' => $n]))
+                    ->items($items)
+                    ->button(PanelText::t('Apri i link rotti'), $this->app->panelLink('/admin/links'))
+                    ->note(PanelText::t('Per i link già segnalati non arriveranno altre email.'))
+                    ->footer(PanelText::t('Il controllo si spegne in Strumenti → Controllo link rotti.'));
+                return [$addresses, '[' . $site . '] ' . ($n === 1 ? PanelText::t('1 link rotto nuovo') : PanelText::t('{count} link rotti nuovi', ['count' => $n])), $body];
+            });
         }
-        $count = count($new) === 1 ? '1 link rotto nuovo' : count($new) . ' link rotti nuovi';
-        $subject = "[$site] " . $count;
-        $body = (new Email('Controllo link rotti', ucfirst($count)))
-            ->status('warn', 'Da correggere')
-            ->para("Il controllo settimanale dei link di $site ha trovato " . (count($new) === 1 ? 'un link rotto nuovo' : count($new) . ' link rotti nuovi') . '.')
-            ->items($items)
-            ->button('Apri i link rotti', $this->app->panelLink('/admin/links'))
-            ->note('Per i link già segnalati non arriveranno altre email.')
-            ->footer('Il controllo si spegne in Strumenti → Controllo link rotti.');
-        $this->app->defer(function () use ($to, $subject, $body): void {
+        $this->app->defer(function () use ($batches, $total): void {
             $mailer = $this->app->mailer()->withTimeout(10);
             $sent = 0;
-            foreach ($to as $address) {
-                if ($mailer->send([$address], $subject, $body)) {
-                    $sent++;
+            foreach ($batches as [$addresses, $subject, $body]) {
+                foreach ($addresses as $address) {
+                    if ($mailer->send([$address], $subject, $body)) {
+                        $sent++;
+                    }
                 }
             }
-            $this->app->audit()->record(null, 'notify.broken_links', null, null, 'system', 'aktora', ['sent' => $sent, 'failed' => count($to) - $sent]);
+            $this->app->audit()->record(null, 'notify.broken_links', null, null, 'system', 'aktora', ['sent' => $sent, 'failed' => $total - $sent]);
         });
+    }
+
+    /**
+     * What is wrong with a link, in the panel's language. The checks store their finding in Italian (also read by
+     * the email of new broken links); the panel translates it here, numbers and anchors included.
+     */
+    public static function detailLabel(string $detail): string
+    {
+        if (preg_match('/^(pagina non trovata|il sito non permette la verifica|errore del sito) \((\d{3})\)$/D', $detail, $m) === 1) {
+            return match ($m[1]) {
+                'pagina non trovata' => PanelText::t('pagina non trovata ({status})', ['status' => $m[2]]),
+                'il sito non permette la verifica' => PanelText::t('il sito non permette la verifica ({status})', ['status' => $m[2]]),
+                default => PanelText::t('errore del sito ({status})', ['status' => $m[2]]),
+            };
+        }
+        if (preg_match('/^risposta (\d+)$/D', $detail, $m) === 1) {
+            return PanelText::t('risposta {status}', ['status' => $m[1]]);
+        }
+        if (preg_match('/^ancora "#(.*)" non trovata nella pagina$/Ds', $detail, $m) === 1) {
+            return PanelText::t('ancora "#{anchor}" non trovata nella pagina', ['anchor' => $m[1]]);
+        }
+        return match ($detail) {
+            'indirizzo non controllabile' => PanelText::t('indirizzo non controllabile'),
+            'porta o credenziali nell\'indirizzo: non controllato' => PanelText::t('porta o credenziali nell\'indirizzo: non controllato'),
+            'dominio inesistente' => PanelText::t('dominio inesistente'),
+            'indirizzo interno o riservato: non controllato' => PanelText::t('indirizzo interno o riservato: non controllato'),
+            'reindirizzamento circolare' => PanelText::t('reindirizzamento circolare'),
+            'troppi reindirizzamenti' => PanelText::t('troppi reindirizzamenti'),
+            'estensione cURL non disponibile sul server' => PanelText::t('estensione cURL non disponibile sul server'),
+            'indirizzo non valido' => PanelText::t('indirizzo non valido'),
+            'richiesta non avviata' => PanelText::t('richiesta non avviata'),
+            'il sito non risponde (tempo scaduto)' => PanelText::t('il sito non risponde (tempo scaduto)'),
+            'connessione rifiutata' => PanelText::t('connessione rifiutata'),
+            'certificato HTTPS non valido' => PanelText::t('certificato HTTPS non valido'),
+            'il sito non risponde' => PanelText::t('il sito non risponde'),
+            'file non trovato nei Media' => PanelText::t('file non trovato nei Media'),
+            'file privato: i visitatori non lo vedono' => PanelText::t('file privato: i visitatori non lo vedono'),
+            'file non trovato' => PanelText::t('file non trovato'),
+            'llms.txt non è pubblicato' => PanelText::t('llms.txt non è pubblicato'),
+            'feed non trovato' => PanelText::t('feed non trovato'),
+            'indirizzo eliminato (410)' => PanelText::t('indirizzo eliminato (410)'),
+            'reindirizzato: meglio puntare al nuovo indirizzo' => PanelText::t('reindirizzato: meglio puntare al nuovo indirizzo'),
+            'reindirizzato a una pagina che non è online' => PanelText::t('reindirizzato a una pagina che non è online'),
+            'pagina non pubblicata' => PanelText::t('pagina non pubblicata'),
+            'file del sito' => PanelText::t('file del sito'),
+            'ricerca' => PanelText::t('ricerca'),
+            'pagina' => PanelText::t('pagina'),
+            default => $detail,
+        };
     }
 
     /**
@@ -420,7 +487,7 @@ final class LinkChecker
         ) as $s) {
             $page = $s['source_type'] === 'page';
             $out[] = [
-                'title' => (string)($page ? ($s['page_title'] ?? '#' . $s['source_id']) : 'Frammento "' . ($s['snippet_name'] ?? '#' . $s['source_id']) . '"'),
+                'title' => (string)($page ? ($s['page_title'] ?? '#' . $s['source_id']) : PanelText::t('Frammento "{name}"', ['name' => (string)($s['snippet_name'] ?? '#' . $s['source_id'])])),
                 'edit' => ($page ? '/admin/pages/' : '/admin/snippets/') . (int)$s['source_id'] . '/edit',
                 'type' => $page ? 'page' : 'snippet',
             ];

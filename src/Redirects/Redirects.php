@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Redirects;
 
 use Aktora\Core\App;
+use Aktora\I18n\PanelText;
 
 /**
  * Redirects from old addresses: exact or by prefix, to a page (by id, so it follows slug changes), an internal
@@ -19,6 +20,20 @@ final class Redirects
     public const MAX_SOURCE = 191;
     public const MAX_TARGET = 1000;
     public const ORIGINS = ['manual' => 'a mano', 'slug' => 'cambio di slug', 'delete' => 'pagina eliminata', 'import' => 'importazione', 'not_found' => 'da un 404', 'ai' => 'assistente AI'];
+
+    /** Where a redirect comes from, in the language of the panel (ORIGINS stays the list of the origins). */
+    public static function originLabel(string $origin): string
+    {
+        return match ($origin) {
+            'manual' => \Aktora\I18n\PanelText::t('a mano'),
+            'slug' => \Aktora\I18n\PanelText::t('cambio di slug'),
+            'delete' => \Aktora\I18n\PanelText::t('pagina eliminata'),
+            'import' => \Aktora\I18n\PanelText::t('importazione'),
+            'not_found' => \Aktora\I18n\PanelText::t('da un 404'),
+            'ai' => \Aktora\I18n\PanelText::t('assistente AI'),
+            default => $origin,
+        };
+    }
     public const IMPORT_MAX_ROWS = 2000;
     public const MAX_RULES = 10000;
     /** Addresses that belong to Aktora itself: a rule there would never fire or would hijack the system. */
@@ -42,12 +57,12 @@ final class Redirects
     {
         $v = trim($input);
         if ($v === '') {
-            return [null, 'Indica l\'indirizzo di partenza.'];
+            return [null, PanelText::t('Indica l\'indirizzo di partenza.')];
         }
         if (preg_match('#^https?://#i', $v) === 1) {
             $parts = parse_url($v);
             if ($parts === false || !isset($parts['host'])) {
-                return [null, 'Indirizzo di partenza non valido.'];
+                return [null, PanelText::t('Indirizzo di partenza non valido.')];
             }
             $v = ($parts['path'] ?? '/') . (isset($parts['query']) ? '?' . $parts['query'] : '');
         }
@@ -58,10 +73,10 @@ final class Redirects
         [$path, $query] = array_pad(explode('?', $v, 2), 2, '');
         $path = rawurldecode($path);
         if (!mb_check_encoding($path, 'UTF-8') || preg_match('/[\x00-\x20\x7F\\\\]/', $path) === 1) {
-            return [null, 'L\'indirizzo di partenza contiene caratteri non validi (spazi, barre rovesciate, caratteri di controllo).'];
+            return [null, PanelText::t('L\'indirizzo di partenza contiene caratteri non validi (spazi, barre rovesciate, caratteri di controllo).')];
         }
         if (preg_match('#(^|/)\.{1,2}(/|$)#', $path) === 1) {
-            return [null, 'L\'indirizzo di partenza non può contenere segmenti "." o "..".'];
+            return [null, PanelText::t('L\'indirizzo di partenza non può contenere segmenti "." o "..".')];
         }
         $path = mb_strtolower(preg_replace('#/+#', '/', $path) ?? $path);
         if (strlen($path) > 1) {
@@ -69,23 +84,23 @@ final class Redirects
         }
         foreach (self::RESERVED as $r) {
             if ($path === $r || str_starts_with($path, $r . '/')) {
-                return [null, "L'indirizzo $r è riservato ad " . \Aktora\Core\Brand::NAME . "."];
+                return [null, PanelText::t('L\'indirizzo {path} è riservato ad {brand}.', ['path' => $r, 'brand' => \Aktora\Core\Brand::NAME])];
             }
         }
         // Files Aktora serves itself, whatever the folder: a section's RSS feed and the IndexNow key.
         if (str_ends_with($path, '/feed.xml') || preg_match('#^/[0-9a-f]+\.txt$#', $path) === 1) {
-            return [null, "L'indirizzo $path è riservato ad " . \Aktora\Core\Brand::NAME . "."];
+            return [null, PanelText::t('L\'indirizzo {path} è riservato ad {brand}.', ['path' => $path, 'brand' => \Aktora\Core\Brand::NAME])];
         }
         $q = self::normalizeQuery($query);
         if ($match === 'prefix' && $q !== '') {
-            return [null, 'Una regola "inizia con" vale per un percorso: togli i parametri dopo il "?".'];
+            return [null, PanelText::t('Una regola "inizia con" vale per un percorso: togli i parametri dopo il "?".')];
         }
         if ($match === 'prefix' && $path === '/') {
-            return [null, 'Il prefisso "/" coprirebbe tutto il sito.'];
+            return [null, PanelText::t('Il prefisso "/" coprirebbe tutto il sito.')];
         }
         $source = $path . ($q !== '' ? '?' . $q : '');
         if (strlen($source) > self::MAX_SOURCE) {
-            return [null, 'L\'indirizzo di partenza è troppo lungo (al massimo ' . self::MAX_SOURCE . ' caratteri).'];
+            return [null, PanelText::t('L\'indirizzo di partenza è troppo lungo (al massimo {n} caratteri).', ['n' => self::MAX_SOURCE])];
         }
         return [$source, null];
     }
@@ -118,34 +133,34 @@ final class Redirects
         switch ($type) {
             case 'page':
                 if ($pageId === null || $this->app->pages()->find($pageId) === null) {
-                    return ['page', null, null, 'Scegli la pagina di destinazione.'];
+                    return ['page', null, null, PanelText::t('Scegli la pagina di destinazione.')];
                 }
                 return ['page', $pageId, null, null];
             case 'path':
                 if (preg_match('#^https?://#i', $target) === 1) {
-                    return ['path', null, null, 'Per un indirizzo completo scegli "Indirizzo esterno".'];
+                    return ['path', null, null, PanelText::t('Per un indirizzo completo scegli "Indirizzo esterno".')];
                 }
                 if (!str_starts_with($target, '/')) {
                     $target = '/' . $target;
                 }
                 if (str_starts_with($target, '//') || preg_match('/[\x00-\x20\x7F\\\\<>"]/', $target) === 1 || !mb_check_encoding($target, 'UTF-8')) {
-                    return ['path', null, null, 'Percorso di destinazione non valido.'];
+                    return ['path', null, null, PanelText::t('Percorso di destinazione non valido.')];
                 }
                 if (strlen($target) > self::MAX_TARGET) {
-                    return ['path', null, null, 'Percorso di destinazione troppo lungo.'];
+                    return ['path', null, null, PanelText::t('Percorso di destinazione troppo lungo.')];
                 }
                 return ['path', null, $target, null];
             case 'url':
                 $parts = parse_url($target);
                 if (preg_match('#^https://[^\s<>"\'\\\\]+$#i', $target) !== 1 || filter_var($target, FILTER_VALIDATE_URL) === false || strlen($target) > self::MAX_TARGET
                     || !is_array($parts) || isset($parts['user']) || isset($parts['pass'])) {
-                    return ['url', null, null, 'Indirizzo esterno non valido: serve un indirizzo completo https://.'];
+                    return ['url', null, null, PanelText::t('Indirizzo esterno non valido: serve un indirizzo completo https://.')];
                 }
                 return ['url', null, $target, null];
             case 'gone':
                 return ['gone', null, null, null];
         }
-        return [$type, null, null, 'Tipo di destinazione non valido.'];
+        return [$type, null, null, PanelText::t('Tipo di destinazione non valido.')];
     }
 
     // ---- reading -----------------------------------------------------------
@@ -316,14 +331,14 @@ final class Redirects
         if ($errors === [] && $source !== null) {
             $existing = $this->app->db()->value('SELECT id FROM {redirects} WHERE source = ? AND match_type = ?' . ($id !== null ? ' AND id <> ?' : ''), $id !== null ? [$source, $match, $id] : [$source, $match]);
             if ($existing !== null && $existing !== false) {
-                $errors[] = 'Esiste già un redirect da ' . $source . '.';
+                $errors[] = PanelText::t('Esiste già un redirect da {source}.', ['source' => $source]);
             }
             $sourcePath = explode('?', $source, 2)[0];
             if ($match === 'exact' && ($sourcePath !== '/' || !str_contains($source, '?')) && $this->publishedPageAt($sourcePath) !== null) {
-                $errors[] = 'A ' . $sourcePath . ' c\'è una pagina pubblicata: le pagine hanno la precedenza, il redirect non scatterebbe mai.';
+                $errors[] = PanelText::t('A {path} c\'è una pagina pubblicata: le pagine hanno la precedenza, il redirect non scatterebbe mai.', ['path' => $sourcePath]);
             }
             if ($id === null && $this->count() >= self::MAX_RULES) {
-                $errors[] = 'Troppi redirect (al massimo ' . self::MAX_RULES . ').';
+                $errors[] = PanelText::t('Troppi redirect (al massimo {n}).', ['n' => self::MAX_RULES]);
             }
         }
         if ($errors === [] && $source !== null && $type === 'path' && $target !== null) {
@@ -331,7 +346,7 @@ final class Redirects
             if ($chainError !== null) {
                 $errors[] = $chainError;
             } elseif ($followed) {
-                $notices[] = 'La destinazione era a sua volta reindirizzata: il redirect porta direttamente alla meta finale.';
+                $notices[] = PanelText::t('La destinazione era a sua volta reindirizzata: il redirect porta direttamente alla meta finale.');
             }
         }
         if ($errors !== [] || $source === null) {
@@ -365,7 +380,9 @@ final class Redirects
         }
         $repointed = $match === 'exact' && !str_contains($source, '?') ? $this->repointIncoming($source, $id) : 0;
         if ($repointed > 0) {
-            $notices[] = $repointed === 1 ? 'Un redirect che portava a ' . $source . ' ora va direttamente alla nuova destinazione.' : "$repointed redirect che portavano a $source ora vanno direttamente alla nuova destinazione.";
+            $notices[] = $repointed === 1
+                ? PanelText::t('Un redirect che portava a {source} ora va direttamente alla nuova destinazione.', ['source' => $source])
+                : PanelText::t('{n} redirect che portavano a {source} ora vanno direttamente alla nuova destinazione.', ['n' => $repointed, 'source' => $source]);
         }
         return [$id, [], $notices];
     }
@@ -487,7 +504,7 @@ final class Redirects
                 continue;
             }
             if (++$n > self::IMPORT_MAX_ROWS) {
-                $report['errors'][] = 'Importate solo le prime ' . self::IMPORT_MAX_ROWS . ' righe.';
+                $report['errors'][] = PanelText::t('Importate solo le prime {n} righe.', ['n' => self::IMPORT_MAX_ROWS]);
                 break;
             }
             $to = trim((string)($cols[1] ?? ''));
@@ -504,7 +521,7 @@ final class Redirects
             } elseif (preg_match('#^https?://#i', $to) === 1) {
                 if (!$allowExternal) {
                     if (count($report['errors']) < 20) {
-                        $report['errors'][] = 'Riga ' . ($i + 1) . ' (' . mb_substr($from, 0, 60) . '): porta a un altro sito; per importarla spunta la conferma delle destinazioni esterne.';
+                        $report['errors'][] = PanelText::t('Riga {n} ({source}): porta a un altro sito; per importarla spunta la conferma delle destinazioni esterne.', ['n' => $i + 1, 'source' => mb_substr($from, 0, 60)]);
                     }
                     continue;
                 }
@@ -520,7 +537,7 @@ final class Redirects
             [$id, $errors] = $this->save($in, $existingId, $userId, 'import');
             if ($id === null) {
                 if (count($report['errors']) < 20) {
-                    $report['errors'][] = 'Riga ' . ($i + 1) . ' (' . mb_substr($from, 0, 60) . '): ' . implode(' ', $errors);
+                    $report['errors'][] = PanelText::t('Riga {n} ({source}): {errors}', ['n' => $i + 1, 'source' => mb_substr($from, 0, 60), 'errors' => implode(' ', $errors)]);
                 }
                 continue;
             }
@@ -554,7 +571,7 @@ final class Redirects
             }
             $key = mb_strtolower($path) . '?' . self::normalizeQuery($query);
             if (isset($seen[$key])) {
-                return 'Questo redirect formerebbe un ciclo: un indirizzo riporterebbe a sé stesso.';
+                return PanelText::t('Questo redirect formerebbe un ciclo: un indirizzo riporterebbe a sé stesso.');
             }
             $seen[$key] = true;
             if ($path === '/') {
@@ -588,7 +605,7 @@ final class Redirects
             $path = rawurldecode($base === '' ? '/' : $base);
             parse_str($qs, $query);
         }
-        return 'Questo redirect creerebbe una catena senza fine (l\'indirizzo continuerebbe a cambiare).';
+        return PanelText::t('Questo redirect creerebbe una catena senza fine (l\'indirizzo continuerebbe a cambiare).');
     }
 
     /** The addresses a just-saved rule can affect, traced. Null when none loops. */
@@ -627,14 +644,14 @@ final class Redirects
         $followed = false;
         for ($hop = 0; $hop <= self::MAX_HOPS; $hop++) {
             if ($hop === self::MAX_HOPS) {
-                return [$type, $pageId, $target, $code, 'La destinazione passa per troppi redirect: semplifica la catena.', false];
+                return [$type, $pageId, $target, $code, PanelText::t('La destinazione passa per troppi redirect: semplifica la catena.'), false];
             }
             [$base, $q] = array_pad(explode('?', $target, 2), 2, '');
             [$norm] = self::normalizeSource($base === '' ? '/' : $base);
             $norm ??= mb_strtolower($base);
             [$withQuery] = self::normalizeSource($target);
             if ($norm === $source || $withQuery === $source || ($match === 'prefix' && str_starts_with($norm . '/', $source . '/'))) {
-                return [$type, $pageId, $target, $code, 'La destinazione riporta all\'indirizzo di partenza: creerebbe un ciclo.', false];
+                return [$type, $pageId, $target, $code, PanelText::t('La destinazione riporta all\'indirizzo di partenza: creerebbe un ciclo.'), false];
             }
             if ($this->publishedPageAt($norm) !== null) {
                 break;

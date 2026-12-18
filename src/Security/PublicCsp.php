@@ -32,6 +32,29 @@ final class PublicCsp
     private const REPORTS_PER_ADDRESS = 100;
     /** Above this many inline scripts the hashes would make the header too long for many servers (~8 KB). */
     public const HASHES_MAX = 100;
+
+    /** The name of a mode in the language of the panel (MODES keeps the Italian for the keys). */
+    public static function modeLabel(string $mode): string
+    {
+        return match ($mode) {
+            'off' => \Aktora\I18n\PanelText::t('Spenta'),
+            'report' => \Aktora\I18n\PanelText::t('Solo segnalazione'),
+            'enforce' => \Aktora\I18n\PanelText::t('Attiva'),
+            default => $mode,
+        };
+    }
+
+    /** What a list of sites opens, in the language of the panel. */
+    public static function kindLabel(string $kind): string
+    {
+        return match ($kind) {
+            'script' => \Aktora\I18n\PanelText::t('script'),
+            'connect' => \Aktora\I18n\PanelText::t('connessioni'),
+            'frame' => \Aktora\I18n\PanelText::t('riquadri'),
+            'form' => \Aktora\I18n\PanelText::t('moduli'),
+            default => $kind,
+        };
+    }
     /** Length past which a header is refused by nginx/Apache with FastCGI in their default setup. */
     public const HEADER_WARN = 6000;
 
@@ -79,17 +102,19 @@ final class PublicCsp
     public function forAssistant(): array
     {
         if ($this->manual() !== '') {
-            return ['csp' => 'manuale', 'note' => 'Il sito ha una Content-Security-Policy scritta a mano: controlla in "Impostazioni" del pannello cosa ammette prima di usare script o siti esterni.'];
+            return ['csp' => 'manuale', 'note' => \Aktora\I18n\PanelText::t('Il sito ha una Content-Security-Policy scritta a mano: controlla in "Impostazioni" del pannello cosa ammette prima di usare script o siti esterni.')];
         }
         $mode = $this->mode();
         if ($mode === 'off') {
-            return ['csp' => 'spenta', 'note' => 'Nessuna Content-Security-Policy: gli script si possono scrivere come si vuole.'];
+            return ['csp' => 'spenta', 'note' => \Aktora\I18n\PanelText::t('Nessuna Content-Security-Policy: gli script si possono scrivere come si vuole.')];
         }
         $extra = $this->extra();
         $sites = array_slice(array_merge($extra['script'], $extra['frame']), 0, 10);
+        // 'csp' is a fixed value (the guide shows it in the site's language); the note is for the assistant to read.
         return ['csp' => $mode === 'enforce' ? 'attiva' : 'solo segnalazione',
-            'note' => 'Il sito usa una Content-Security-Policy: niente attributi onclick=/onload=/onerror= né link javascript: (metti il codice nel campo js con addEventListener), niente eval(); script e iframe esterni solo dai siti ammessi in "Sicurezza del sito"'
-                . ($sites !== [] ? ' (' . implode(', ', $sites) . ')' : '') . '; immagini, stili e font da qualsiasi sito https vanno bene.'];
+            'note' => $sites !== []
+                ? \Aktora\I18n\PanelText::t('Il sito usa una Content-Security-Policy: niente attributi onclick=/onload=/onerror= né link javascript: (metti il codice nel campo js con addEventListener), niente eval(); script e iframe esterni solo dai siti ammessi in "Sicurezza del sito" ({sites}); immagini, stili e font da qualsiasi sito https vanno bene.', ['sites' => implode(', ', $sites)])
+                : \Aktora\I18n\PanelText::t('Il sito usa una Content-Security-Policy: niente attributi onclick=/onload=/onerror= né link javascript: (metti il codice nel campo js con addEventListener), niente eval(); script e iframe esterni solo dai siti ammessi in "Sicurezza del sito"; immagini, stili e font da qualsiasi sito https vanno bene.')];
     }
 
     public function mode(): string

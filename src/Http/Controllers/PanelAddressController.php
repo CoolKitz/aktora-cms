@@ -8,6 +8,7 @@ namespace Aktora\Http\Controllers;
 use Aktora\Core\Request;
 use Aktora\Core\Response;
 use Aktora\Security\PanelAddress;
+use Aktora\I18n\PanelText;
 
 /** "Indirizzo del pannello": prepare in Impostazioni, confirm by opening the link on the new address, go back. */
 final class PanelAddressController extends BaseController
@@ -34,7 +35,7 @@ final class PanelAddressController extends BaseController
     {
         $pending = $this->app->panelAddress()->pendingFor($request, $params['token']);
         if ($pending === null) {
-            return $this->app->errorResponse(404, 'Link non valido o scaduto: preparalo di nuovo in Impostazioni → Indirizzo del pannello, e aprilo sul nuovo indirizzo.');
+            return $this->app->errorResponse(404, PanelText::t('Link non valido o scaduto: preparalo di nuovo in Impostazioni → Indirizzo del pannello, e aprilo sul nuovo indirizzo.'));
         }
         return $this->render('admin/panel_check', ['panelUrl' => $pending['url'], 'token' => $params['token'], 'site' => rtrim($this->app->settings()->get('site_url', ''), '/')]);
     }
@@ -44,7 +45,7 @@ final class PanelAddressController extends BaseController
     {
         $pending = $this->app->panelAddress()->pendingFor($request, $params['token']);
         if ($pending === null) {
-            return $this->app->errorResponse(404, 'Link non valido o scaduto.');
+            return $this->app->errorResponse(404, PanelText::t('Link non valido o scaduto.'));
         }
         $this->app->panelAddress()->activate($pending['url']);
         $this->app->audit()->record($pending['user'] ?: null, 'panel_url.activate', 'settings', PanelAddress::SETTING, $request->ip, $request->userAgent(), ['url' => $pending['url']]);

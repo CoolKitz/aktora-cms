@@ -14,13 +14,17 @@ use Aktora\Core\Database;
 use Aktora\Core\Migrator;
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 use Aktora\Security\Crypto;
 use Aktora\Users\Roles;
 use Aktora\Users\UserRepository;
 
 final class InstallController extends BaseController
 {
-    private const PREFIX_ERROR = 'Prefisso delle tabelle non valido: una parola di 2–16 lettere minuscole o cifre che inizia con una lettera, seguita da «_» (per esempio aktora_). wp_ e aeg_ non sono ammessi.';
+    private static function prefixError(): string
+    {
+        return PanelText::t('Prefisso delle tabelle non valido: una parola di 2–16 lettere minuscole o cifre che inizia con una lettera, seguita da «_» (per esempio aktora_). wp_ e aeg_ non sono ammessi.');
+    }
 
     /** @param array<string,string> $params */
     public function show(Request $request, array $params): Response
@@ -80,12 +84,13 @@ final class InstallController extends BaseController
             'email' => trim($request->postString('email')),
             'username' => trim($request->postString('username')),
             'password' => $request->postString('password'),
+            'panel_lang' => \Aktora\I18n\PanelText::isLanguage($request->postString('panel_lang')) ? $request->postString('panel_lang') : \Aktora\I18n\PanelText::lang(),
         ];
         $errors = [];
         $key = $this->installKey();
         $given = strtoupper(trim($request->postString('install_key')));
         if ($key === null || !hash_equals($key, $given)) {
-            $errors[] = 'Codice di installazione mancante o errato: lo trovi via FTP nel file storage/install.key.';
+            $errors[] = PanelText::t('Codice di installazione mancante o errato: lo trovi via FTP nel file storage/install.key.');
         }
         foreach ($this->checks() as $check) {
             if (!$check['ok'] && $check['required']) {
@@ -95,10 +100,10 @@ final class InstallController extends BaseController
         $errors = array_merge($errors, UserRepository::validateEmail($v['email']), UserRepository::validateUsername($v['username']));
         $errors = array_merge($errors, $this->app->hasher()->validatePolicy($v['password'], $v['username'], $v['email']));
         if ($v['site_name'] === '') {
-            $errors[] = 'Inserisci il nome del sito.';
+            $errors[] = PanelText::t('Inserisci il nome del sito.');
         }
         if (!Database::validPrefix($v['db_prefix'])) {
-            $errors[] = self::PREFIX_ERROR;
+            $errors[] = self::prefixError();
         }
 
         $dbConfig = $v['driver'] === 'sqlite'
@@ -119,7 +124,8 @@ final class InstallController extends BaseController
         $k = $db->quoteIdent('key');
         $db->run("INSERT INTO {settings} ($k, value) VALUES (?, ?)", ['site_name', $v['site_name']]);
         // New sites install fix releases by themselves and send update notices to whoever installed them.
-        foreach (['update_auto' => '1', 'update_notify' => 'address', 'update_notify_email' => mb_strtolower($v['email'])] as $key => $value) {
+        // The language chosen for the panel is the site's: everyone sees it until they choose another in their profile.
+        foreach (['update_auto' => '1', 'update_notify' => 'address', 'update_notify_email' => mb_strtolower($v['email']), 'panel_lang' => $v['panel_lang']] as $key => $value) {
             $db->run("INSERT INTO {settings} ($k, value) VALUES (?, ?)", [$key, $value]);
         }
         // The address the owner is installing from: canonical links, sitemap and sharing tags need it.
@@ -135,7 +141,7 @@ final class InstallController extends BaseController
 
         $config = self::config($appKey, $dbConfig);
         if (!$this->writeConfig($config)) {
-            return $this->page($v, ['Impossibile scrivere config/config.php. Rendi scrivibile la cartella config/.'], 500);
+            return $this->page($v, [PanelText::t('Impossibile scrivere config/config.php. Rendi scrivibile la cartella config/.')], 500);
         }
         $this->finish();
 
@@ -230,15 +236,15 @@ final class InstallController extends BaseController
             $db = new Database($dbConfig);
         } catch (\Throwable $e) {
             $this->app->logger()->warning('Installer DB connection failed: ' . $e->getMessage());
-            $errors[] = 'Connessione al database fallita: controlla host, nome database, utente e password (dettagli in storage/logs).';
+            $errors[] = PanelText::t('Connessione al database fallita: controlla host, nome database, utente e password (dettagli in storage/logs).');
             return null;
         }
         // Any table with the prefix would become ours: backups, updates, plugins, cleanup.
         $taken = array_values(array_filter(array_map('strtolower', $db->allTables()), static fn(string $t): bool => str_starts_with($t, $db->prefix())));
         if ($taken !== []) {
             $errors[] = in_array($db->table('users'), $taken, true) && in_array($db->table('pages'), $taken, true)
-                ? ('Il database contiene già un\'installazione di ' . \Aktora\Core\Brand::NAME . ' con il prefisso ') . $db->prefix() . ': scegli un altro prefisso per le tabelle.'
-                : 'Il database contiene già tabelle che iniziano con ' . $db->prefix() . ' (' . implode(', ', array_slice($taken, 0, 8)) . '): scegli un altro prefisso per le tabelle.';
+                ? PanelText::t('Il database contiene già un\'installazione di {name} con il prefisso {prefix}: scegli un altro prefisso per le tabelle.', ['name' => \Aktora\Core\Brand::NAME, 'prefix' => $db->prefix()])
+                : PanelText::t('Il database contiene già tabelle che iniziano con {prefix} ({tables}): scegli un altro prefisso per le tabelle.', ['prefix' => $db->prefix(), 'tables' => implode(', ', array_slice($taken, 0, 8))]);
             return null;
         }
         // An Aktora older than 0.56 in this database takes the prefix aktora_ when it updates (Migrator::adoptLegacy).
@@ -249,7 +255,7 @@ final class InstallController extends BaseController
                 $legacy = false;
             }
             if ($legacy) {
-                $errors[] = ('Nel database c\'è un sito ' . \Aktora\Core\Brand::NAME . ' di una versione precedente alla 0.56: quando si aggiornerà userà il prefisso aktora_. Scegli un altro prefisso per le tabelle.');
+                $errors[] = PanelText::t('Nel database c\'è un sito {name} di una versione precedente alla 0.56: quando si aggiornerà userà il prefisso aktora_. Scegli un altro prefisso per le tabelle.', ['name' => \Aktora\Core\Brand::NAME]);
                 return null;
             }
         }
@@ -278,7 +284,7 @@ final class InstallController extends BaseController
         $errors = [];
         $key = $this->installKey();
         if ($key === null || !hash_equals($key, strtoupper(trim($request->postString('install_key'))))) {
-            $errors[] = 'Codice di installazione mancante o errato: lo trovi via FTP nel file storage/install.key.';
+            $errors[] = PanelText::t('Codice di installazione mancante o errato: lo trovi via FTP nel file storage/install.key.');
         }
         foreach ($this->checks() as $check) {
             if (!$check['ok'] && $check['required']) {
@@ -286,10 +292,10 @@ final class InstallController extends BaseController
             }
         }
         if ($password === '') {
-            $errors[] = 'Scrivi la password del backup.';
+            $errors[] = PanelText::t('Scrivi la password del backup.');
         }
         if (!Database::validPrefix($v['db_prefix'])) {
-            $errors[] = self::PREFIX_ERROR;
+            $errors[] = self::prefixError();
         }
         $backups = $this->app->backups();
         $name = null;
@@ -298,7 +304,7 @@ final class InstallController extends BaseController
         if (!$errors) {
             if ($uploaded) {
                 if ((int)$file['error'] !== UPLOAD_ERR_OK || !is_string($file['tmp_name'] ?? null)) {
-                    $errors[] = 'Il file non è arrivato (forse è più grande del limite del server): mettilo via FTP nella cartella ' . $backups->dir() . ' e sceglilo dall\'elenco.';
+                    $errors[] = PanelText::t('Il file non è arrivato (forse è più grande del limite del server): mettilo via FTP nella cartella {dir} e sceglilo dall\'elenco.', ['dir' => $backups->dir()]);
                 } else {
                     try {
                         $name = $backups->import($file['tmp_name'], (string)($file['name'] ?? 'backup'));
@@ -315,7 +321,7 @@ final class InstallController extends BaseController
                     }
                 }
                 if ($picked === null) {
-                    $errors[] = 'Scegli il backup dall\'elenco oppure caricalo.';
+                    $errors[] = PanelText::t('Scegli il backup dall\'elenco oppure caricalo.');
                 }
                 $name = $picked;
             }
@@ -335,7 +341,7 @@ final class InstallController extends BaseController
 
         $config = self::config(Crypto::generateKey(), $dbConfig);
         if (!$this->writeConfig($config)) {
-            return $this->page($v, ['Impossibile scrivere config/config.php. Rendi scrivibile la cartella config/.'], 500);
+            return $this->page($v, [PanelText::t('Impossibile scrivere config/config.php. Rendi scrivibile la cartella config/.')], 500);
         }
         $config['storage_dir'] = $this->app->storageDir();
         $moved = null;
@@ -359,7 +365,7 @@ final class InstallController extends BaseController
             $this->app->logger()->error('Installer restore failed: ' . $e->getMessage());
             $this->undo($db, $dbConfig);
             unset($v['db_pass']);
-            return $this->page($v, [$e instanceof BackupException ? $e->getMessage() : 'Ripristino non riuscito: niente è stato lasciato a metà, puoi riprovare (dettagli in storage/logs).'], 500);
+            return $this->page($v, [$e instanceof BackupException ? $e->getMessage() : PanelText::t('Ripristino non riuscito: niente è stato lasciato a metà, puoi riprovare (dettagli in storage/logs).')], 500);
         }
         $this->finish();
         return $this->done(true, $moved);
@@ -372,7 +378,7 @@ final class InstallController extends BaseController
     private function checkBackup(string $path, string $password): array
     {
         if (ArchiveReader::mode($path) !== ArchiveWriter::MODE_PASSWORD) {
-            return ['Questo backup è legato al sito da cui è stato fatto e si ripristina solo lì: sul vecchio sito creane uno con una password (Sistema → Backup → "Scaricabile, con password").'];
+            return [PanelText::t('Questo backup è legato al sito da cui è stato fatto e si ripristina solo lì: sul vecchio sito creane uno con una password (Sistema → Backup → "Scaricabile, con password").')];
         }
         $staging = $this->app->storageDir() . '/.restore-check-' . bin2hex(random_bytes(6));
         @mkdir($staging, 0700, true);
@@ -380,7 +386,7 @@ final class InstallController extends BaseController
             $manifest = ArchiveReader::extract($path, $staging, $password, null);
             $known = array_map(static fn(string $f): string => basename($f, '.php'), glob($this->app->rootDir() . '/migrations/*.php') ?: []);
             if (array_diff((array)($manifest['migrations'] ?? []), $known) !== []) {
-                return [('Il backup viene da una versione più recente di ' . \Aktora\Core\Brand::NAME . ': carica prima i file di quella versione.')];
+                return [PanelText::t('Il backup viene da una versione più recente di {name}: carica prima i file di quella versione.', ['name' => \Aktora\Core\Brand::NAME])];
             }
             return [];
         } catch (BackupException $e) {
@@ -429,14 +435,14 @@ final class InstallController extends BaseController
     {
         $root = $this->app->rootDir();
         $checks = [];
-        $checks[] = ['label' => 'PHP >= 8.2', 'ok' => version_compare(PHP_VERSION, '8.2.0', '>='), 'required' => true, 'detail' => 'Versione attuale: ' . PHP_VERSION];
+        $checks[] = ['label' => 'PHP >= 8.2', 'ok' => version_compare(PHP_VERSION, '8.2.0', '>='), 'required' => true, 'detail' => PanelText::t('Versione attuale: {version}', ['version' => PHP_VERSION])];
         foreach (['pdo', 'mbstring', 'fileinfo', 'gd', 'sodium', 'json'] as $ext) {
-            $checks[] = ['label' => 'Estensione ' . $ext, 'ok' => extension_loaded($ext), 'required' => true, 'detail' => extension_loaded($ext) ? 'ok' : 'mancante'];
+            $checks[] = ['label' => PanelText::t('Estensione {name}', ['name' => $ext]), 'ok' => extension_loaded($ext), 'required' => true, 'detail' => extension_loaded($ext) ? 'ok' : PanelText::t('mancante')];
         }
-        $checks[] = ['label' => 'Argon2id', 'ok' => defined('PASSWORD_ARGON2ID'), 'required' => true, 'detail' => defined('PASSWORD_ARGON2ID') ? 'ok' : 'PHP compilato senza Argon2'];
-        $checks[] = ['label' => 'Cartella config/ scrivibile', 'ok' => is_writable($root . '/config'), 'required' => true, 'detail' => $root . '/config'];
-        $checks[] = ['label' => 'Cartella storage/ scrivibile', 'ok' => is_writable($this->app->storageDir()), 'required' => true, 'detail' => $this->app->storageDir()];
-        $checks[] = ['label' => 'HTTPS attivo', 'ok' => (bool)$this->app->request()?->secure, 'required' => false, 'detail' => 'Consigliato: attiva un certificato SSL sul dominio'];
+        $checks[] = ['label' => 'Argon2id', 'ok' => defined('PASSWORD_ARGON2ID'), 'required' => true, 'detail' => defined('PASSWORD_ARGON2ID') ? 'ok' : PanelText::t('PHP compilato senza Argon2')];
+        $checks[] = ['label' => PanelText::t('Cartella config/ scrivibile'), 'ok' => is_writable($root . '/config'), 'required' => true, 'detail' => $root . '/config'];
+        $checks[] = ['label' => PanelText::t('Cartella storage/ scrivibile'), 'ok' => is_writable($this->app->storageDir()), 'required' => true, 'detail' => $this->app->storageDir()];
+        $checks[] = ['label' => PanelText::t('HTTPS attivo'), 'ok' => (bool)$this->app->request()?->secure, 'required' => false, 'detail' => PanelText::t('Consigliato: attiva un certificato SSL sul dominio')];
         return $checks;
     }
 }

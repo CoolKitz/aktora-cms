@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026-present Mauro Vallotti
 // SPDX-License-Identifier: GPL-2.0-or-later
 ?>
-<?php $title = 'Messaggi: ' . $form['name']; $currentPath = '/admin/forms'; ob_start();
+<?php $title = $t('Messaggi: {name}', ['name' => $form['name']]); $currentPath = '/admin/forms'; ob_start();
 // The fields that identify the sender go in the heading; the others are listed below it.
 $nameField = null; $emailField = null; $phoneField = null;
 foreach ($fields as $f) {
@@ -13,13 +13,13 @@ foreach ($fields as $f) {
 $known = array_column($fields, 'name');
 ?>
 <div class="toolbar">
-  <h1>Messaggi · <?= $e($form['name']) ?> <small class="muted">(<?= (int)$total ?>)</small></h1>
+  <h1><?= $e($t('Messaggi · {name}', ['name' => $form['name']])) ?> <small class="muted">(<?= (int)$total ?>)</small></h1>
   <div class="inline">
-    <a class="btn btn-ghost btn-sm" href="<?= $e($url('/admin/forms/' . $form['id'] . '/export')) ?>">Esporta CSV</a>
-    <a class="btn btn-ghost btn-sm" href="<?= $e($url('/admin/forms/' . $form['id'] . '/edit')) ?>">Modifica modulo</a>
+    <a class="btn btn-ghost btn-sm" href="<?= $e($url('/admin/forms/' . $form['id'] . '/export')) ?>"><?= $e($t('Esporta CSV')) ?></a>
+    <a class="btn btn-ghost btn-sm" href="<?= $e($url('/admin/forms/' . $form['id'] . '/edit')) ?>"><?= $e($t('Modifica modulo')) ?></a>
   </div>
 </div>
-<?php if (!$rows): ?><div class="card"><p class="muted">Nessun messaggio ricevuto.</p></div><?php else: ?>
+<?php if (!$rows): ?><div class="card"><p class="muted"><?= $e($t('Nessun messaggio ricevuto.')) ?></p></div><?php else: ?>
   <?php foreach ($rows as $r):
       $data = $r['fields'];
       $get = static fn(?string $n): string => $n === null ? '' : trim((string)($data[$n] ?? ''));
@@ -33,7 +33,7 @@ $known = array_column($fields, 'name');
       foreach ($fields as $f) {
           $v = $get($f['name']);
           if ($v === '' || in_array($f['name'], $inHead, true)) { continue; }
-          if ($f['type'] === 'checkbox') { $v = '✓ Sì'; }
+          if ($f['type'] === 'checkbox') { $v = $t('✓ Sì'); }
           if ($f['type'] === 'textarea' || mb_strlen($v) > 120 || str_contains($v, "\n")) { $long[] = [$f['label'], $v]; } else { $short[] = [$f['label'], $v]; }
       }
       // Answers to fields removed from the form since: still shown, under their technical name.
@@ -44,7 +44,7 @@ $known = array_column($fields, 'name');
     <article class="msg<?= $r['status'] === 'new' ? ' is-new' : '' ?>">
       <header class="msg-head">
         <div class="msg-who">
-          <h2><?= $e($name !== '' ? $name : 'Messaggio #' . $r['id']) ?><?php if ($r['status'] === 'new'): ?> <span class="badge badge-ok">Nuovo</span><?php endif; ?></h2>
+          <h2><?= $e($name !== '' ? $name : $t('Messaggio #{id}', ['id' => $r['id']])) ?><?php if ($r['status'] === 'new'): ?> <span class="badge badge-ok"><?= $e($t('Nuovo')) ?></span><?php endif; ?></h2>
           <?php if ($email !== '' || $phone !== ''): ?>
             <div class="msg-contacts">
               <?php if ($email !== ''): ?><a href="<?= $e('mailto:' . $email) ?>"><?= $e($email) ?></a><?php endif; ?>
@@ -55,10 +55,10 @@ $known = array_column($fields, 'name');
         <div class="msg-side">
           <time datetime="<?= $e($r['created_at']) ?>Z"><?= $e($time->format((string)$r['created_at'])) ?></time>
           <div class="inline">
-            <?php if ($email !== ''): ?><a class="btn btn-ghost btn-sm" href="<?= $e('mailto:' . $email . '?subject=' . rawurlencode('Re: ' . $form['name'])) ?>">Rispondi</a><?php endif; ?>
+            <?php if ($email !== ''): ?><a class="btn btn-ghost btn-sm" href="<?= $e('mailto:' . $email . '?subject=' . rawurlencode('Re: ' . $form['name'])) ?>"><?= $e($t('Rispondi')) ?></a><?php endif; ?>
             <form method="post" action="<?= $e($url('/admin/forms/' . $form['id'] . '/submissions/' . $r['id'] . '/delete')) ?>">
               <input type="hidden" name="_token" value="<?= $e($csrf) ?>">
-              <button class="btn btn-danger btn-sm" type="submit" data-confirm="Eliminare questo messaggio?">Elimina</button>
+              <button class="btn btn-danger btn-sm" type="submit" data-confirm="<?= $e($t('Eliminare questo messaggio?')) ?>"><?= $e($t('Elimina')) ?></button>
             </form>
           </div>
         </div>
@@ -75,9 +75,9 @@ $known = array_column($fields, 'name');
     </article>
   <?php endforeach; ?>
   <div class="pager">
-    <?php if ($page > 1): ?><a class="btn btn-ghost btn-sm" href="<?= $e($url('/admin/forms/' . $form['id'] . '/submissions?p=' . ($page - 1))) ?>">← Più recenti</a><?php endif; ?>
-    <span class="muted">Pagina <?= (int)$page ?> di <?= (int)$pages ?></span>
-    <?php if ($page < $pages): ?><a class="btn btn-ghost btn-sm" href="<?= $e($url('/admin/forms/' . $form['id'] . '/submissions?p=' . ($page + 1))) ?>">Più vecchi →</a><?php endif; ?>
+    <?php if ($page > 1): ?><a class="btn btn-ghost btn-sm" href="<?= $e($url('/admin/forms/' . $form['id'] . '/submissions?p=' . ($page - 1))) ?>">← <?= $e($t('Più recenti')) ?></a><?php endif; ?>
+    <span class="muted"><?= $e($t('Pagina {page} di {pages}', ['page' => (int)$page, 'pages' => (int)$pages])) ?></span>
+    <?php if ($page < $pages): ?><a class="btn btn-ghost btn-sm" href="<?= $e($url('/admin/forms/' . $form['id'] . '/submissions?p=' . ($page + 1))) ?>"><?= $e($t('Più vecchi')) ?> →</a><?php endif; ?>
   </div>
 <?php endif; ?>
 <?php $content = ob_get_clean(); echo $view->render('admin/layout', get_defined_vars()); ?>

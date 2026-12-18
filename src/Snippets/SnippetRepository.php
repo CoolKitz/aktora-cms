@@ -138,7 +138,7 @@ final class SnippetRepository
         // "In tutto il sito" also reaches the search page (/cerca, in every language of the site) when the search is
         // on: such a fragment is online even when no page of its language exists yet.
         if ($placement === 'all' && $hits === [] && $this->searchIsOn()) {
-            $hits[] = ['id' => 0, 'slug' => 'cerca', 'title' => 'Ricerca nel sito (/cerca)'];
+            $hits[] = ['id' => 0, 'slug' => 'cerca', 'title' => \Aktora\I18n\PanelText::t('Ricerca nel sito (/cerca)')];
         }
         // A proposal scheduled to be applied that calls the snippet: it was approved with the snippet as it is now
         // and nobody will look again when the time comes, so changing the snippet directly would put unreviewed

@@ -17,7 +17,7 @@ final class JsonLdTemplates
         $org = ['@id' => $homeUrl . '#organization'];
         $title = $title !== '' ? $title : 'Titolo';
         $templates = [
-            'faq' => ['Domande frequenti', [
+            'faq' => [\Aktora\I18n\PanelText::t('Domande frequenti'), [
                 '@context' => 'https://schema.org',
                 '@type' => 'FAQPage',
                 'mainEntity' => [
@@ -25,7 +25,7 @@ final class JsonLdTemplates
                     ['@type' => 'Question', 'name' => 'Seconda domanda?', 'acceptedAnswer' => ['@type' => 'Answer', 'text' => 'Risposta alla seconda domanda.']],
                 ],
             ]],
-            'service' => ['Servizio', [
+            'service' => [\Aktora\I18n\PanelText::t('Servizio'), [
                 '@context' => 'https://schema.org',
                 '@type' => 'Service',
                 'name' => $title,
@@ -35,7 +35,7 @@ final class JsonLdTemplates
                 'areaServed' => 'Città o zona',
                 'url' => $pageUrl,
             ]],
-            'event' => ['Evento', [
+            'event' => [\Aktora\I18n\PanelText::t('Evento'), [
                 '@context' => 'https://schema.org',
                 '@type' => 'Event',
                 'name' => $title,
@@ -52,7 +52,7 @@ final class JsonLdTemplates
                 'organizer' => $org,
                 'url' => $pageUrl,
             ]],
-            'article' => ['Articolo', [
+            'article' => [\Aktora\I18n\PanelText::t('Articolo'), [
                 '@context' => 'https://schema.org',
                 '@type' => 'Article',
                 'headline' => $title,

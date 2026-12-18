@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace Aktora\Update;
 
+use Aktora\I18n\PanelText;
+
 /**
  * Talks to the update server: the signed list of a channel and the package of a version. Only HTTPS (plain HTTP
  * just for a server on this machine, in development). The site key travels in a header; the server can refuse it.
@@ -68,20 +70,20 @@ final class UpdateClient
     private function get(string $path, ?string $saveTo, int $maxBytes, ?string $body = null, int $timeout = 0): array
     {
         if (!self::serverAllowed($this->server)) {
-            throw new UpdateException('L\'indirizzo del server degli aggiornamenti non è valido (serve https).');
+            throw new UpdateException(PanelText::t('L\'indirizzo del server degli aggiornamenti non è valido (serve https).'));
         }
         if ($this->siteKey === '') {
-            throw new UpdateException('Manca la chiave di aggiornamento di questo sito.');
+            throw new UpdateException(PanelText::t('Manca la chiave di aggiornamento di questo sito.'));
         }
         $headers = ['X-Aktora-Key: ' . $this->siteKey, 'X-Aktora-Version: ' . $this->version, 'Accept: application/json'];
         $r = ($this->transport)($this->server . $path, $headers, $saveTo, $maxBytes, $body, $timeout);
         return match (true) {
             $r['status'] === 200 => $r,
-            $r['status'] === 401, $r['status'] === 403 => throw new UpdateException('Il server non riconosce la chiave di questo sito, oppure gli aggiornamenti non sono attivi per questo sito.'),
-            $r['status'] === 404 => throw new UpdateException('Il server degli aggiornamenti non ha trovato quanto richiesto.'),
-            $r['status'] === 429 => throw new UpdateException('Il server degli aggiornamenti chiede di riprovare più tardi.', 429),
-            $r['status'] === 0 => throw new UpdateException('Server degli aggiornamenti non raggiungibile.'),
-            default => throw new UpdateException('Il server degli aggiornamenti ha risposto con un errore (' . $r['status'] . ').'),
+            $r['status'] === 401, $r['status'] === 403 => throw new UpdateException(PanelText::t('Il server non riconosce la chiave di questo sito, oppure gli aggiornamenti non sono attivi per questo sito.')),
+            $r['status'] === 404 => throw new UpdateException(PanelText::t('Il server degli aggiornamenti non ha trovato quanto richiesto.')),
+            $r['status'] === 429 => throw new UpdateException(PanelText::t('Il server degli aggiornamenti chiede di riprovare più tardi.'), 429),
+            $r['status'] === 0 => throw new UpdateException(PanelText::t('Server degli aggiornamenti non raggiungibile.')),
+            default => throw new UpdateException(PanelText::t('Il server degli aggiornamenti ha risposto con un errore ({status}).', ['status' => $r['status']])),
         };
     }
 
@@ -94,11 +96,11 @@ final class UpdateClient
     public static function curl(string $url, array $headers, ?string $saveTo, int $maxBytes, ?string $post = null, int $timeout = 0): array
     {
         if (!function_exists('curl_init')) {
-            throw new UpdateException('Su questo server manca l\'estensione PHP "curl".');
+            throw new UpdateException(PanelText::t('Su questo server manca l\'estensione PHP "curl".'));
         }
         $out = $saveTo !== null ? @fopen($saveTo, 'wb') : null;
         if ($out === false) {
-            throw new UpdateException('Impossibile scrivere il pacchetto scaricato.');
+            throw new UpdateException(PanelText::t('Impossibile scrivere il pacchetto scaricato.'));
         }
         $body = '';
         $received = 0;
@@ -134,7 +136,7 @@ final class UpdateClient
             fclose($out);
         }
         if ($tooBig) {
-            throw new UpdateException('La risposta del server degli aggiornamenti è più grande del previsto.');
+            throw new UpdateException(PanelText::t('La risposta del server degli aggiornamenti è più grande del previsto.'));
         }
         return ['status' => $status, 'body' => $body];
     }

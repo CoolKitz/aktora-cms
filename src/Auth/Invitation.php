@@ -7,6 +7,7 @@ namespace Aktora\Auth;
 
 use Aktora\Core\App;
 use Aktora\Core\Request;
+use Aktora\I18n\PanelText;
 use Aktora\Notify\Email;
 
 /**
@@ -59,20 +60,27 @@ final class Invitation
         $site = $this->app->settings()->get('site_name', \Aktora\Core\Brand::NAME);
         $link = $this->app->panelLink('/admin/invito/' . $token);
         $google = $this->app->googleLogin()->configured();
-        $body = (new Email('Invito', 'Sei stato invitato nel pannello di ' . $site))
-            ->status('info', 'Il link vale 7 giorni')
-            ->para('Apri il link entro 7 giorni (funziona una volta sola) per ' . ($google ? 'scegliere una password o collegare il tuo account Google' : 'scegliere la tua password') . '.')
-            ->facts([['Utente', (string)$user['username']], ['Valido per', '7 giorni, una volta sola']])
-            ->button('Accetta l\'invito', $link, '', '', true);
-        if ($this->app->auth()->requires2fa((string)$user['role'])) {
-            $body->note("Al primo accesso ti verrà chiesto di attivare la verifica in due passaggi con un'app di autenticazione.");
-        }
-        $body->note("Se non aspettavi questo invito, ignora l'email.");
+        $twoStep = $this->app->auth()->requires2fa((string)$user['role']);
+        // The user's language, or the site's for someone who has not chosen yet.
+        [$subject, $body] = PanelText::inLanguage(\Aktora\Core\App::panelLanguageOf($user, $this->app->settings()), static function () use ($site, $google, $user, $link, $twoStep): array {
+            $body = (new Email(PanelText::t('Invito'), PanelText::t('Sei stato invitato nel pannello di {site}', ['site' => $site])))
+                ->status('info', PanelText::t('Il link vale 7 giorni'))
+                ->para($google
+                    ? PanelText::t('Apri il link entro 7 giorni (funziona una volta sola) per scegliere una password o collegare il tuo account Google.')
+                    : PanelText::t('Apri il link entro 7 giorni (funziona una volta sola) per scegliere la tua password.'))
+                ->facts([[PanelText::t('Utente'), (string)$user['username']], [PanelText::t('Valido per'), PanelText::t('7 giorni, una volta sola')]])
+                ->button(PanelText::t('Accetta l\'invito'), $link, '', '', true);
+            if ($twoStep) {
+                $body->note(PanelText::t('Al primo accesso ti verrà chiesto di attivare la verifica in due passaggi con un\'app di autenticazione.'));
+            }
+            $body->note(PanelText::t('Se non aspettavi questo invito, ignora l\'email.'));
+            return ['[' . $site . '] ' . PanelText::t('Invito al pannello'), $body];
+        });
         $email = (string)$user['email'];
         $this->app->audit()->record($by, 'user.invite_sent', 'user', (string)$id, $request->ip, $request->userAgent());
-        $this->app->defer(function () use ($email, $site, $body): void {
+        $this->app->defer(function () use ($email, $subject, $body): void {
             $mailer = $this->app->mailer()->withTimeout(10);
-            if (!$mailer->send([$email], "[$site] Invito al pannello", $body)) {
+            if (!$mailer->send([$email], $subject, $body)) {
                 $this->app->logger()->warning('Invitation email failed', ['error' => $mailer->lastError()]);
             }
         });

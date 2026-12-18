@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace Aktora\Notify;
 
+use Aktora\I18n\PanelText;
+
 /**
  * One email in the "status card" layout: a coloured label with the outcome, a title, then paragraphs, facts,
  * rows, a list, a quote, a button and small notes. The same content gives the HTML part (light and dark,
@@ -33,9 +35,12 @@ final class Email
     /** @var list<array{0:string, 1:mixed}> */
     private array $blocks = [];
     private string $footer = '';
+    /** The panel language when the email was written (PanelText::inLanguage for someone else): its fixed texts follow it. */
+    private string $lang;
 
     public function __construct(private string $kind, private string $title)
     {
+        $this->lang = PanelText::lang();
     }
 
     /** The coloured label at the top: what happened, in two or three words. */
@@ -148,6 +153,12 @@ final class Email
     /** $site names the sender in the header; $logoUrl (https, may be empty) is the small Aktora mark beside it. */
     public function html(string $site, string $logoUrl = ''): string
     {
+        // Rendered when sent (maybe after the response, in another language): in the language it was written in.
+        return PanelText::inLanguage($this->lang, fn(): string => $this->render($site, $logoUrl));
+    }
+
+    private function render(string $site, string $logoUrl): string
+    {
         $c = self::LIGHT;
         [$toneBg, $toneFg] = self::TONE_COLORS[$this->tone];
         $f = self::FONT;
@@ -178,9 +189,9 @@ final class Email
         $label = $this->label !== ''
             ? '<span class="ae-tone" style="display:inline-block;background:' . $toneBg . ';color:' . $toneFg . ';font-size:12.5px;font-weight:600;line-height:1;padding:6px 11px;border-radius:99px;margin:0 0 14px">&#9679;&nbsp; ' . self::e($this->label) . '</span>'
             : '';
-        $footer = ($this->footer !== '' ? self::rich($this->footer, $c['btn']) . '<br>' : '') . 'Inviato da ' . self::e($site);
+        $footer = ($this->footer !== '' ? self::rich($this->footer, $c['btn']) . '<br>' : '') . self::e(PanelText::t('Inviato da {site}', ['site' => $site]));
 
-        return '<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        return '<!DOCTYPE html><html lang="' . $this->lang . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             . '<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>' . self::e($this->title) . '</title>'
             . '<style>' . $this->css() . '</style></head>'
             . '<body class="ae-bg" style="margin:0;padding:0;background:' . $c['bg'] . ';font-family:' . $f . '">'
@@ -256,7 +267,7 @@ final class Email
             . '<td class="ae-btn" style="border-radius:10px;background:' . $c['btn'] . '"><a href="' . self::e($url) . '" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:10px;font-family:' . self::FONT . '">' . self::e($label) . '</a></td>'
             . '</tr></table>' . $alt . '<div style="clear:both;height:6px;line-height:6px;font-size:1px">&nbsp;</div>';
         if ($showUrl) {
-            $out .= '<p class="ae-muted" style="margin:0 0 14px;font-size:13px;line-height:1.55;color:' . $c['muted'] . '">Se il pulsante non funziona, copia questo indirizzo nel browser:<br>'
+            $out .= '<p class="ae-muted" style="margin:0 0 14px;font-size:13px;line-height:1.55;color:' . $c['muted'] . '">' . self::e(PanelText::t('Se il pulsante non funziona, copia questo indirizzo nel browser:')) . '<br>'
                 . '<a href="' . self::e($url) . '" class="ae-link" style="color:' . $c['btn'] . ';word-break:break-all">' . self::e($url) . '</a></p>';
         }
         return $out;

@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace Aktora\Wp;
 
+use Aktora\I18n\PanelText;
+
 /**
  * What a sandboxed plugin may do beyond running its own code. The scan finds what the plugin asks for, an
  * administrator approves the list (and the network hosts) before activation, and the runtime refuses the rest.
@@ -35,6 +37,27 @@ final class Permissions
         self::USERS => ['label' => 'Dati degli utenti', 'help' => 'Legge nome ed email degli utenti del pannello.'],
         self::HEADERS => ['label' => 'Intestazioni e reindirizzamenti', 'help' => 'Cambia le intestazioni HTTP delle risposte e reindirizza verso altri siti.'],
     ];
+
+    /**
+     * ALL in the language of the panel (the constant keeps the keys and the Italian).
+     * @return array<string, array{label:string, help:string}>
+     */
+    public static function catalog(): array
+    {
+        $brand = ['brand' => \Aktora\Core\Brand::NAME];
+        return [
+            self::PUBLIC => ['label' => PanelText::t('Codice nelle pagine pubbliche'), 'help' => PanelText::t('Aggiunge HTML, script e stili alle pagine del sito (intestazione, piè di pagina, contenuto, shortcode).')],
+            self::ROUTES => ['label' => PanelText::t('Pagine su indirizzi propri'), 'help' => PanelText::t('Risponde con pagine tutte sue su indirizzi del sito che non sono pagine di {brand} (per esempio /converto/).', $brand)],
+            self::VISITORS => ['label' => PanelText::t('Richieste dai visitatori'), 'help' => PanelText::t('Risponde a richieste inviate da chiunque, anche senza accesso (admin-ajax e admin-post per i visitatori).')],
+            self::ADMIN => ['label' => PanelText::t('Pagine e azioni nel pannello'), 'help' => PanelText::t('Aggiunge pagine e impostazioni al pannello e risponde alle richieste degli utenti che hanno fatto l\'accesso.')],
+            self::NETWORK => ['label' => PanelText::t('Rete esterna'), 'help' => PanelText::t('Fa richieste ad altri siti, solo verso i domini approvati qui sotto.')],
+            self::MAIL => ['label' => PanelText::t('Invio di email'), 'help' => PanelText::t('Manda email con le impostazioni SMTP del sito.')],
+            self::DATABASE => ['label' => PanelText::t('Database'), 'help' => PanelText::t('Legge e scrive le tabelle dei plugin, con un prefisso tutto loro, $wpdb->prefix (comprese le opzioni di tutti i plugin), mai quelle di {brand} o di altre applicazioni.', $brand)],
+            self::FILES => ['label' => PanelText::t('File propri'), 'help' => PanelText::t('Crea, modifica ed elimina file nella sua cartella dati.')],
+            self::USERS => ['label' => PanelText::t('Dati degli utenti'), 'help' => PanelText::t('Legge nome ed email degli utenti del pannello.')],
+            self::HEADERS => ['label' => PanelText::t('Intestazioni e reindirizzamenti'), 'help' => PanelText::t('Cambia le intestazioni HTTP delle risposte e reindirizza verso altri siti.')],
+        ];
+    }
 
     /** Functions whose call means the plugin needs a permission. */
     public const FUNCTIONS = [

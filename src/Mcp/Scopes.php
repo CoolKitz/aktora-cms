@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 namespace Aktora\Mcp;
 
+use Aktora\I18n\PanelText;
 use Aktora\Users\Roles;
 
 /**
@@ -34,7 +35,19 @@ final class Scopes
 
     public static function label(string $scope): string
     {
-        return self::SCOPES[$scope]['label'] ?? $scope;
+        // SCOPES keeps the Italian; the label is shown in the language of the panel (or of the site, for OAuth).
+        return match ($scope) {
+            'pages:read' => PanelText::t('Leggere le pagine e le revisioni'),
+            'pages:write' => PanelText::t('Creare pagine e proporre modifiche (sempre in bozza)'),
+            'pages:publish' => PanelText::t('Pubblicare pagine e applicare le proposte'),
+            'media:read' => PanelText::t('Elencare i media'),
+            'media:write' => PanelText::t('Caricare media'),
+            'forms:read' => PanelText::t('Leggere i moduli e il loro codice HTML'),
+            'snippets:read' => PanelText::t('Leggere i frammenti riusabili (header, footer...)'),
+            'snippets:write' => PanelText::t('Creare frammenti e proporre modifiche (in bozza se non ancora usati, altrimenti come proposta)'),
+            'snippets:publish' => PanelText::t('Applicare le proposte sui frammenti già usati da pagine pubblicate'),
+            default => self::SCOPES[$scope]['label'] ?? $scope,
+        };
     }
 
     /** @return list<string> scopes the role is allowed to grant */

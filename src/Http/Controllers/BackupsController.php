@@ -8,6 +8,7 @@ namespace Aktora\Http\Controllers;
 use Aktora\Backup\BackupException;
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 
 final class BackupsController extends BaseController
 {
@@ -31,11 +32,11 @@ final class BackupsController extends BaseController
         $portable = $request->postString('portable') === '1';
         if ($portable) {
             if (mb_strlen($password) < 12) {
-                $this->flash('error', 'Per un backup scaricabile scegli una password di almeno 12 caratteri.');
+                $this->flash('error', PanelText::t('Per un backup scaricabile scegli una password di almeno 12 caratteri.'));
                 return $this->redirect('/admin/backups');
             }
             if ($password !== $request->postString('password_confirm')) {
-                $this->flash('error', 'Le password non coincidono.');
+                $this->flash('error', PanelText::t('Le password non coincidono.'));
                 return $this->redirect('/admin/backups');
             }
         }
@@ -43,13 +44,13 @@ final class BackupsController extends BaseController
             $path = $this->app->backups()->create($portable ? $password : null, $portable ? 'download' : 'manuale');
         } catch (\Throwable $e) {
             $this->app->logger()->error('Backup failed: ' . $e->getMessage());
-            $this->flash('error', $e instanceof BackupException ? $e->getMessage() : 'Backup non riuscito (dettagli nel log).');
+            $this->flash('error', $e instanceof BackupException ? $e->getMessage() : PanelText::t('Backup non riuscito (dettagli nel log).'));
             return $this->redirect('/admin/backups');
         }
         $this->audit($request, 'backup.create', 'backup', basename($path), ['portable' => $portable]);
         $this->flash('success', $portable
-            ? 'Backup scaricabile creato: scaricalo e conserva la password, senza di essa non si può ripristinare.'
-            : 'Backup creato sul server.');
+            ? PanelText::t('Backup scaricabile creato: scaricalo e conserva la password, senza di essa non si può ripristinare.')
+            : PanelText::t('Backup creato sul server.'));
         return $this->redirect('/admin/backups');
     }
 
@@ -71,7 +72,7 @@ final class BackupsController extends BaseController
     {
         if ($this->app->backups()->delete($params['name'])) {
             $this->audit($request, 'backup.delete', 'backup', $params['name']);
-            $this->flash('success', 'Backup eliminato.');
+            $this->flash('success', PanelText::t('Backup eliminato.'));
         }
         return $this->redirect('/admin/backups');
     }
@@ -81,7 +82,7 @@ final class BackupsController extends BaseController
     {
         $file = $request->files['file'] ?? null;
         if (!is_array($file) || (int)($file['error'] ?? 1) !== UPLOAD_ERR_OK) {
-            $this->flash('error', 'Caricamento fallito: per file grandi copia il backup via FTP in storage/backups/.');
+            $this->flash('error', PanelText::t('Caricamento fallito: per file grandi copia il backup via FTP in storage/backups/.'));
             return $this->redirect('/admin/backups');
         }
         $tmp = (string)$file['tmp_name'];
@@ -95,15 +96,15 @@ final class BackupsController extends BaseController
             return $this->redirect('/admin/backups');
         }
         $this->audit($request, 'backup.upload', 'backup', $name);
-        $this->flash('success', 'Backup caricato: ora puoi ripristinarlo.');
+        $this->flash('success', PanelText::t('Backup caricato: ora puoi ripristinarlo.'));
         return $this->redirect('/admin/backups');
     }
 
     /** @param array<string,string> $params */
     public function restore(Request $request, array $params): Response
     {
-        if ($request->postString('confirm') !== 'RIPRISTINA') {
-            $this->flash('error', 'Per confermare il ripristino scrivi RIPRISTINA.');
+        if (!PanelText::typed($request->postString('confirm'), 'RIPRISTINA')) {
+            $this->flash('error', PanelText::t('Per confermare il ripristino scrivi {word}.', ['word' => PanelText::t('RIPRISTINA')]));
             return $this->redirect('/admin/backups');
         }
         $name = $params['name'];
@@ -112,11 +113,11 @@ final class BackupsController extends BaseController
         try {
             $summary = $this->app->backups()->restore($name, $password !== '' ? $password : null);
         } catch (BackupException $e) {
-            $this->flash('error', 'Ripristino non eseguito: ' . $e->getMessage());
+            $this->flash('error', PanelText::t('Ripristino non eseguito: {error}', ['error' => $e->getMessage()]));
             return $this->redirect('/admin/backups');
         } catch (\Throwable $e) {
             $this->app->logger()->error('Restore failed: ' . $e->getMessage(), ['file' => $e->getFile(), 'line' => $e->getLine()]);
-            $this->flash('error', 'Ripristino non eseguito (dettagli nel log). Il sito non è stato modificato.');
+            $this->flash('error', PanelText::t('Ripristino non eseguito (dettagli nel log). Il sito non è stato modificato.'));
             return $this->redirect('/admin/backups');
         }
         // Users were replaced by the backup's: everybody (including us) must log in again.
@@ -132,7 +133,7 @@ final class BackupsController extends BaseController
         $s->set('backup_auto', $request->postString('backup_auto') === '1' ? '1' : '0');
         $s->set('backup_keep', (string)max(1, min(60, (int)$request->postString('backup_keep', '7'))));
         $this->audit($request, 'backup.settings', null, null, ['auto' => $s->get('backup_auto'), 'keep' => $s->get('backup_keep')]);
-        $this->flash('success', 'Impostazioni backup salvate.');
+        $this->flash('success', PanelText::t('Impostazioni backup salvate.'));
         return $this->redirect('/admin/backups');
     }
 }

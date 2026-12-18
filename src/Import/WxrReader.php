@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace Aktora\Import;
 
+use Aktora\I18n\PanelText;
+
 /**
  * Reads a WordPress export (WXR: RSS 2.0 with the wp: namespace) one <item> at a time, so a file of hundreds of
  * megabytes never sits in memory whole. A document type declaration is refused outright: WXR files never have
@@ -27,7 +29,7 @@ final class WxrReader
         $previous = libxml_use_internal_errors(true);
         try {
             if (!$reader->open($file, 'UTF-8', LIBXML_NONET | LIBXML_COMPACT)) {
-                throw new \RuntimeException('Il file non è leggibile come XML.');
+                throw new \RuntimeException(PanelText::t('Il file non è leggibile come XML.'));
             }
             $reader->setParserProperty(\XMLReader::LOADDTD, false);
             $reader->setParserProperty(\XMLReader::SUBST_ENTITIES, false);
@@ -43,14 +45,14 @@ final class WxrReader
                 }
                 $advance = true;
                 if ($reader->nodeType === \XMLReader::DOC_TYPE) {
-                    throw new \RuntimeException('Il file contiene una dichiarazione di tipo documento (DOCTYPE): non è un\'esportazione di WordPress valida.');
+                    throw new \RuntimeException(PanelText::t('Il file contiene una dichiarazione di tipo documento (DOCTYPE): non è un\'esportazione di WordPress valida.'));
                 }
                 if ($reader->nodeType !== \XMLReader::ELEMENT) {
                     continue;
                 }
                 if ($reader->depth === 0) {
                     if ($reader->localName !== 'rss') {
-                        throw new \RuntimeException('Il file non è un\'esportazione di WordPress (manca l\'elemento rss).');
+                        throw new \RuntimeException(PanelText::t('Il file non è un\'esportazione di WordPress (manca l\'elemento rss).'));
                     }
                     $sawRss = true;
                     continue;
@@ -62,11 +64,11 @@ final class WxrReader
                 $name = $reader->localName;
                 if ($name === 'item' && $ns === '') {
                     if (++$items > self::MAX_ITEMS) {
-                        throw new \RuntimeException('Il file contiene troppi elementi (al massimo ' . self::MAX_ITEMS . ').');
+                        throw new \RuntimeException(PanelText::t('Il file contiene troppi elementi (al massimo {n}).', ['n' => self::MAX_ITEMS]));
                     }
                     $node = @$reader->expand();
                     if (!$node instanceof \DOMElement) {
-                        throw new \RuntimeException('Elemento ' . $items . ' del file non leggibile.');
+                        throw new \RuntimeException(PanelText::t('Elemento {n} del file non leggibile.', ['n' => $items]));
                     }
                     $onItem(self::item($node));
                     if (!@$reader->next()) {
@@ -87,10 +89,10 @@ final class WxrReader
             }
             $error = libxml_get_last_error();
             if ($error !== false && $error->level >= LIBXML_ERR_ERROR) {
-                throw new \RuntimeException('Il file XML non è valido (riga ' . $error->line . ': ' . trim($error->message) . ').');
+                throw new \RuntimeException(PanelText::t('Il file XML non è valido (riga {line}: {error}).', ['line' => $error->line, 'error' => trim($error->message)]));
             }
             if (!$sawRss || ($channel['base_url'] === '' && $channel['blog_url'] === '')) {
-                throw new \RuntimeException('Il file non sembra un\'esportazione di WordPress (manca l\'indirizzo del sito d\'origine).');
+                throw new \RuntimeException(PanelText::t('Il file non sembra un\'esportazione di WordPress (manca l\'indirizzo del sito d\'origine).'));
             }
             return [
                 'title' => $channel['title'],

@@ -8,6 +8,7 @@ namespace Aktora\Backup;
 use Aktora\Core\App;
 use Aktora\Core\Migrator;
 use Aktora\Security\Crypto;
+use Aktora\I18n\PanelText;
 
 final class BackupService
 {
@@ -154,12 +155,12 @@ final class BackupService
     public function import(string $tmp, string $originalName): string
     {
         if (ArchiveReader::mode($tmp) === null) {
-            throw new BackupException(('Il file caricato non è un backup di ' . \Aktora\Core\Brand::NAME . '.'));
+            throw new BackupException(PanelText::t('Il file caricato non è un backup di {brand}.', ['brand' => \Aktora\Core\Brand::NAME]));
         }
         $name = self::safeName($originalName) . '-' . bin2hex(random_bytes(3)) . self::EXT;
         $target = $this->dir() . '/' . $name;
         if (!(PHP_SAPI === 'cli' ? @copy($tmp, $target) : @move_uploaded_file($tmp, $target))) {
-            throw new BackupException('Salvataggio del file caricato fallito.');
+            throw new BackupException(PanelText::t('Salvataggio del file caricato fallito.'));
         }
         @chmod($target, 0600);
         return $name;
@@ -176,7 +177,7 @@ final class BackupService
         @set_time_limit(900);
         $path = $this->path($name);
         if ($path === null) {
-            throw new BackupException('Backup non trovato.');
+            throw new BackupException(PanelText::t('Backup non trovato.'));
         }
         $staging = $this->app->storageDir() . '/.restore-' . bin2hex(random_bytes(6));
         @mkdir($staging, 0700, true);
@@ -185,7 +186,7 @@ final class BackupService
             $known = array_map(fn($f) => basename($f, '.php'), glob($this->app->rootDir() . '/migrations/*.php') ?: []);
             $unknown = array_diff((array)($manifest['migrations'] ?? []), $known);
             if ($unknown !== []) {
-                throw new BackupException(('Il backup proviene da una versione più recente di ' . \Aktora\Core\Brand::NAME . ': aggiorna prima i file.'));
+                throw new BackupException(PanelText::t('Il backup proviene da una versione più recente di {brand}: aggiorna prima i file.', ['brand' => \Aktora\Core\Brand::NAME]));
             }
             $summary = $this->restoreDatabase($staging . '/tables', (array)($manifest['tables'] ?? []), self::legacyNames($manifest));
             // The search index is built from the pages: it starts over from the restored ones, at once (until then its
@@ -252,7 +253,7 @@ final class BackupService
                 foreach ($files as $file) {
                     $data = json_decode((string)file_get_contents($file), true);
                     if (!is_array($data)) {
-                        throw new BackupException("Dati non validi per la tabella $table.");
+                        throw new BackupException(PanelText::t('Dati non validi per la tabella {table}.', ['table' => $table]));
                     }
                     foreach ($data as $row) {
                         if (!is_array($row) || ($ownedOnly && ($row['plugin'] ?? null) === null)) {
@@ -326,12 +327,12 @@ final class BackupService
             $incoming = $dir . '/' . $root;
             $old = $this->app->storageDir() . '/.old-' . $root . '-' . $stamp;
             if (is_dir($target) && !@rename($target, $old)) {
-                throw new BackupException("Impossibile sostituire la cartella $root.");
+                throw new BackupException(PanelText::t('Impossibile sostituire la cartella {dir}.', ['dir' => $root]));
             }
             if (is_dir($incoming)) {
                 if (!@rename($incoming, $target)) {
                     @rename($old, $target);
-                    throw new BackupException("Impossibile ripristinare la cartella $root.");
+                    throw new BackupException(PanelText::t('Impossibile ripristinare la cartella {dir}.', ['dir' => $root]));
                 }
                 $count += count(self::files($target));
             } else {
@@ -415,7 +416,7 @@ final class BackupService
     {
         $raw = base64_decode((string)($this->app->config()['app_key'] ?? ''), true);
         if ($raw === false || strlen($raw) < 32) {
-            throw new BackupException('app_key non configurata.');
+            throw new BackupException(PanelText::t('app_key non configurata.'));
         }
         return $raw;
     }

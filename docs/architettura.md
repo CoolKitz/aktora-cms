@@ -54,6 +54,12 @@ Se il pannello dell'hosting non permette di puntare il dominio su `public/`, il 
 
 **Limite dichiarato**: chi ha il ruolo di editor o amministratore può scrivere JavaScript nelle pagine pubbliche. Aktora lo tiene lontano dal pannello (solo in https), ma quei ruoli vanno dati a persone di fiducia.
 
+## Lingue del pannello
+
+I testi del pannello sono scritti in italiano, e l'italiano è la chiave: `$e($t('Pagina salvata.'))` nei template, `PanelText::t('…', ['nome' => $v])` nel codice, `T('…')` nel JavaScript del pannello (`src/I18n/PanelText.php`). Le traduzioni stanno in `src/I18n/lang/en/*.php` (dentro `src/`, perché gli aggiornamenti dal pannello sostituiscono solo le cartelle del codice), quelle del JavaScript in `src/I18n/lang/en/js.php`, che la pagina riceve in `#aktora-text`. Una traduzione mancante mostra l'italiano, mai un codice. `tests/Unit/PanelTextTest.php` fallisce se un testo non ha la traduzione, se i segnaposto non coincidono o se una traduzione non è più usata.
+
+La lingua di una richiesta è quella dell'utente collegato (Profilo), altrimenti quella del sito (Impostazioni, scelta all'installazione); l'MCP usa sempre quella del sito. Le email si scrivono nella lingua di chi le riceve (`PanelText::inLanguage()`). I testi per i visitatori del sito pubblico sono un'altra cosa: `src/I18n/SiteText.php` e lo strumento Multilingua.
+
 ## Identità del prodotto
 
 Nome, cartella del marchio, server degli aggiornamenti predefinito e User-Agent stanno in `src/Core/Brand.php`. Lo stesso file elenca i valori che non si possono cambiare senza una migrazione: namespace, prefissi, cookie, intestazioni del protocollo. Vedi anche `TRADEMARK.md`.

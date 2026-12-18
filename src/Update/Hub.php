@@ -7,6 +7,7 @@ namespace Aktora\Update;
 
 use Aktora\Core\App;
 use Aktora\Notify\Email;
+use Aktora\I18n\PanelText;
 
 /**
  * "Modalità Hub": the overview of the sites that take updates from the update server, in the publisher's own Aktora.
@@ -172,7 +173,7 @@ final class Hub
         $r = $this->request('GET', '/v1/hub/sites', '', 4 * 1048576);
         $data = json_decode($r['body'], true);
         if (!is_array($data)) {
-            throw new UpdateException('Il server degli aggiornamenti ha risposto con un errore (' . $r['status'] . ').');
+            throw new UpdateException(PanelText::t('Il server degli aggiornamenti ha risposto con un errore ({status}).', ['status' => $r['status']]));
         }
         return ['latest' => self::latest($data['latest'] ?? null), 'sites' => self::sites($data['sites'] ?? null, ($this->now)())];
     }
@@ -184,11 +185,11 @@ final class Hub
     private function request(string $method, string $path, string $body, int $max): array
     {
         if (!$this->enabled()) {
-            throw new UpdateException('La modalità Hub non è attiva.');
+            throw new UpdateException(PanelText::t('La modalità Hub non è attiva.'));
         }
         $server = $this->server();
         if (!UpdateClient::serverAllowed($server)) {
-            throw new UpdateException('L\'indirizzo del server degli aggiornamenti non è valido (serve https).');
+            throw new UpdateException(PanelText::t('L\'indirizzo del server degli aggiornamenti non è valido (serve https).'));
         }
         $time = ($this->now)();
         $nonce = rtrim(strtr(base64_encode(random_bytes(18)), '+/', '-_'), '=');
@@ -202,14 +203,14 @@ final class Hub
         $word = (string)(json_decode($r['body'], true)['error'] ?? '');
         return match (true) {
             $r['status'] === 200 => $r,
-            $r['status'] === 0 => throw new UpdateException('Server degli aggiornamenti non raggiungibile.'),
-            $r['status'] === 401 => throw new UpdateException('Il server degli aggiornamenti non riconosce la firma dell\'Hub: controlla che il segreto in config.php sia lo stesso di hub.json sul server e che l\'ora di questo server sia giusta.'),
-            $r['status'] === 404 => throw new UpdateException('Il server degli aggiornamenti non ha questa funzione dell\'Hub: carica la versione nuova di www/index.php (e hub.json).'),
-            $r['status'] === 400 && $word === 'exists' => throw new UpdateException('Esiste già un sito con questo identificativo.'),
-            $r['status'] === 400 && $word === 'unknown' => throw new UpdateException('Il server non conosce questo sito.'),
-            $r['status'] === 400 && $word === 'storage' => throw new UpdateException('Il server non riesce a leggere o scrivere i suoi dati (keys.json o commands.json): nulla è stato cambiato. Controlla i file in aktora-updates-data sul server (c\'è anche keys.json.bak).'),
-            $r['status'] === 400 => throw new UpdateException('Il server ha rifiutato la richiesta (dati non validi o versione non disponibile per quel sito).'),
-            default => throw new UpdateException('Il server degli aggiornamenti ha risposto con un errore (' . $r['status'] . ').'),
+            $r['status'] === 0 => throw new UpdateException(PanelText::t('Server degli aggiornamenti non raggiungibile.')),
+            $r['status'] === 401 => throw new UpdateException(PanelText::t('Il server degli aggiornamenti non riconosce la firma dell\'Hub: controlla che il segreto in config.php sia lo stesso di hub.json sul server e che l\'ora di questo server sia giusta.')),
+            $r['status'] === 404 => throw new UpdateException(PanelText::t('Il server degli aggiornamenti non ha questa funzione dell\'Hub: carica la versione nuova di www/index.php (e hub.json).')),
+            $r['status'] === 400 && $word === 'exists' => throw new UpdateException(PanelText::t('Esiste già un sito con questo identificativo.')),
+            $r['status'] === 400 && $word === 'unknown' => throw new UpdateException(PanelText::t('Il server non conosce questo sito.')),
+            $r['status'] === 400 && $word === 'storage' => throw new UpdateException(PanelText::t('Il server non riesce a leggere o scrivere i suoi dati (keys.json o commands.json): nulla è stato cambiato. Controlla i file in aktora-updates-data sul server (c\'è anche keys.json.bak).')),
+            $r['status'] === 400 => throw new UpdateException(PanelText::t('Il server ha rifiutato la richiesta (dati non validi o versione non disponibile per quel sito).')),
+            default => throw new UpdateException(PanelText::t('Il server degli aggiornamenti ha risposto con un errore ({status}).', ['status' => $r['status']])),
         };
     }
 
@@ -221,7 +222,7 @@ final class Hub
         $r = $this->request('POST', '/v1/hub/action', (string)json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 65536);
         // Done only when the server says so: any other 200 (an error page, a proxy) is not a success.
         if ((json_decode($r['body'], true)['ok'] ?? null) !== true) {
-            throw new UpdateException('Il server degli aggiornamenti non ha confermato l\'operazione: ricarica l\'elenco e controlla.');
+            throw new UpdateException(PanelText::t('Il server degli aggiornamenti non ha confermato l\'operazione: ricarica l\'elenco e controlla.'));
         }
         // The list changed: read again after the response (the page says so and reloads by itself).
         $this->markStale();
@@ -383,29 +384,29 @@ final class Hub
         $host = strtolower((string)parse_url((string)($r['site_url'] ?? ''), PHP_URL_HOST));
         $domainOk = $domain === '' || $host === '' || $host === $domain || str_ends_with($host, '.' . $domain);
         $command = is_array($site['command'] ?? null) ? $site['command'] : null;
-        $out = ['level' => 'ok', 'label' => 'Aggiornato', 'version' => $version, 'channel' => $channel, 'contact' => $contact, 'newest' => $newest,
+        $out = ['level' => 'ok', 'label' => PanelText::t('Aggiornato'), 'version' => $version, 'channel' => $channel, 'contact' => $contact, 'newest' => $newest,
             'held' => !empty($site['hold']), 'command' => $command, 'domain_ok' => $domainOk];
         $last = is_array($r['last_update'] ?? null) ? $r['last_update'] : null;
         if (empty($site['active'])) {
-            return ['level' => 'off', 'label' => 'Chiave disattivata'] + $out;
+            return ['level' => 'off', 'label' => PanelText::t('Chiave disattivata')] + $out;
         }
         if ($contact === 0) {
-            return ['level' => 'err', 'label' => 'Mai collegato'] + $out;
+            return ['level' => 'err', 'label' => PanelText::t('Mai collegato')] + $out;
         }
         if ($now - $contact > self::SILENT_AFTER) {
-            return ['level' => 'err', 'label' => 'Nessun contatto da ' . intdiv($now - $contact, 86400) . ' giorni'] + $out;
+            return ['level' => 'err', 'label' => PanelText::t('Nessun contatto da {n} giorni', ['n' => intdiv($now - $contact, 86400)])] + $out;
         }
         if ($behind && $last !== null && $last['result'] !== 'ok') {
-            return ['level' => 'err', 'label' => $last['result'] === 'failed' ? 'Aggiornamento non riuscito' : 'Tornato alla ' . ($last['version'] ?: 'versione precedente')] + $out;
+            return ['level' => 'err', 'label' => $last['result'] === 'failed' ? PanelText::t('Aggiornamento non riuscito') : ($last['version'] ? PanelText::t('Tornato alla {version}', ['version' => (string)$last['version']]) : PanelText::t('Tornato alla versione precedente'))] + $out;
         }
         if ($behind) {
-            return ['level' => 'warn', 'label' => 'Da aggiornare alla ' . $newest] + $out;
+            return ['level' => 'warn', 'label' => PanelText::t('Da aggiornare alla {version}', ['version' => $newest])] + $out;
         }
         if ($version === '') {
-            return ['level' => 'warn', 'label' => 'Versione sconosciuta'] + $out;
+            return ['level' => 'warn', 'label' => PanelText::t('Versione sconosciuta')] + $out;
         }
         if (!$domainOk) {
-            return ['level' => 'warn', 'label' => 'Indirizzo su un altro dominio'] + $out;
+            return ['level' => 'warn', 'label' => PanelText::t('Indirizzo su un altro dominio')] + $out;
         }
         return $out;
     }
@@ -421,39 +422,54 @@ final class Hub
         }
         $now = ($this->now)();
         $o = $this->overview(true);
-        $lines = [];
-        if ($o['error'] !== '') {
-            $lines[] = 'Server degli aggiornamenti: ' . $o['error'];
-        }
-        foreach ($o['sites'] as $site) {
-            $st = $this->status($site, $o['latest'], $now);
-            if ($st['level'] === 'err') {
-                $lines[] = $site['name'] . ' (' . $site['id'] . '): ' . $st['label'] . ($st['version'] !== '' ? ', versione ' . $st['version'] : '');
+        $groups = $this->app->autoUpdater()->recipientsByLanguage();
+        // The problems, written in a language (the labels of status() follow it).
+        $problems = function () use ($o, $now): array {
+            $lines = [];
+            if ($o['error'] !== '') {
+                $lines[] = PanelText::t('Server degli aggiornamenti: {error}', ['error' => $o['error']]);
             }
-        }
-        $to = $this->app->autoUpdater()->recipients();
-        if ($lines === [] || $to === []) {
+            foreach ($o['sites'] as $site) {
+                $st = $this->status($site, $o['latest'], $now);
+                if ($st['level'] === 'err') {
+                    $lines[] = $st['version'] !== ''
+                        ? PanelText::t('{name} ({id}): {status}, versione {version}', ['name' => $site['name'], 'id' => $site['id'], 'status' => $st['label'], 'version' => $st['version']])
+                        : PanelText::t('{name} ({id}): {status}', ['name' => $site['name'], 'id' => $site['id'], 'status' => $st['label']]);
+                }
+            }
+            return $lines;
+        };
+        $count = count(PanelText::inLanguage(PanelText::DEFAULT, $problems));
+        if ($count === 0 || $groups === []) {
             return 0;
         }
-        $count = count($lines);
-        if ($count > self::MAIL_LINES) {
-            $lines = array_slice($lines, 0, self::MAIL_LINES);
-            $lines[] = '… e altri ' . ($count - self::MAIL_LINES) . ' nella pagina Siti collegati.';
-        }
         $site = trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $this->app->settings()->get('site_name', \Aktora\Core\Brand::NAME)));
-        $text = (new Email('Hub', ($count === 1 ? "C'è un problema" : "Ci sono $count problemi") . ' nei siti collegati'))
-            ->status('err', $count === 1 ? '1 problema' : "$count problemi")
-            ->items($lines, '', false)
-            ->button('Apri Siti collegati', $this->app->panelLink('/admin/hub'))
-            ->note("Questa email arriva una volta al giorno finché c'è un problema.")
-            ->footer('Gli indirizzi sono quelli degli avvisi in Sistema → Aggiornamenti.');
         $mailer = $this->app->mailer()->withTimeout(10);
-        foreach ($to as $address) {
-            if (!$mailer->send([$address], '[' . $site . '] Hub: ' . ($count === 1 ? '1 problema' : "$count problemi"), $text)) {
-                $this->app->logger()->warning('Hub digest failed: ' . $mailer->lastError());
+        $to = 0;
+        foreach ($groups as $lang => $addresses) {
+            [$subject, $text] = PanelText::inLanguage($lang, function () use ($problems, $count, $site): array {
+                $lines = $problems();
+                if ($count > self::MAIL_LINES) {
+                    $lines = array_slice($lines, 0, self::MAIL_LINES);
+                    $lines[] = PanelText::t('… e altri {count} nella pagina Siti collegati.', ['count' => $count - self::MAIL_LINES]);
+                }
+                $label = $count === 1 ? PanelText::t('1 problema') : PanelText::t('{count} problemi', ['count' => $count]);
+                $text = (new Email(PanelText::t('Hub'), $count === 1 ? PanelText::t('C\'è un problema nei siti collegati') : PanelText::t('Ci sono {count} problemi nei siti collegati', ['count' => $count])))
+                    ->status('err', $label)
+                    ->items($lines, '', false)
+                    ->button(PanelText::t('Apri Siti collegati'), $this->app->panelLink('/admin/hub'))
+                    ->note(PanelText::t('Questa email arriva una volta al giorno finché c\'è un problema.'))
+                    ->footer(PanelText::t('Gli indirizzi sono quelli degli avvisi in Sistema → Aggiornamenti.'));
+                return ['[' . $site . '] ' . PanelText::t('Hub: {problems}', ['problems' => $label]), $text];
+            });
+            foreach ($addresses as $address) {
+                if (!$mailer->send([$address], $subject, $text)) {
+                    $this->app->logger()->warning('Hub digest failed: ' . $mailer->lastError());
+                }
             }
+            $to += count($addresses);
         }
-        $this->app->audit()->record(null, 'hub.digest', 'aktora', null, 'system', 'aktora', ['problems' => $count, 'to' => count($to)]);
+        $this->app->audit()->record(null, 'hub.digest', 'aktora', null, 'system', 'aktora', ['problems' => $count, 'to' => $to]);
         return $count;
     }
 }

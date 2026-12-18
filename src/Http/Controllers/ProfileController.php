@@ -8,6 +8,7 @@ namespace Aktora\Http\Controllers;
 use Aktora\Core\Request;
 use Aktora\Core\Response;
 use Aktora\Notify\Email;
+use Aktora\I18n\PanelText;
 
 final class ProfileController extends BaseController
 {
@@ -26,19 +27,40 @@ final class ProfileController extends BaseController
     {
         $user = $this->app->auth()->user();
         if ($user === null) {
-            return $this->app->errorResponse(403, 'Accesso richiesto.');
+            return $this->app->errorResponse(403, PanelText::t('Accesso richiesto.'));
         }
         $theme = \Aktora\Core\PanelTheme::theme($request->postString('theme'), '');
         $appearance = \Aktora\Core\PanelTheme::appearance($request->postString('appearance'), '');
         if ($theme === '' || $appearance === '') {
-            return $this->app->errorResponse(422, 'Scelta non valida.');
+            return $this->app->errorResponse(422, PanelText::t('Scelta non valida.'));
         }
         $this->app->users()->update((int)$user['id'], ['theme' => $theme, 'appearance' => $appearance]);
         if ($request->header('x-aktora-step') === '1') {
             return (new Response('', 204))->withHeader('Cache-Control', 'no-store');
         }
-        $this->flash('success', 'Aspetto del pannello salvato.');
+        $this->flash('success', PanelText::t('Aspetto del pannello salvato.'));
         return $this->redirect('/admin/profile#appearance');
+    }
+
+    /**
+     * Language of the panel for this user; empty = the site's (Impostazioni).
+     * @param array<string,string> $params
+     */
+    public function language(Request $request, array $params): Response
+    {
+        $user = $this->app->auth()->user();
+        if ($user === null) {
+            return $this->app->errorResponse(403, \Aktora\I18n\PanelText::t('Accesso richiesto.'));
+        }
+        $lang = $request->postString('lang');
+        if ($lang !== '' && !\Aktora\I18n\PanelText::isLanguage($lang)) {
+            return $this->app->errorResponse(422, \Aktora\I18n\PanelText::t('Scelta non valida.'));
+        }
+        $this->app->users()->update((int)$user['id'], ['lang' => $lang === '' ? null : $lang]);
+        $this->app->auth()->refresh();
+        \Aktora\I18n\PanelText::reset();
+        $this->flash('success', \Aktora\I18n\PanelText::t('Lingua del pannello salvata.'));
+        return $this->redirect('/admin/profile#language');
     }
 
     /** @param array<string,mixed> $user */
@@ -49,11 +71,15 @@ final class ProfileController extends BaseController
         }
         $email = (string)$user['email'];
         $site = $this->app->settings()->get('site_name', \Aktora\Core\Brand::NAME);
-        $body = "Al tuo utente {$user['username']}, che finora entrava solo con Google, è stata appena aggiunta una password.\n\n"
-            . "Se non sei stato tu, qualcuno sta usando il tuo account Google: avvisa subito un amministratore del sito, che può scollegare Google e azzerare la password.\n";
-        $this->app->defer(function () use ($email, $site, $body): void {
+        [$subject, $notice] = PanelText::inLanguage(\Aktora\Core\App::panelLanguageOf($user, $this->app->settings()), static function () use ($user): array {
+            $subject = PanelText::t('Password aggiunta al tuo account');
+            $body = PanelText::t('Al tuo utente {username}, che finora entrava solo con Google, è stata appena aggiunta una password.', ['username' => (string)$user['username']]) . "\n\n"
+                . PanelText::t('Se non sei stato tu, qualcuno sta usando il tuo account Google: avvisa subito un amministratore del sito, che può scollegare Google e azzerare la password.') . "\n";
+            return [$subject, Email::notice(PanelText::t('Sicurezza'), $subject, 'warn', PanelText::t('Controlla che sia stato tu'), $body)];
+        });
+        $this->app->defer(function () use ($email, $site, $subject, $notice): void {
             $mailer = $this->app->mailer()->withTimeout(10);
-            if (!$mailer->send([$email], "[$site] Password aggiunta al tuo account", Email::notice('Sicurezza', 'Password aggiunta al tuo account', 'warn', 'Controlla che sia stato tu', $body))) {
+            if (!$mailer->send([$email], "[$site] $subject", $notice)) {
                 $this->app->logger()->warning('Password notice email failed', ['error' => $mailer->lastError()]);
             }
         });
@@ -79,15 +105,15 @@ final class ProfileController extends BaseController
             return $this->redirect('/admin/reauth');
         }
         if ($limiter->retryAfter('reauth', $bucketId, 5, 900, 900) > 0) {
-            return $this->render('admin/profile', $this->passkeyList() + ['errors' => ['Troppi tentativi. Riprova più tardi.']], 429);
+            return $this->render('admin/profile', $this->passkeyList() + ['errors' => [PanelText::t('Troppi tentativi. Riprova più tardi.')]], 429);
         }
         if ($hasPassword && !$this->app->hasher()->verify($current, (string)$user['password_hash'])) {
             $limiter->hit('reauth', $bucketId, 900);
             $this->audit($request, 'reauth.failed', 'user', $bucketId);
-            $errors[] = 'La password attuale non è corretta.';
+            $errors[] = PanelText::t('La password attuale non è corretta.');
         }
         if ($new !== $confirm) {
-            $errors[] = 'Le nuove password non coincidono.';
+            $errors[] = PanelText::t('Le nuove password non coincidono.');
         }
         $errors = array_merge($errors, $this->app->hasher()->validatePolicy($new, (string)$user['username'], (string)$user['email']));
         if ($errors) {
@@ -103,7 +129,7 @@ final class ProfileController extends BaseController
         $this->app->auth()->invalidateSessions((int)$user['id']);
         $this->app->session()->regenerate();
         $this->audit($request, $hasPassword ? 'user.password_changed' : 'user.password_added', 'user', (string)$user['id']);
-        $this->flash('success', 'Password aggiornata.');
+        $this->flash('success', PanelText::t('Password aggiornata.'));
         return $this->redirect('/admin/profile');
     }
 
@@ -115,7 +141,7 @@ final class ProfileController extends BaseController
             'passkeys' => $this->app->passkeys()->forUser((int)($user['id'] ?? 0)),
             'passkeyRequired' => $this->app->auth()->requiresPasskey((string)($user['role'] ?? '')),
             'passkeysPinned' => $this->app->passkeys()->pinned(),
-            'passkeysUnavailable' => ($request = $this->app->request()) !== null ? $this->app->passkeys()->unavailable($request) : 'Richiesta non disponibile.',
+            'passkeysUnavailable' => ($request = $this->app->request()) !== null ? $this->app->passkeys()->unavailable($request) : PanelText::t('Richiesta non disponibile.'),
         ];
     }
 }

@@ -9,6 +9,7 @@ use Aktora\Core\Request;
 use Aktora\Core\Response;
 use Aktora\Users\Roles;
 use Aktora\Users\UserRepository;
+use Aktora\I18n\PanelText;
 
 final class UsersController extends BaseController
 {
@@ -39,13 +40,13 @@ final class UsersController extends BaseController
             $invite ? [] : $this->app->hasher()->validatePolicy($password, $username, $email)
         );
         if (!Roles::isValid($role)) {
-            $errors[] = 'Ruolo non valido.';
+            $errors[] = PanelText::t('Ruolo non valido.');
         }
         if ($this->app->users()->emailExists($email)) {
-            $errors[] = 'Email già in uso.';
+            $errors[] = PanelText::t('Email già in uso.');
         }
         if ($this->app->users()->usernameExists($username)) {
-            $errors[] = 'Nome utente già in uso.';
+            $errors[] = PanelText::t('Nome utente già in uso.');
         }
         if ($errors) {
             return $this->render('admin/users/edit', ['target' => ['id' => 0, 'email' => $email, 'username' => $username, 'role' => $role, 'status' => 'active', 'totp_enabled' => 0], 'isNew' => true, 'invite' => $invite, 'errors' => $errors, 'roles' => Roles::all(), 'roleLabel' => fn(string $r) => Roles::label($r)], 422);
@@ -56,9 +57,9 @@ final class UsersController extends BaseController
         if ($invite) {
             $this->app->users()->update($id, ['has_password' => 0, 'password_set_at' => null]);
             $this->app->invitations()->send($this->app->users()->find($id) ?? [], $this->currentUserId(), $request);
-            $this->flash('success', 'Utente creato: l\'invito è stato inviato a ' . mb_strtolower($email) . ' (vale 7 giorni).');
+            $this->flash('success', PanelText::t('Utente creato: l\'invito è stato inviato a {email} (vale 7 giorni).', ['email' => mb_strtolower($email)]));
         } else {
-            $this->flash('success', 'Utente creato.');
+            $this->flash('success', PanelText::t('Utente creato.'));
         }
         return $this->redirect('/admin/users');
     }
@@ -90,19 +91,19 @@ final class UsersController extends BaseController
 
         $errors = array_merge(UserRepository::validateEmail($email), UserRepository::validateUsername($username));
         if (!Roles::isValid($role)) {
-            $errors[] = 'Ruolo non valido.';
+            $errors[] = PanelText::t('Ruolo non valido.');
         }
         if ($this->app->users()->emailExists($email, $id)) {
-            $errors[] = 'Email già in uso.';
+            $errors[] = PanelText::t('Email già in uso.');
         }
         if ($this->app->users()->usernameExists($username, $id)) {
-            $errors[] = 'Nome utente già in uso.';
+            $errors[] = PanelText::t('Nome utente già in uso.');
         }
         if ($self && ($role !== Roles::ADMIN || $status !== 'active')) {
-            $errors[] = 'Non puoi rimuovere i tuoi privilegi o disattivare il tuo account.';
+            $errors[] = PanelText::t('Non puoi rimuovere i tuoi privilegi o disattivare il tuo account.');
         }
         if (!$self && $target['role'] === Roles::ADMIN && ($role !== Roles::ADMIN || $status !== 'active') && $this->app->users()->countAdmins() <= 1) {
-            $errors[] = 'Deve restare almeno un amministratore attivo.';
+            $errors[] = PanelText::t('Deve restare almeno un amministratore attivo.');
         }
         if ($password !== '') {
             $errors = array_merge($errors, $this->app->hasher()->validatePolicy($password, $username, $email));
@@ -141,7 +142,7 @@ final class UsersController extends BaseController
             $this->app->passkeys()->remind($id, (string)$target['email'], onlyExtra: true);
         }
         $this->audit($request, 'user.update', 'user', (string)$id, ['role' => $role, 'status' => $status, 'password_changed' => $password !== '']);
-        $this->flash('success', $reinvited ? 'Utente aggiornato: il vecchio invito non vale più, ne è partito uno nuovo a ' . mb_strtolower($email) . '.' : 'Utente aggiornato.');
+        $this->flash('success', $reinvited ? PanelText::t('Utente aggiornato: il vecchio invito non vale più, ne è partito uno nuovo a {email}.', ['email' => mb_strtolower($email)]) : PanelText::t('Utente aggiornato.'));
         return $this->redirect('/admin/users');
     }
 
@@ -154,16 +155,16 @@ final class UsersController extends BaseController
             return $this->notFound();
         }
         if ($this->currentUserId() === $id) {
-            $this->flash('error', 'Non puoi eliminare il tuo account.');
+            $this->flash('error', PanelText::t('Non puoi eliminare il tuo account.'));
             return $this->redirect('/admin/users');
         }
         if ($target['role'] === Roles::ADMIN && $this->app->users()->countAdmins() <= 1) {
-            $this->flash('error', 'Deve restare almeno un amministratore.');
+            $this->flash('error', PanelText::t('Deve restare almeno un amministratore.'));
             return $this->redirect('/admin/users');
         }
         $this->app->users()->delete($id);
         $this->audit($request, 'user.delete', 'user', (string)$id, ['username' => $target['username']]);
-        $this->flash('success', 'Utente eliminato.');
+        $this->flash('success', PanelText::t('Utente eliminato.'));
         return $this->redirect('/admin/users');
     }
 
@@ -176,7 +177,7 @@ final class UsersController extends BaseController
         }
         $this->app->auth()->resetTotp($id);
         $this->audit($request, 'user.2fa_reset', 'user', (string)$id);
-        $this->flash('success', '2FA azzerata: l\'utente dovrà riconfigurarla al prossimo accesso.');
+        $this->flash('success', PanelText::t('2FA azzerata: l\'utente dovrà riconfigurarla al prossimo accesso.'));
         return $this->redirect('/admin/users/' . $id . '/edit');
     }
 
@@ -190,16 +191,16 @@ final class UsersController extends BaseController
         }
         $invites = $this->app->invitations();
         if (!\Aktora\Auth\Invitation::pending($target)) {
-            $this->flash('error', 'L\'utente ha già un accesso (password o Google): per cambiarlo usa il link per reimpostare la password.');
+            $this->flash('error', PanelText::t('L\'utente ha già un accesso (password o Google): per cambiarlo usa il link per reimpostare la password.'));
         } elseif (!$invites->available()) {
-            $this->flash('error', 'Serve l\'invio email via SMTP e l\'indirizzo pubblico del sito (Impostazioni).');
+            $this->flash('error', PanelText::t('Serve l\'invio email via SMTP e l\'indirizzo pubblico del sito (Impostazioni).'));
         } elseif ($target['status'] !== 'active') {
-            $this->flash('error', 'L\'utente è disattivato.');
+            $this->flash('error', PanelText::t('L\'utente è disattivato.'));
         } elseif (!$invites->canSendTo($id)) {
-            $this->flash('error', 'Sono già stati inviati diversi inviti nell\'ultima ora: riprova più tardi.');
+            $this->flash('error', PanelText::t('Sono già stati inviati diversi inviti nell\'ultima ora: riprova più tardi.'));
         } else {
             $invites->send($target, $this->currentUserId(), $request);
-            $this->flash('success', 'Nuovo invito inviato a ' . $target['email'] . ': vale 7 giorni, i precedenti non valgono più.');
+            $this->flash('success', PanelText::t('Nuovo invito inviato a {email}: vale 7 giorni, i precedenti non valgono più.', ['email' => (string)$target['email']]));
         }
         return $this->redirect('/admin/users/' . $id . '/edit');
     }
@@ -218,7 +219,7 @@ final class UsersController extends BaseController
         $self = $this->currentUserId() === $id;
         $clearPassword = $request->postString('clear_password') === '1' && (int)$target['has_password'] === 1;
         if ($self && ((int)$target['has_password'] === 0 || $clearPassword)) {
-            $this->flash('error', 'Così resteresti senza modo di entrare: imposta prima una password dal tuo profilo.');
+            $this->flash('error', PanelText::t('Così resteresti senza modo di entrare: imposta prima una password dal tuo profilo.'));
             return $this->redirect('/admin/users/' . $id . '/edit');
         }
         $fields = ['google_sub' => null, 'google_email' => null];
@@ -231,8 +232,8 @@ final class UsersController extends BaseController
         $this->app->auth()->invalidateSessions($id);
         $this->audit($request, 'google.unlinked', 'user', (string)$id, ['by_admin' => true, 'password_cleared' => $clearPassword]);
         $this->flash('success', (int)$target['has_password'] === 1 && !$clearPassword
-            ? 'Account Google scollegato: sessioni dell\'utente chiuse e assistenti AI da ricollegare.'
-            : 'Account Google scollegato e sessioni chiuse. L\'utente non ha più una password: inviagli un nuovo invito.');
+            ? PanelText::t('Account Google scollegato: sessioni dell\'utente chiuse e assistenti AI da ricollegare.')
+            : PanelText::t('Account Google scollegato e sessioni chiuse. L\'utente non ha più una password: inviagli un nuovo invito.'));
         return $this->redirect('/admin/users/' . $id . '/edit');
     }
 
@@ -249,18 +250,18 @@ final class UsersController extends BaseController
         }
         $reset = $this->app->passwordReset();
         if (!$reset->available()) {
-            $this->flash('error', 'Serve l\'invio email via SMTP e l\'indirizzo pubblico del sito (Impostazioni).');
+            $this->flash('error', PanelText::t('Serve l\'invio email via SMTP e l\'indirizzo pubblico del sito (Impostazioni).'));
         } elseif (!$reset->allowedFor($target)) {
             $this->flash('error', $target['status'] !== 'active'
-                ? 'L\'utente è disattivato.'
-                : 'Un amministratore senza verifica in due passaggi non può reimpostare la password via email: impostala tu modificando l\'utente, poi fagliela cambiare al primo accesso.');
+                ? PanelText::t('L\'utente è disattivato.')
+                : PanelText::t('Un amministratore senza verifica in due passaggi non può reimpostare la password via email: impostala tu modificando l\'utente, poi fagliela cambiare al primo accesso.'));
         } elseif (!$reset->canSendTo($id)) {
-            $this->flash('error', 'Sono già stati inviati diversi link nell\'ultima ora: riprova più tardi.');
+            $this->flash('error', PanelText::t('Sono già stati inviati diversi link nell\'ultima ora: riprova più tardi.'));
         } else {
             $reset->countSendTo($id);
             $reset->sendLink($target, 'admin', $request);
             $this->audit($request, 'user.reset_link_sent', 'user', (string)$id);
-            $this->flash('success', 'Link inviato a ' . $target['email'] . ': vale 30 minuti.');
+            $this->flash('success', PanelText::t('Link inviato a {email}: vale 30 minuti.', ['email' => (string)$target['email']]));
         }
         return $this->redirect('/admin/users/' . $id . '/edit');
     }

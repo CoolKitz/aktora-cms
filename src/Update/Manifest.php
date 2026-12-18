@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace Aktora\Update;
 
+use Aktora\I18n\PanelText;
+
 /**
  * The signed list of versions of one channel, as served by the update server:
  * {"payload": "<JSON text>", "signature": "<base64 Ed25519 of the payload text>"}.
@@ -25,34 +27,34 @@ final class Manifest
     public static function parse(string $body, array $publicKeys, string $channel, int $now, int $notBefore = 0): self
     {
         if (strlen($body) > self::MAX_BYTES) {
-            throw new UpdateException('La risposta del server degli aggiornamenti è troppo grande.');
+            throw new UpdateException(PanelText::t('La risposta del server degli aggiornamenti è troppo grande.'));
         }
         $outer = json_decode($body, true);
         if (!is_array($outer) || !is_string($outer['payload'] ?? null) || !is_string($outer['signature'] ?? null)) {
-            throw new UpdateException('La risposta del server degli aggiornamenti non è valida.');
+            throw new UpdateException(PanelText::t('La risposta del server degli aggiornamenti non è valida.'));
         }
         if (!Signing::verify($outer['payload'], $outer['signature'], $publicKeys)) {
-            throw new UpdateException('La firma dell\'elenco delle versioni non è valida: aggiornamento bloccato.');
+            throw new UpdateException(PanelText::t('La firma dell\'elenco delle versioni non è valida: aggiornamento bloccato.'));
         }
         $data = json_decode($outer['payload'], true);
         if (!is_array($data) || ($data['format'] ?? null) !== 1 || !is_int($data['generated'] ?? null) || !is_int($data['expires'] ?? null) || !is_array($data['versions'] ?? null)) {
-            throw new UpdateException('L\'elenco delle versioni non è nel formato atteso.');
+            throw new UpdateException(PanelText::t('L\'elenco delle versioni non è nel formato atteso.'));
         }
         if (($data['channel'] ?? null) !== $channel) {
-            throw new UpdateException('L\'elenco ricevuto è di un altro canale.');
+            throw new UpdateException(PanelText::t('L\'elenco ricevuto è di un altro canale.'));
         }
         if ($data['generated'] < $notBefore) {
-            throw new UpdateException('Il server ha mandato un elenco più vecchio di uno già visto: aggiornamento bloccato.');
+            throw new UpdateException(PanelText::t('Il server ha mandato un elenco più vecchio di uno già visto: aggiornamento bloccato.'));
         }
         if ($data['expires'] < $now) {
-            throw new UpdateException('L\'elenco delle versioni è scaduto: va ripubblicato dal server degli aggiornamenti.');
+            throw new UpdateException(PanelText::t('L\'elenco delle versioni è scaduto: va ripubblicato dal server degli aggiornamenti.'));
         }
         $versions = [];
         foreach ($data['versions'] as $v) {
             if (!is_array($v) || !is_string($v['version'] ?? null) || preg_match(self::VERSION_PATTERN, $v['version']) !== 1
                 || !is_string($v['sha256'] ?? null) || preg_match('/^[a-f0-9]{64}$/', $v['sha256']) !== 1
                 || !is_int($v['size'] ?? null) || $v['size'] < 1) {
-                throw new UpdateException('L\'elenco delle versioni contiene una voce non valida.');
+                throw new UpdateException(PanelText::t('L\'elenco delle versioni contiene una voce non valida.'));
             }
             $versions[] = [
                 'version' => $v['version'],

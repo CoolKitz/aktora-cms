@@ -36,7 +36,7 @@ final class MediaBulkDeleteTest extends AppTestCase
         $this->assertNotNull($this->app->mediaRepo()->find($free));
         $this->assertNotNull($this->app->mediaRepo()->find($used));
 
-        $wrong = $this->post('/admin/media/delete-selected', ['ids' => [(string)$free, (string)$used], 'confirm' => 'elimina']);
+        $wrong = $this->post('/admin/media/delete-selected', ['ids' => [(string)$free, (string)$used], 'confirm' => 'cancella']);
         $this->assertStringContainsString('Scrivi esattamente ELIMINA', $wrong->body());
         $this->assertNotNull($this->app->mediaRepo()->find($used));
 

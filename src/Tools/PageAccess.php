@@ -70,10 +70,10 @@ final class PageAccess
     public static function check(string $password): array
     {
         if (mb_strlen($password) < self::MIN_LENGTH) {
-            return ['La password della pagina deve avere almeno ' . self::MIN_LENGTH . ' caratteri.'];
+            return [\Aktora\I18n\PanelText::t('La password della pagina deve avere almeno {n} caratteri.', ['n' => self::MIN_LENGTH])];
         }
         if (strlen($password) > self::MAX_LENGTH) {
-            return ['La password della pagina è troppo lunga.'];
+            return [\Aktora\I18n\PanelText::t('La password della pagina è troppo lunga.')];
         }
         return [];
     }

@@ -152,7 +152,7 @@ final class PublicController extends BaseController
     public function unlock(Request $request, array $params): Response
     {
         if (!PageRepository::isValidSlug($params['slug'])) {
-            return $this->app->errorResponse(405, 'Metodo non consentito.');
+            return $this->app->errorResponse(405, \Aktora\I18n\PanelText::t('Metodo non consentito.'));
         }
         return $this->unlockSlug($request, $params['slug']);
     }
@@ -165,7 +165,7 @@ final class PublicController extends BaseController
         }
         $page = $this->app->pages()->findPublishedBySlug($slug);
         if ($page === null || !\Aktora\Tools\PageAccess::isProtected($page)) {
-            return $page === null ? $this->app->errorResponse(405, 'Metodo non consentito.') : Response::redirect($this->pagePath($slug));
+            return $page === null ? $this->app->errorResponse(405, \Aktora\I18n\PanelText::t('Metodo non consentito.')) : Response::redirect($this->pagePath($slug));
         }
         $this->app->text()->setLang($this->app->languages()->forPage((string)($page['lang'] ?? '')));
         $t = $this->app->text();
@@ -406,7 +406,7 @@ final class PublicController extends BaseController
         $name = basename($request->path);
         $png = $this->app->siteIcon()->png($name);
         if ($png === null) {
-            return $this->app->errorResponse(404, 'Pagina non trovata.');
+            return $this->app->errorResponse(404, \Aktora\I18n\PanelText::t('Pagina non trovata.'));
         }
         // The addresses in the pages carry a version (?v=…): those can be kept long. /favicon.ico has none.
         return (new Response($png))

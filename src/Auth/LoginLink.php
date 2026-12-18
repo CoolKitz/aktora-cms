@@ -7,6 +7,7 @@ namespace Aktora\Auth;
 
 use Aktora\Core\App;
 use Aktora\Core\Request;
+use Aktora\I18n\PanelText;
 use Aktora\Notify\Email;
 use Aktora\Users\Roles;
 
@@ -79,15 +80,15 @@ final class LoginLink
             // The owner (not the requester) learns why nothing came. The same database work as a link, no row left.
             $this->app->audit()->record($id, 'login_link.refused', 'user', (string)$id, $request->ip, $request->userAgent(), ['reason' => 'administrator']);
             $this->decoy();
-            $this->send($user, 'Accesso con link non disponibile', Email::notice('Sicurezza', 'Accesso con link non disponibile', 'warn', 'Richiesta non eseguita',
-                "Qualcuno ha chiesto un link per entrare nel pannello con il tuo account (utente {$user['username']}).\n\n"
-                . "Gli amministratori non possono entrare con un link via email: usa la tua passkey, oppure la password.\n\n"
-                . "Se non sei stato tu, non devi fare nulla."));
+            $this->send($user, static fn(): array => [PanelText::t('Accesso con link non disponibile'), Email::notice(PanelText::t('Sicurezza'), PanelText::t('Accesso con link non disponibile'), 'warn', PanelText::t('Richiesta non eseguita'),
+                PanelText::t('Qualcuno ha chiesto un link per entrare nel pannello con il tuo account (utente {username}).', ['username' => (string)$user['username']]) . "\n\n"
+                . PanelText::t('Gli amministratori non possono entrare con un link via email: usa la tua passkey, oppure la password.') . "\n\n"
+                . PanelText::t('Se non sei stato tu, non devi fare nulla.'))]);
             return;
         }
         [$token, $code] = $this->issue($id, $browser);
         $this->app->audit()->record($id, 'login_link.sent', 'user', (string)$id, $request->ip, $request->userAgent());
-        $this->send($user, 'Il tuo link per accedere', $this->linkEmail($user, $token, $code));
+        $this->send($user, fn(): array => [PanelText::t('Il tuo link per accedere'), $this->linkEmail($user, $token, $code)]);
     }
 
     /** @param array<string,mixed> $user */
@@ -95,15 +96,15 @@ final class LoginLink
     {
         $site = $this->app->settings()->get('site_name', \Aktora\Core\Brand::NAME);
         $link = $this->app->panelLink('/admin/login/link/' . $token);
-        $email = (new Email('Sicurezza', 'Accedi al pannello'))
-            ->status('warn', 'Il link scade tra 15 minuti')
-            ->para('Hai chiesto di entrare nel pannello di ' . $site . ' senza password.')
-            ->facts([['Utente', (string)$user['username']], ['Codice', substr($code, 0, 3) . ' ' . substr($code, 3)], ['Valido per', '15 minuti, una volta sola']])
-            ->button('Accedi', $link, '', '', true)
-            ->note('Il link funziona solo nel browser in cui hai chiesto l\'accesso. Se leggi questa email su un altro dispositivo, scrivi il codice nella pagina rimasta aperta su quel browser.')
-            ->note('Se non hai chiesto nulla, ignora questa email: senza il link o il codice nessuno entra.');
+        $email = (new Email(PanelText::t('Sicurezza'), PanelText::t('Accedi al pannello')))
+            ->status('warn', PanelText::t('Il link scade tra 15 minuti'))
+            ->para(PanelText::t('Hai chiesto di entrare nel pannello di {site} senza password.', ['site' => $site]))
+            ->facts([[PanelText::t('Utente'), (string)$user['username']], [PanelText::t('Codice'), substr($code, 0, 3) . ' ' . substr($code, 3)], [PanelText::t('Valido per'), PanelText::t('15 minuti, una volta sola')]])
+            ->button(PanelText::t('Accedi'), $link, '', '', true)
+            ->note(PanelText::t('Il link funziona solo nel browser in cui hai chiesto l\'accesso. Se leggi questa email su un altro dispositivo, scrivi il codice nella pagina rimasta aperta su quel browser.'))
+            ->note(PanelText::t('Se non hai chiesto nulla, ignora questa email: senza il link o il codice nessuno entra.'));
         if ((int)$user['totp_enabled'] === 1) {
-            $email->note('Dopo il link ti verrà chiesto il codice della verifica in due passaggi.');
+            $email->note(PanelText::t('Dopo il link ti verrà chiesto il codice della verifica in due passaggi.'));
         }
         return $email;
     }
@@ -259,9 +260,13 @@ final class LoginLink
         return hash_hmac('sha256', $purpose . '|' . $value, (string)($this->app->config()['app_key'] ?? ''));
     }
 
-    /** @param array<string,mixed> $user */
-    private function send(array $user, string $subject, Email $body): void
+    /**
+     * @param array<string,mixed> $user
+     * @param \Closure(): array{0: string, 1: Email} $write subject and email, written in the user's language
+     */
+    private function send(array $user, \Closure $write): void
     {
+        [$subject, $body] = PanelText::inLanguage(App::panelLanguageOf($user, $this->app->settings()), $write);
         $email = (string)$user['email'];
         $site = $this->app->settings()->get('site_name', \Aktora\Core\Brand::NAME);
         $this->app->defer(function () use ($email, $subject, $body, $site): void {

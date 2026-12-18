@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Import;
 
 use Aktora\Core\App;
+use Aktora\I18n\PanelText;
 use Aktora\Media\MediaService;
 use Aktora\Pages\PageRepository;
 use Aktora\Pages\PageValidator;
@@ -27,6 +28,19 @@ final class WordPressImport
     public const PHASES = ['media' => 'Download dei file', 'pages' => 'Creazione delle pagine', 'code' => 'Frammenti dal vecchio sito', 'redirects' => 'Redirect dai vecchi indirizzi', 'finish' => 'Conclusione'];
     /** Other domains the content takes files from (a CDN…): at most this many are offered. */
     private const MAX_HOSTS = 20;
+
+    /** The name of a phase in the language of the panel (PHASES stays the list of the phases). */
+    public static function phaseLabel(string $phase): string
+    {
+        return match ($phase) {
+            'media' => \Aktora\I18n\PanelText::t('Download dei file'),
+            'pages' => \Aktora\I18n\PanelText::t('Creazione delle pagine'),
+            'code' => \Aktora\I18n\PanelText::t('Frammenti dal vecchio sito'),
+            'redirects' => \Aktora\I18n\PanelText::t('Redirect dai vecchi indirizzi'),
+            'finish' => \Aktora\I18n\PanelText::t('Conclusione'),
+            default => \Aktora\I18n\PanelText::t('In corso'),
+        };
+    }
 
     /** @var null|\Closure(string, int): SafeFetcher */
     private ?\Closure $fetcherFactory;
@@ -61,14 +75,14 @@ final class WordPressImport
     {
         $size = @filesize($path);
         if ($size === false || $size === 0) {
-            return [null, 'File vuoto o non leggibile.'];
+            return [null, PanelText::t('File vuoto o non leggibile.')];
         }
         if ($size > self::MAX_FILE_BYTES) {
-            return [null, 'File troppo grande (al massimo ' . intdiv(self::MAX_FILE_BYTES, 1048576) . ' MB).'];
+            return [null, PanelText::t('File troppo grande (al massimo {n} MB).', ['n' => intdiv(self::MAX_FILE_BYTES, 1048576)])];
         }
         $head = (string)@file_get_contents($path, false, null, 0, 1024);
         if (preg_match('/^\s*(<\?xml|<rss\b|<!--)/', ltrim($head, "\xEF\xBB\xBF")) !== 1) {
-            return [null, 'Il file non è un XML: serve il file prodotto da WordPress in Strumenti → Esporta.'];
+            return [null, PanelText::t('Il file non è un XML: serve il file prodotto da WordPress in Strumenti → Esporta.')];
         }
         @set_time_limit(120);
         $db = $this->app->db();
@@ -87,7 +101,7 @@ final class WordPressImport
                     $wpId = self::wpId($item['post_id'] ?? 0);
                     if (in_array($type, ['page', 'post'], true) && in_array($status, self::CONTENT_STATUSES, true)) {
                         if (++$counts['content'] > self::MAX_CONTENT) {
-                            throw new \RuntimeException('Troppe pagine e articoli (al massimo ' . self::MAX_CONTENT . ').');
+                            throw new \RuntimeException(PanelText::t('Troppe pagine e articoli (al massimo {n}).', ['n' => self::MAX_CONTENT]));
                         }
                         $content = (string)$item['content'];
                         $date = (string)($item['post_date_gmt'] ?? '');
@@ -138,10 +152,10 @@ final class WordPressImport
                 });
                 $base = rtrim($channel['base_url'], '/');
                 if (strlen($base) > 250 || preg_match('#^https?://[A-Za-z0-9.\-]+(:\d+)?(/[^\s]*)?$#', $base) !== 1) {
-                    throw new \RuntimeException('Indirizzo del sito d\'origine non valido nel file (' . mb_substr($base, 0, 100) . ').');
+                    throw new \RuntimeException(PanelText::t('Indirizzo del sito d\'origine non valido nel file ({url}).', ['url' => mb_substr($base, 0, 100)]));
                 }
                 if ($counts['content'] === 0) {
-                    throw new \RuntimeException('Il file non contiene pagine né articoli da importare.');
+                    throw new \RuntimeException(PanelText::t('Il file non contiene pagine né articoli da importare.'));
                 }
                 $db->update('imports', [
                     'site_title' => mb_substr(WpContent::plain($channel['title'], 255), 0, 255), 'base_url' => $base,
@@ -154,7 +168,7 @@ final class WordPressImport
             return [null, $e->getMessage()];
         } catch (\Throwable $e) {
             $this->app->logger()->error('WordPress import: reading failed: ' . $e->getMessage());
-            return [null, 'Il file non è stato letto per un errore imprevisto: i dettagli sono nel registro degli errori del server.'];
+            return [null, PanelText::t('Il file non è stato letto per un errore imprevisto: i dettagli sono nel registro degli errori del server.')];
         }
         return [$id, null];
     }
@@ -509,7 +523,7 @@ final class WordPressImport
                 if ($mediaCount > self::MAX_MEDIA) {
                     $over = $db->fetchAll("SELECT id FROM {import_items} WHERE import_id = ? AND kind = 'media' AND selected = 1 ORDER BY id DESC LIMIT " . ($mediaCount - self::MAX_MEDIA), [$id]);
                     foreach ($over as $o) {
-                        $db->update('import_items', ['selected' => 0, 'note' => 'oltre il limite di ' . self::MAX_MEDIA . ' file'], ['id' => (int)$o['id']]);
+                        $db->update('import_items', ['selected' => 0, 'note' => PanelText::t('oltre il limite di {n} file', ['n' => self::MAX_MEDIA])], ['id' => (int)$o['id']]);
                     }
                 }
             }
@@ -635,7 +649,7 @@ final class WordPressImport
             $message = $e->getMessage();
         } catch (\Throwable $e) {
             $this->app->logger()->error('WordPress import ' . $id . ', reading ' . (string)$job['phase'] . ': ' . $e->getMessage());
-            $message = 'Lettura del sito interrotta da un errore imprevisto: i dettagli sono nel registro degli errori del server.';
+            $message = PanelText::t('Lettura del sito interrotta da un errore imprevisto: i dettagli sono nel registro degli errori del server.');
         }
         $db->update('imports', ['status' => 'failed', 'phase' => null, 'report' => (string)json_encode(['errors' => [$message]] + self::emptyReport()), 'updated_at' => $db->now()], ['id' => $id]);
     }
@@ -651,7 +665,13 @@ final class WordPressImport
         }
         $db = $this->app->db();
         $n = static fn(string $kind): int => (int)$db->value('SELECT COUNT(*) FROM {import_items} WHERE import_id = ? AND kind = ?', [$id, $kind]);
-        return 'Lette finora: ' . $n('page') . ' pagine, ' . $n('post') . ' articoli' . (($k = $n('snippet')) > 0 ? ', ' . $k . ' blocchi di codice' : '') . (($r = $n('redirect')) > 0 ? ', ' . $r . ' redirect' : '');
+        $v = ['pages' => $n('page'), 'posts' => $n('post'), 'snippets' => $n('snippet'), 'redirects' => $n('redirect')];
+        return match (true) {
+            $v['snippets'] > 0 && $v['redirects'] > 0 => PanelText::t('Lette finora: {pages} pagine, {posts} articoli, {snippets} blocchi di codice, {redirects} redirect', $v),
+            $v['snippets'] > 0 => PanelText::t('Lette finora: {pages} pagine, {posts} articoli, {snippets} blocchi di codice', $v),
+            $v['redirects'] > 0 => PanelText::t('Lette finora: {pages} pagine, {posts} articoli, {redirects} redirect', $v),
+            default => PanelText::t('Lette finora: {pages} pagine, {posts} articoli', $v),
+        };
     }
 
     /**
@@ -666,11 +686,11 @@ final class WordPressImport
             $kinds = $phase === 'media' ? "kind = 'media'" : "kind IN ('page', 'post')";
             $item = $db->fetch("SELECT id, title FROM {import_items} WHERE import_id = ? AND $kinds AND selected = 1 AND done = 0 ORDER BY " . ($phase === 'media' ? 'id' : 'kind, id') . ' LIMIT 1', [$id]);
             if ($item !== null) {
-                $db->update('import_items', ['done' => 1, 'result_id' => null, 'note' => 'errore imprevisto (dettagli nel registro del server)'], ['id' => (int)$item['id']]);
+                $db->update('import_items', ['done' => 1, 'result_id' => null, 'note' => PanelText::t('errore imprevisto (dettagli nel registro del server)')], ['id' => (int)$item['id']]);
                 if ($phase === 'media') {
                     $report['media_failed']++;
                 } elseif (count($report['errors']) < 50) {
-                    $report['errors'][] = 'Pagina "' . mb_substr((string)$item['title'], 0, 100) . '" non creata: errore imprevisto (dettagli nel registro del server).';
+                    $report['errors'][] = PanelText::t('Pagina "{title}" non creata: errore imprevisto (dettagli nel registro del server).', ['title' => mb_substr((string)$item['title'], 0, 100)]);
                 }
             }
             return $phase;
@@ -678,7 +698,7 @@ final class WordPressImport
         if ($phase === 'code') {
             $item = $db->fetch("SELECT id, title FROM {import_items} WHERE import_id = ? AND kind = 'snippet' AND selected = 1 AND done = 0 ORDER BY id LIMIT 1", [$id]);
             if ($item !== null) {
-                $db->update('import_items', ['done' => 1, 'note' => 'errore imprevisto (dettagli nel registro del server)'], ['id' => (int)$item['id']]);
+                $db->update('import_items', ['done' => 1, 'note' => PanelText::t('errore imprevisto (dettagli nel registro del server)')], ['id' => (int)$item['id']]);
             }
             return 'code';
         }
@@ -686,11 +706,11 @@ final class WordPressImport
             // The rule being worked on is the one after the cursor: mark it, so the next round moves on.
             $item = $db->fetch("SELECT id FROM {import_items} WHERE import_id = ? AND kind = 'redirect' AND selected = 1 AND done = 0 ORDER BY id LIMIT 1", [$id]);
             if ($item !== null && $this->pageRedirectsDone($id, (array)($this->find($id)['options'] ?? []))) {
-                $db->update('import_items', ['done' => 1, 'note' => 'errore imprevisto (dettagli nel registro del server)'], ['id' => (int)$item['id']]);
+                $db->update('import_items', ['done' => 1, 'note' => PanelText::t('errore imprevisto (dettagli nel registro del server)')], ['id' => (int)$item['id']]);
             }
             return 'redirects';
         }
-        $report['errors'][] = 'Conclusione non completata: errore imprevisto (dettagli nel registro del server).';
+        $report['errors'][] = PanelText::t('Conclusione non completata: errore imprevisto (dettagli nel registro del server).');
         return null;
     }
 
@@ -768,7 +788,7 @@ final class WordPressImport
         });
         if ($html === null || strlen($html) > PageValidator::MAX_FIELD) {
             $html = '';
-            $report['errors'][] = 'Pagina "' . mb_substr((string)$item['title'], 0, 100) . '": contenuto troppo grande o non leggibile, creata vuota.';
+            $report['errors'][] = PanelText::t('Pagina "{title}": contenuto troppo grande o non leggibile, creata vuota.', ['title' => mb_substr((string)$item['title'], 0, 100)]);
         }
         // Someone may have created a page at this address since the summary.
         $slug = $this->freeSlug((string)$item['slug'], [], (int)$item['wp_id']);
@@ -781,7 +801,7 @@ final class WordPressImport
         $desc = (string)($meta['desc'] ?? '') !== '' ? (string)$meta['desc'] : (string)($meta['excerpt'] ?? '');
         $isPost = $item['kind'] === 'post';
         $pageId = $this->app->pages()->create([
-            'title' => (string)$item['title'] !== '' ? (string)$item['title'] : 'Senza titolo',
+            'title' => (string)$item['title'] !== '' ? (string)$item['title'] : PanelText::t('Senza titolo'),
             'slug' => $slug, 'status' => 'draft', 'lang' => $lang, 'translation_group' => null,
             'head' => '', 'html' => $html, 'css' => '', 'js' => '',
             // Yoast/Rank Math titles with %%variables%% only make sense inside WordPress.
@@ -910,7 +930,7 @@ final class WordPressImport
             } else {
                 $report['redirects_failed']++;
                 if (count($report['errors']) < 50) {
-                    $report['errors'][] = 'Redirect da ' . $source . ': ' . implode(' ', $errors);
+                    $report['errors'][] = PanelText::t('Redirect da {source}: {errors}', ['source' => $source, 'errors' => implode(' ', $errors)]);
                 }
             }
         }
@@ -944,9 +964,9 @@ final class WordPressImport
         [$normalized] = \Aktora\Redirects\Redirects::normalizeSource((string)$item['link'], 'exact');
         $refusal = match (true) {
             $normalized === null => null,
-            explode('?', $normalized, 2)[0] === '/' => 'la home non si reindirizza da un\'importazione',
+            explode('?', $normalized, 2)[0] === '/' => PanelText::t('la home non si reindirizza da un\'importazione'),
             (int)$db->value("SELECT COUNT(*) FROM {redirects} WHERE target_type = 'path' AND (target = ? OR target = ?)", [$normalized, rtrim($normalized, '/') . '/']) > 0
-                => 'altri redirect già presenti portano a questo indirizzo: importarlo li cambierebbe',
+                => PanelText::t('altri redirect già presenti portano a questo indirizzo: importarlo li cambierebbe'),
             default => null,
         };
         if ($refusal !== null) {
@@ -1001,7 +1021,7 @@ final class WordPressImport
         $meta = (array)json_decode((string)$item['meta'], true);
         $type = (string)($meta['type'] ?? '');
         $code = str_replace("\r\n", "\n", (string)$item['content']);
-        $name = mb_substr('WordPress: ' . ((string)$item['title'] !== '' ? (string)$item['title'] : 'codice'), 0, 100);
+        $name = mb_substr('WordPress: ' . ((string)$item['title'] !== '' ? (string)$item['title'] : PanelText::t('codice')), 0, 100);
         $key = $this->freeSnippetKey('wp-' . \Aktora\Snippets\SnippetRepository::normalizeKey((string)$item['title']));
         $in = ['name' => $name, 'key' => $key, 'html' => $type === 'html' ? $code : '', 'css' => $type === 'css' ? $code : '', 'js' => $type === 'js' ? $code : '', 'placement' => 'none', 'position' => 'top', 'placement_lang' => ''];
         [$data, $errors] = $this->app->snippetValidator()->validate($in, null);
@@ -1010,7 +1030,7 @@ final class WordPressImport
             $snippetId = $this->app->snippets()->create($data, isset($job['options']['user_id']) ? (int)$job['options']['user_id'] : null);
             $report['snippets']++;
         } elseif (count($report['errors']) < 50) {
-            $report['errors'][] = 'Frammento "' . mb_substr($name, 0, 100) . '" non creato: ' . implode(' ', $errors ?: ['tipo di codice non importabile.']);
+            $report['errors'][] = PanelText::t('Frammento "{name}" non creato: {errors}', ['name' => mb_substr($name, 0, 100), 'errors' => implode(' ', $errors ?: [PanelText::t('tipo di codice non importabile.')])]);
         }
         $db->update('import_items', ['done' => 1, 'result_id' => $snippetId, 'slug' => $snippetId !== null ? $key : $item['slug']], ['id' => (int)$item['id']]);
         return 'code';
@@ -1060,7 +1080,7 @@ final class WordPressImport
         $posts = (int)$this->app->db()->value("SELECT COUNT(*) FROM {import_items} WHERE import_id = ? AND kind = 'post' AND result_id IS NOT NULL", [$id]);
         if (($job['options']['blog_page'] ?? false) && $posts > 0 && $report['blog_page'] === null) {
             if ($this->app->pages()->slugExists(self::BLOG_PREFIX)) {
-                $report['errors'][] = 'Pagina blog non creata: esiste già una pagina con slug "' . self::BLOG_PREFIX . '". Aggiungi il tag <!--elenco:' . self::BLOG_PREFIX . '--> dove vuoi l\'elenco degli articoli.';
+                $report['errors'][] = PanelText::t('Pagina blog non creata: esiste già una pagina con slug "{slug}". Aggiungi il tag <!--elenco:{slug}--> dove vuoi l\'elenco degli articoli.', ['slug' => self::BLOG_PREFIX]);
                 $report['blog_page'] = 0;
             } else {
                 $lang = (string)($job['options']['language'] ?? 'it');

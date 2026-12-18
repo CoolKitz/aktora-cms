@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Notify;
 
 use Aktora\Core\App;
+use Aktora\I18n\PanelText;
 use Aktora\Users\Roles;
 
 /**
@@ -26,20 +27,34 @@ final class ProposalNotifier
     /** @return list<string> */
     public function recipients(): array
     {
+        return array_values(array_unique(array_merge([], ...array_values($this->recipientsByLanguage()))));
+    }
+
+    /**
+     * The recipients grouped by the language their email is written in: an approver's own, the site's for the
+     * addresses typed in Impostazioni.
+     * @return array<string, list<string>>
+     */
+    public function recipientsByLanguage(): array
+    {
         $s = $this->app->settings();
         if ($s->get('notify_ai_proposals', '0') !== '1') {
             return [];
         }
         if ($s->get('notify_ai_to', 'approvers') === 'custom') {
-            return self::parseEmails($s->get('notify_ai_emails', ''));
+            $emails = self::parseEmails($s->get('notify_ai_emails', ''));
+            return $emails === [] ? [] : [App::panelLanguageOf(null, $s) => $emails];
         }
         $out = [];
+        $seen = [];
         foreach ($this->app->users()->all() as $u) {
-            if ($u['status'] === 'active' && Roles::can((string)$u['role'], 'publish_pages')) {
-                $out[] = mb_strtolower((string)$u['email']);
+            $email = mb_strtolower((string)$u['email']);
+            if ($u['status'] === 'active' && Roles::can((string)$u['role'], 'publish_pages') && !isset($seen[$email])) {
+                $seen[$email] = true;
+                $out[App::panelLanguageOf($u, $s)][] = $email;
             }
         }
-        return array_values(array_unique($out));
+        return $out;
     }
 
     /**
@@ -65,7 +80,7 @@ final class ProposalNotifier
      */
     public function proposalCreated(string $type, int $id, int $revisionId, string $title, int $pending, string $assistant, string $owner, array $affects = []): void
     {
-        $to = $this->recipients();
+        $to = $this->recipientsByLanguage();
         if ($to === []) {
             return;
         }
@@ -80,29 +95,49 @@ final class ProposalNotifier
 
         $title = self::clean($title);
         $site = self::clean($this->app->settings()->get('site_name', \Aktora\Core\Brand::NAME));
-        $what = $type === 'page' ? 'la pagina' : 'il frammento';
         $path = ($type === 'page' ? '/admin/pages/' : '/admin/snippets/') . $id . '/revisions';
         $baseUrl = $this->app->panelAddress()->base();
-        $subject = "[$site] Proposta di modifica per $what \"" . mb_substr($title, 0, 80) . '"';
         $byAi = $assistant !== '';
-        $rows = [$byAi ? ['Assistente', self::clean($assistant) . ' (account ' . self::clean($owner) . ')'] : ['Autore', self::clean($owner)]];
-        if ($affects !== []) {
-            $rows[] = ['Pagine che cambierebbero applicandola', self::clean(implode(', ', $affects))];
+        $page = $type === 'page';
+        $vars = ['title' => $title, 'site' => $site];
+        $batches = [];
+        foreach ($to as $lang => $addresses) {
+            $batches[] = PanelText::inLanguage($lang, function () use ($page, $byAi, $vars, $title, $assistant, $owner, $affects, $pending, $baseUrl, $path, $revisionId, $site, $addresses): array {
+                $heading = $page
+                    ? PanelText::t('Proposta di modifica per la pagina "{title}"', $vars)
+                    : PanelText::t('Proposta di modifica per il frammento "{title}"', $vars);
+                $subject = '[' . $site . '] ' . ($page
+                    ? PanelText::t('Proposta di modifica per la pagina "{title}"', ['title' => mb_substr($title, 0, 80)])
+                    : PanelText::t('Proposta di modifica per il frammento "{title}"', ['title' => mb_substr($title, 0, 80)]));
+                $rows = [$byAi
+                    ? [PanelText::t('Assistente'), PanelText::t('{assistant} (account {owner})', ['assistant' => self::clean($assistant), 'owner' => self::clean($owner)])]
+                    : [PanelText::t('Autore'), self::clean($owner)]];
+                if ($affects !== []) {
+                    $rows[] = [PanelText::t('Pagine che cambierebbero applicandola'), self::clean(implode(', ', $affects))];
+                }
+                if ($pending > 1) {
+                    $rows[] = [$page ? PanelText::t('Proposte in attesa per la pagina') : PanelText::t('Proposte in attesa per il frammento'), (string)$pending];
+                }
+                $intro = match (true) {
+                    $byAi && $page => PanelText::t('Un assistente AI ha proposto una modifica per la pagina "{title}" sul sito {site}. Nulla è cambiato sul sito finché la proposta non viene applicata.', $vars),
+                    $byAi => PanelText::t('Un assistente AI ha proposto una modifica per il frammento "{title}" sul sito {site}. Nulla è cambiato sul sito finché la proposta non viene applicata.', $vars),
+                    $page => PanelText::t('Un autore ha proposto una modifica per la pagina "{title}" sul sito {site}. Nulla è cambiato sul sito finché la proposta non viene applicata.', $vars),
+                    default => PanelText::t('Un autore ha proposto una modifica per il frammento "{title}" sul sito {site}. Nulla è cambiato sul sito finché la proposta non viene applicata.', $vars),
+                };
+                $body = (new Email($byAi ? PanelText::t('Proposta dell\'AI') : PanelText::t('Proposta di un autore'), $heading))
+                    ->status('info', PanelText::t('Da approvare'))
+                    ->para($intro, false)
+                    ->rows($rows)
+                    // Links only from the configured address of the site: the address the assistant reached us at is the
+                    // client's word (a Host header), and would let a token send approvers to a look-alike site.
+                    ->button(PanelText::t('Guarda cosa cambia'), $baseUrl !== '' ? $baseUrl . $path . '/' . $revisionId . '/diff' : '', PanelText::t('Tutte le revisioni'), $baseUrl !== '' ? $baseUrl . $path : '')
+                    ->note($baseUrl === '' ? ($page ? PanelText::t('La trovi nel pannello, nelle revisioni della pagina (Contenuti → Pagine).') : PanelText::t('La trovi nel pannello, nelle revisioni del frammento (Contenuti → Frammenti).')) : '')
+                    ->note(PanelText::t('Per altre proposte sulla stessa pagina nei prossimi 10 minuti non verranno inviate altre email.'))
+                    ->footer(PanelText::t('Le notifiche si gestiscono in Impostazioni → Notifiche.'));
+                return [$addresses, $subject, $body];
+            });
         }
-        if ($pending > 1) {
-            $rows[] = ["Proposte in attesa per $what", (string)$pending];
-        }
-        $body = (new Email($byAi ? "Proposta dell'AI" : 'Proposta di un autore', 'Proposta di modifica per ' . $what . ' "' . $title . '"'))
-            ->status('info', 'Da approvare')
-            ->para(($byAi ? 'Un assistente AI ha proposto' : 'Un autore ha proposto') . " una modifica per $what \"$title\" sul sito $site. Nulla è cambiato sul sito finché la proposta non viene applicata.", false)
-            ->rows($rows)
-            // Links only from the configured address of the site: the address the assistant reached us at is the
-            // client's word (a Host header), and would let a token send approvers to a look-alike site.
-            ->button('Guarda cosa cambia', $baseUrl !== '' ? $baseUrl . $path . '/' . $revisionId . '/diff' : '', 'Tutte le revisioni', $baseUrl !== '' ? $baseUrl . $path : '')
-            ->note($baseUrl === '' ? 'La trovi nel pannello, nelle revisioni ' . ($type === 'page' ? 'della pagina (Contenuti → Pagine).' : 'del frammento (Contenuti → Frammenti).') : '')
-            ->note('Per altre proposte sulla stessa pagina nei prossimi 10 minuti non verranno inviate altre email.')
-            ->footer('Le notifiche si gestiscono in Impostazioni → Notifiche.');
-        $this->deliver($to, $subject, $body, $target, 'notify.ai_proposal');
+        $this->deliver($batches, $target, 'notify.ai_proposal');
     }
 
     /**
@@ -125,19 +160,40 @@ final class ProposalNotifier
         $limiter->consume('notify-decided', (string)$authorId, 1, 600);
         $title = self::clean($title);
         $site = self::clean($this->app->settings()->get('site_name', \Aktora\Core\Brand::NAME));
-        $what = $type === 'page' ? 'la pagina' : 'il frammento';
+        $page = $type === 'page';
         $applied = $outcome === 'applied';
         $baseUrl = $this->app->panelAddress()->base();
-        $path = ($type === 'page' ? '/admin/pages/' : '/admin/snippets/') . $id . '/revisions';
-        $subject = "[$site] " . ($applied ? 'Proposta applicata' : 'Proposta scartata') . " per $what \"" . mb_substr($title, 0, 80) . '"';
-        $body = (new Email('Proposta di un autore', ($applied ? 'Proposta applicata' : 'Proposta scartata') . ' per ' . $what . ' "' . $title . '"'))
-            ->status($applied ? 'ok' : 'warn', $applied ? 'Applicata' : 'Scartata')
-            ->para($applied
-                ? "La modifica che hai proposto per $what \"$title\" è stata applicata: ora è sul sito."
-                : "La modifica che hai proposto per $what \"$title\" è stata scartata da chi approva le proposte.", false)
-            ->button('Apri le revisioni', $baseUrl !== '' ? $baseUrl . $path : '')
-            ->footer('Ricevi questa email perché hai il ruolo di autore sul sito ' . $site . '.');
-        $this->deliver([mb_strtolower((string)$author['email'])], $subject, $body, $type . ':' . $id, 'notify.proposal_decided');
+        $path = ($page ? '/admin/pages/' : '/admin/snippets/') . $id . '/revisions';
+        $address = mb_strtolower((string)$author['email']);
+        $batch = PanelText::inLanguage(App::panelLanguageOf($author, $this->app->settings()), function () use ($page, $applied, $title, $site, $baseUrl, $path, $address): array {
+            $vars = ['title' => $title];
+            $heading = match (true) {
+                $applied && $page => PanelText::t('Proposta applicata per la pagina "{title}"', $vars),
+                $applied => PanelText::t('Proposta applicata per il frammento "{title}"', $vars),
+                $page => PanelText::t('Proposta scartata per la pagina "{title}"', $vars),
+                default => PanelText::t('Proposta scartata per il frammento "{title}"', $vars),
+            };
+            $short = ['title' => mb_substr($title, 0, 80)];
+            $subject = '[' . $site . '] ' . match (true) {
+                $applied && $page => PanelText::t('Proposta applicata per la pagina "{title}"', $short),
+                $applied => PanelText::t('Proposta applicata per il frammento "{title}"', $short),
+                $page => PanelText::t('Proposta scartata per la pagina "{title}"', $short),
+                default => PanelText::t('Proposta scartata per il frammento "{title}"', $short),
+            };
+            $text = match (true) {
+                $applied && $page => PanelText::t('La modifica che hai proposto per la pagina "{title}" è stata applicata: ora è sul sito.', $vars),
+                $applied => PanelText::t('La modifica che hai proposto per il frammento "{title}" è stata applicata: ora è sul sito.', $vars),
+                $page => PanelText::t('La modifica che hai proposto per la pagina "{title}" è stata scartata da chi approva le proposte.', $vars),
+                default => PanelText::t('La modifica che hai proposto per il frammento "{title}" è stata scartata da chi approva le proposte.', $vars),
+            };
+            $body = (new Email(PanelText::t('Proposta di un autore'), $heading))
+                ->status($applied ? 'ok' : 'warn', $applied ? PanelText::t('Applicata') : PanelText::t('Scartata'))
+                ->para($text, false)
+                ->button(PanelText::t('Apri le revisioni'), $baseUrl !== '' ? $baseUrl . $path : '')
+                ->footer(PanelText::t('Ricevi questa email perché hai il ruolo di autore sul sito {site}.', ['site' => $site]));
+            return [[$address], $subject, $body];
+        });
+        $this->deliver([$batch], $type . ':' . $id, 'notify.proposal_decided');
     }
 
     private static function clean(string $v): string
@@ -145,19 +201,24 @@ final class ProposalNotifier
         return trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $v) ?? '');
     }
 
-    /** @param list<string> $to */
-    private function deliver(array $to, string $subject, Email $body, string $target, string $action): void
+    /**
+     * One email per language, written in it.
+     * @param list<array{0: list<string>, 1: string, 2: Email}> $batches
+     */
+    private function deliver(array $batches, string $target, string $action): void
     {
-        $this->app->defer(function () use ($to, $subject, $body, $target, $action): void {
+        $this->app->defer(function () use ($batches, $target, $action): void {
             $mailer = $this->app->mailer()->withTimeout(5);
             $sent = 0;
             $errors = [];
-            foreach ($to as $address) {
-                // One email per person: recipients do not see each other's address.
-                if ($mailer->send([$address], $subject, $body)) {
-                    $sent++;
-                } else {
-                    $errors[] = $mailer->lastError();
+            foreach ($batches as [$to, $subject, $body]) {
+                foreach ($to as $address) {
+                    // One email per person: recipients do not see each other's address.
+                    if ($mailer->send([$address], $subject, $body)) {
+                        $sent++;
+                    } else {
+                        $errors[] = $mailer->lastError();
+                    }
                 }
             }
             if ($errors !== []) {

@@ -20,7 +20,7 @@ A lightweight, security-minded CMS for websites written in HTML, CSS and JavaScr
 
 > **Status: beta (0.x).** Aktora is under active development and any version may change its behaviour. Use it on non-critical sites and keep backups.
 
-The interface of the panel and most of the documentation are in Italian. Identifiers and comments in the code are in English, and issues, pull requests and security reports are welcome in English.
+The panel speaks Italian and English: the site's language is chosen at installation (and in Settings), and each user can choose another one in their profile. Emails and PDFs follow the language of whoever receives them; the AI assistant (MCP) and its guide follow the site's language. The public site has its own languages (Tools → Multilingual). Most of the documentation is in Italian. Identifiers and comments in the code are in English, and issues, pull requests and security reports are welcome in English.
 
 ## Requirements
 
@@ -33,9 +33,9 @@ The interface of the panel and most of the documentation are in Italian. Identif
 1. Prepare the files: `composer install --no-dev --optimize-autoloader`, or use a release package (the `aktora-X.Y.Z.zip` of a [release](../../releases), which already contains `vendor/`).
 2. Upload the whole folder to the web space, `vendor/` included. If you can, point the domain to `public/`; otherwise the top-level `.htaccess` takes care of it.
 3. Open `https://yourdomain.example/install`. To prove that the web space is yours, paste the code found in the file `storage/install.key`.
-4. Choose the database and the table prefix (default `aktora_`), then create the administrator. At the first sign-in you will set up two-step verification.
+4. Choose the language of the panel at the top of the page (Italiano · English), the database and the table prefix (default `aktora_`), then create the administrator. At the first sign-in you will set up two-step verification.
 
-Already running Aktora on another host? On the same page choose «Ripristinalo da un backup» (restore it from a backup).
+Already running Aktora on another host? On the same page choose «Restore it from a backup».
 
 ## Updates
 

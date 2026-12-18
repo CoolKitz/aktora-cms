@@ -41,24 +41,24 @@ final class MediaUsage
         };
         $db = $this->app->db();
         foreach ($db->fetchAll('SELECT id, title, status, html, css, js, head, og_image_id FROM {pages} ORDER BY title') as $p) {
-            $name = 'Pagina «' . $p['title'] . '»' . ($p['status'] !== 'published' ? ' (bozza)' : '');
+            $name = $p['status'] !== 'published' ? \Aktora\I18n\PanelText::t('Pagina «{title}» (bozza)', ['title' => (string)$p['title']]) : \Aktora\I18n\PanelText::t('Pagina «{title}»', ['title' => (string)$p['title']]);
             $url = '/admin/pages/' . (int)$p['id'] . '/edit';
             $add(self::ids($p['html'] . "\n" . $p['css'] . "\n" . $p['js'] . "\n" . $p['head']), $name, $url);
-            $add([(int)($p['og_image_id'] ?? 0)], $name . ' — immagine di condivisione', $url);
+            $add([(int)($p['og_image_id'] ?? 0)], \Aktora\I18n\PanelText::t('{place} — immagine di condivisione', ['place' => $name]), $url);
         }
         foreach ($db->fetchAll('SELECT id, name, html, css, js FROM {snippets} ORDER BY name') as $s) {
-            $add(self::ids($s['html'] . "\n" . $s['css'] . "\n" . $s['js']), 'Frammento «' . $s['name'] . '»', '/admin/snippets/' . (int)$s['id'] . '/edit');
+            $add(self::ids($s['html'] . "\n" . $s['css'] . "\n" . $s['js']), \Aktora\I18n\PanelText::t('Frammento «{name}»', ['name' => (string)$s['name']]), '/admin/snippets/' . (int)$s['id'] . '/edit');
         }
         foreach ($db->fetchAll('SELECT id, name, css FROM {forms} ORDER BY name') as $f) {
-            $add(self::ids((string)($f['css'] ?? '')), 'Modulo «' . $f['name'] . '»', '/admin/forms/' . (int)$f['id'] . '/edit');
+            $add(self::ids((string)($f['css'] ?? '')), \Aktora\I18n\PanelText::t('Modulo «{name}»', ['name' => (string)$f['name']]), '/admin/forms/' . (int)$f['id'] . '/edit');
         }
         $style = $this->app->siteStyle()->current();
-        $add(self::ids((string)json_encode($style, JSON_UNESCAPED_SLASHES)), 'Stile del sito', '/admin/style');
-        $add(array_map(static fn(array $f): int => $f['media'], $style['fonts']), 'Stile del sito — file dei font', '/admin/style');
+        $add(self::ids((string)json_encode($style, JSON_UNESCAPED_SLASHES)), \Aktora\I18n\PanelText::t('Stile del sito'), '/admin/style');
+        $add(array_map(static fn(array $f): int => $f['media'], $style['fonts']), \Aktora\I18n\PanelText::t('Stile del sito — file dei font'), '/admin/style');
         $s = $this->app->settings();
-        $add([(int)$s->get('seo_default_image', '0')], 'SEO e condivisione — immagine predefinita', '/admin/seo');
-        $add([(int)$s->get('org_logo', '0')], 'SEO e condivisione — logo', '/admin/seo');
-        $add([(int)$s->get('site_icon', '0')], 'SEO e condivisione — icona del sito', '/admin/seo');
+        $add([(int)$s->get('seo_default_image', '0')], \Aktora\I18n\PanelText::t('SEO e condivisione — immagine predefinita'), '/admin/seo');
+        $add([(int)$s->get('org_logo', '0')], \Aktora\I18n\PanelText::t('SEO e condivisione — logo'), '/admin/seo');
+        $add([(int)$s->get('site_icon', '0')], \Aktora\I18n\PanelText::t('SEO e condivisione — icona del sito'), '/admin/seo');
         foreach ($db->fetchAll('SELECT ' . $db->quoteIdent('key') . ' AS name, value FROM {settings}') as $row) {
             $key = (string)$row['name'];
             $ids = self::ids((string)$row['value']);
@@ -66,10 +66,10 @@ final class MediaUsage
                 continue;
             }
             [$label, $url] = match (true) {
-                $key === 'tools' => ['Strumenti', '/admin/tools'],
-                str_starts_with($key, 'tracking') => ['Monitoraggio e pixel', '/admin/tracking'],
-                str_starts_with($key, 'seo_') || str_starts_with($key, 'org_') => ['SEO e condivisione', '/admin/seo'],
-                default => ['Impostazioni', '/admin/settings'],
+                $key === 'tools' => [\Aktora\I18n\PanelText::t('Strumenti'), '/admin/tools'],
+                str_starts_with($key, 'tracking') => [\Aktora\I18n\PanelText::t('Monitoraggio e pixel'), '/admin/tracking'],
+                str_starts_with($key, 'seo_') || str_starts_with($key, 'org_') => [\Aktora\I18n\PanelText::t('SEO e condivisione'), '/admin/seo'],
+                default => [\Aktora\I18n\PanelText::t('Impostazioni'), '/admin/settings'],
             };
             $add($ids, $label, $url);
         }

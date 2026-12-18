@@ -7,6 +7,7 @@ namespace Aktora\Http\Controllers;
 
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 use Aktora\Tools\Stats;
 
 /** "Statistiche senza cookie": what the counting script sends, and the page that shows the numbers. */
@@ -65,7 +66,7 @@ final class StatsController extends BaseController
         $stats = $this->app->stats();
         $report = $stats->report($days);
         $export = $this->app->statsExport();
-        $name = 'statistiche-' . $report['from'] . '-' . $report['to'];
+        $name = PanelText::t('statistiche-{from}-{to}', ['from' => $report['from'], 'to' => $report['to']]);
         $this->audit($request, 'stats.exported', 'tool', 'stats', ['format' => $params['format'], 'days' => $days]);
         if ($params['format'] === 'csv') {
             return (new Response($export->csv($report)))
@@ -83,7 +84,7 @@ final class StatsController extends BaseController
     {
         $this->app->stats()->clear();
         $this->audit($request, 'stats.cleared', 'tool', 'stats');
-        $this->flash('success', 'Statistiche azzerate.');
+        $this->flash('success', PanelText::t('Statistiche azzerate.'));
         return $this->redirect('/admin/stats');
     }
 }

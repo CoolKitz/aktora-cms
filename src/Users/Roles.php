@@ -50,10 +50,10 @@ final class Roles
     public static function label(string $role): string
     {
         return match ($role) {
-            self::ADMIN => 'Amministratore',
-            self::EDITOR => 'Editor',
-            self::AUTHOR => 'Autore',
-            self::VIEWER => 'Visualizzatore',
+            self::ADMIN => \Aktora\I18n\PanelText::t('Amministratore'),
+            self::EDITOR => \Aktora\I18n\PanelText::t('Editor'),
+            self::AUTHOR => \Aktora\I18n\PanelText::t('Autore'),
+            self::VIEWER => \Aktora\I18n\PanelText::t('Visualizzatore'),
             default => $role,
         };
     }

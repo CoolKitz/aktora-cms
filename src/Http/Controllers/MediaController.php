@@ -7,6 +7,7 @@ namespace Aktora\Http\Controllers;
 
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 use Aktora\Media\MediaFolders;
 use Aktora\Media\MediaRepository;
 use Aktora\Media\MediaService;
@@ -66,9 +67,9 @@ final class MediaController extends BaseController
         $file = $request->files['file'] ?? null;
         if (!is_array($file)) {
             if ($request->wantsJson()) {
-                return Response::json(['ok' => false, 'error' => 'Nessun file ricevuto: forse è più grande del limite del server.'], 422);
+                return Response::json(['ok' => false, 'error' => PanelText::t('Nessun file ricevuto: forse è più grande del limite del server.')], 422);
             }
-            $this->flash('error', 'Nessun file ricevuto.');
+            $this->flash('error', PanelText::t('Nessun file ricevuto.'));
             return $this->redirect('/admin/media');
         }
         $visibility = $request->postString('visibility') === 'private' ? 'private' : 'public';
@@ -96,9 +97,9 @@ final class MediaController extends BaseController
             $saving = self::savingText((int)($m['original_size'] ?? 0), (int)($m['size'] ?? 0));
             // The page sends one file per request (several chosen or dropped): it shows each outcome itself.
             if ($request->wantsJson()) {
-                return Response::json(['ok' => true, 'id' => (int)$result['id'], 'message' => 'Caricato: ' . $saving . '.']);
+                return Response::json(['ok' => true, 'id' => (int)$result['id'], 'message' => PanelText::t('Caricato: {saving}.', ['saving' => $saving])]);
             }
-            $this->flash('success', 'File caricato: ' . $saving . '.');
+            $this->flash('success', PanelText::t('File caricato: {saving}.', ['saving' => $saving]));
         }
         return $this->redirect(self::back(self::from($request)));
     }
@@ -139,7 +140,7 @@ final class MediaController extends BaseController
             return $this->redirect(self::back($parent > 0 ? $parent : null));
         }
         $this->audit($request, 'media.folder_create', 'media_folder', (string)$r['id'], ['parent' => $parent]);
-        $this->flash('success', 'Cartella creata.');
+        $this->flash('success', PanelText::t('Cartella creata.'));
         return $this->redirect(self::back((int)$r['id']));
     }
 
@@ -152,7 +153,7 @@ final class MediaController extends BaseController
             $this->flash('error', $error);
         } else {
             $this->audit($request, 'media.folder_rename', 'media_folder', (string)$id);
-            $this->flash('success', 'Cartella rinominata.');
+            $this->flash('success', PanelText::t('Cartella rinominata.'));
         }
         return $this->redirect(self::back($id));
     }
@@ -180,9 +181,13 @@ final class MediaController extends BaseController
             // Pages may name the deleted files: cached copies must not keep pointing at them.
             $this->app->pageCache()->clear();
         }
-        $this->flash('success', $withFiles
-            ? 'Cartella eliminata' . ($n > 0 ? ' con ' . ($n === 1 ? 'il file che conteneva' : "i $n file che conteneva") : '') . '.'
-            : 'Cartella eliminata' . ($n > 0 ? ': ' . ($n === 1 ? 'il file è tornato' : "i $n file sono tornati") . ' in "Senza cartella"' : '') . '.');
+        $this->flash('success', match (true) {
+            $n === 0 => PanelText::t('Cartella eliminata.'),
+            $withFiles && $n === 1 => PanelText::t('Cartella eliminata con il file che conteneva.'),
+            $withFiles => PanelText::t('Cartella eliminata con i {n} file che conteneva.', ['n' => $n]),
+            $n === 1 => PanelText::t('Cartella eliminata: il file è tornato in "Senza cartella".'),
+            default => PanelText::t('Cartella eliminata: i {n} file sono tornati in "Senza cartella".', ['n' => $n]),
+        });
         return $this->redirect(self::back($f['parent_id']));
     }
 
@@ -197,15 +202,20 @@ final class MediaController extends BaseController
         $folder = (int)$request->postString('folder_id', '0');
         $back = self::from($request);
         if ($folder > 0 && $this->app->mediaFolders()->find($folder) === null) {
-            $this->flash('error', 'Questa cartella non esiste più.');
+            $this->flash('error', PanelText::t('Questa cartella non esiste più.'));
             return $this->redirect(self::back($back));
         }
         $n = $this->app->mediaFolders()->move($ids, $folder > 0 ? $folder : null);
         if ($n === 0) {
-            $this->flash('error', 'Scegli almeno un file da spostare.');
+            $this->flash('error', PanelText::t('Scegli almeno un file da spostare.'));
         } else {
             $this->audit($request, 'media.move', 'media_folder', (string)$folder, ['files' => $n]);
-            $this->flash('success', ($n === 1 ? 'File spostato' : "$n file spostati") . ($folder > 0 ? '.' : ' in "Senza cartella".'));
+            $this->flash('success', match (true) {
+                $folder > 0 && $n === 1 => PanelText::t('File spostato.'),
+                $folder > 0 => PanelText::t('{n} file spostati.', ['n' => $n]),
+                $n === 1 => PanelText::t('File spostato in "Senza cartella".'),
+                default => PanelText::t('{n} file spostati in "Senza cartella".', ['n' => $n]),
+            });
         }
         return $this->redirect(self::back($back));
     }
@@ -237,9 +247,13 @@ final class MediaController extends BaseController
             $this->app->pageCache()->clear();
         }
         $this->flash($deleted > 0 ? 'success' : 'error', match (true) {
-            $deleted === 0 && $kept === 0 => 'Scegli almeno un file da eliminare.',
-            $deleted === 0 => 'Nessun file eliminato: quelli scelti sono usati nel sito.',
-            default => ($deleted === 1 ? '1 file eliminato' : "$deleted file eliminati") . ($kept > 0 ? "; $kept tenut" . ($kept === 1 ? 'o perché usato' : 'i perché usati') . ' nel sito' : '') . '.',
+            $deleted === 0 && $kept === 0 => PanelText::t('Scegli almeno un file da eliminare.'),
+            $deleted === 0 => PanelText::t('Nessun file eliminato: quelli scelti sono usati nel sito.'),
+            $kept === 0 => $deleted === 1 ? PanelText::t('1 file eliminato.') : PanelText::t('{n} file eliminati.', ['n' => $deleted]),
+            $kept === 1 => $deleted === 1 ? PanelText::t('1 file eliminato; 1 tenuto perché usato nel sito.') : PanelText::t('{n} file eliminati; 1 tenuto perché usato nel sito.', ['n' => $deleted]),
+            default => $deleted === 1
+                ? PanelText::t('1 file eliminato; {kept} tenuti perché usati nel sito.', ['kept' => $kept])
+                : PanelText::t('{n} file eliminati; {kept} tenuti perché usati nel sito.', ['n' => $deleted, 'kept' => $kept]),
         });
         return $this->redirect(self::back(self::from($request)) . (self::from($request) !== null ? '&' : '?') . 'uso=no');
     }
@@ -257,7 +271,7 @@ final class MediaController extends BaseController
         $repo = $this->app->mediaRepo();
         $files = array_values(array_filter(array_map(static fn(int $id): ?array => $repo->find($id), $ids)));
         if ($files === []) {
-            $this->flash('error', 'Scegli almeno un file da eliminare.');
+            $this->flash('error', PanelText::t('Scegli almeno un file da eliminare.'));
             return $this->redirect(self::back(self::from($request)));
         }
         if (($refused = $this->refuseUsed(array_map(static fn(array $m): int => (int)$m['id'], $files))) !== null) {
@@ -265,7 +279,7 @@ final class MediaController extends BaseController
         }
         $usage = $this->app->mediaUsage()->map();
         $used = array_values(array_filter($files, static fn(array $m): bool => isset($usage[(int)$m['id']])));
-        if ($used !== [] && $request->postString('confirm') !== 'ELIMINA') {
+        if ($used !== [] && !PanelText::typed($request->postString('confirm'), 'ELIMINA')) {
             return $this->render('admin/media/delete_confirm', [
                 'files' => $files,
                 'used' => $used,
@@ -284,7 +298,7 @@ final class MediaController extends BaseController
             $this->audit($request, 'media.delete_selected', 'media', null, ['files' => $deleted, 'used' => count($used)]);
             $this->app->pageCache()->clear();
         }
-        $this->flash($deleted > 0 ? 'success' : 'error', $deleted === 0 ? 'Nessun file eliminato.' : ($deleted === 1 ? '1 file eliminato.' : "$deleted file eliminati."));
+        $this->flash($deleted > 0 ? 'success' : 'error', $deleted === 0 ? PanelText::t('Nessun file eliminato.') : ($deleted === 1 ? PanelText::t('1 file eliminato.') : PanelText::t('{n} file eliminati.', ['n' => $deleted])));
         return $this->redirect(self::back(self::from($request)));
     }
 
@@ -297,7 +311,7 @@ final class MediaController extends BaseController
         $id = (int)$params['id'];
         $file = $request->files['file'] ?? null;
         if (!is_array($file)) {
-            $this->flash('error', 'Nessun file ricevuto.');
+            $this->flash('error', PanelText::t('Nessun file ricevuto.'));
             return $this->redirect(self::back(self::from($request)));
         }
         if (($refused = $this->refuseUsed([$id])) !== null) {
@@ -310,7 +324,7 @@ final class MediaController extends BaseController
         } else {
             $this->audit($request, 'media.replace', 'media', (string)$id, ['name' => (string)($file['name'] ?? '')]);
             $this->app->pageCache()->clear();
-            $this->flash('success', 'File sostituito: l\'indirizzo è lo stesso, quindi il nuovo compare ovunque era usato il vecchio. La versione precedente resta, con "Ripristina la precedente".');
+            $this->flash('success', PanelText::t('File sostituito: l\'indirizzo è lo stesso, quindi il nuovo compare ovunque era usato il vecchio. La versione precedente resta, con "Ripristina la precedente".'));
         }
         return $this->redirect(self::back(self::from($request)));
     }
@@ -325,9 +339,9 @@ final class MediaController extends BaseController
         if ($this->app->media()->restorePrevious($id)) {
             $this->audit($request, 'media.restore_previous', 'media', (string)$id);
             $this->app->pageCache()->clear();
-            $this->flash('success', 'Rimessa la versione precedente (quella appena tolta resta, per tornare indietro di nuovo).');
+            $this->flash('success', PanelText::t('Rimessa la versione precedente (quella appena tolta resta, per tornare indietro di nuovo).'));
         } else {
-            $this->flash('error', 'Non c\'è una versione precedente da rimettere.');
+            $this->flash('error', PanelText::t('Non c\'è una versione precedente da rimettere.'));
         }
         return $this->redirect(self::back(self::from($request)));
     }
@@ -345,7 +359,7 @@ final class MediaController extends BaseController
         $usage = $this->app->mediaUsage()->map();
         foreach ($ids as $id) {
             if (isset($usage[$id])) {
-                return $this->app->errorResponse(403, 'Un file usato nel sito lo eliminano, sostituiscono o rendono privato solo le persone che possono pubblicare: cambierebbe pagine già online.');
+                return $this->app->errorResponse(403, PanelText::t('Un file usato nel sito lo eliminano, sostituiscono o rendono privato solo le persone che possono pubblicare: cambierebbe pagine già online.'));
             }
         }
         return null;
@@ -358,18 +372,19 @@ final class MediaController extends BaseController
             return self::bytes($stored);
         }
         if ($original === $stored) {
-            return self::bytes($stored) . ', salvato così com\'è';
+            return PanelText::t('{size}, salvato così com\'è', ['size' => self::bytes($stored)]);
         }
         $pct = (int)round(($stored - $original) * 100 / $original);
         return self::bytes($original) . ' → ' . self::bytes($stored) . ' (' . ($pct <= 0 ? '−' . abs($pct) : '+' . $pct) . '%)';
     }
 
+    /** "4,8 MB", "612 KB" (never below 1 KB, never in GB): its own steps, PanelText::bytes() writes "B" and "GB". */
     public static function bytes(int $b): string
     {
         if ($b >= 1048576) {
-            return number_format($b / 1048576, 1, ',', '.') . ' MB';
+            return PanelText::number($b / 1048576, 1) . ' MB';
         }
-        return number_format(max(1, (int)round($b / 1024)), 0, ',', '.') . ' KB';
+        return PanelText::number(max(1, (int)round($b / 1024))) . ' KB';
     }
 
     /** @param array<string,string> $params */
@@ -385,7 +400,7 @@ final class MediaController extends BaseController
         }
         // A file the site uses: the same page as "Elimina i selezionati", with where it is used and ELIMINA.
         $usage = $this->app->mediaUsage()->map();
-        if (isset($usage[$id]) && $request->postString('confirm') !== 'ELIMINA') {
+        if (isset($usage[$id]) && !PanelText::typed($request->postString('confirm'), 'ELIMINA')) {
             return $this->render('admin/media/delete_confirm', [
                 'files' => [$m], 'used' => [$m], 'usage' => $usage,
                 'from' => (string)(self::from($request) ?? ''), 'wrong' => false,
@@ -395,7 +410,7 @@ final class MediaController extends BaseController
             $this->audit($request, 'media.delete', 'media', (string)$id);
             // Pages may name it (sharing image, logo): cached copies must not keep pointing at it.
             $this->app->pageCache()->clear();
-            $this->flash('success', 'File eliminato.');
+            $this->flash('success', PanelText::t('File eliminato.'));
         }
         return $this->redirect(self::back(self::from($request)));
     }

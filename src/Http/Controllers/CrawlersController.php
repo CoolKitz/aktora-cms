@@ -7,6 +7,7 @@ namespace Aktora\Http\Controllers;
 
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 use Aktora\Seo\Crawlers;
 use Aktora\Seo\LlmsText;
 
@@ -53,22 +54,22 @@ final class CrawlersController extends BaseController
         $errors = [];
         $robotsExtra = Crawlers::cleanRobotsExtra($v['robots_extra']);
         if ($robotsExtra === null) {
-            $errors[] = 'Righe aggiuntive di robots.txt non valide: al massimo ' . Crawlers::ROBOTS_EXTRA_MAX . ' caratteri di testo normale.';
+            $errors[] = PanelText::t('Righe aggiuntive di robots.txt non valide: al massimo {n} caratteri di testo normale.', ['n' => Crawlers::ROBOTS_EXTRA_MAX]);
         } else {
             $v['robots_extra'] = $robotsExtra;
         }
         if (mb_strlen($v['llms_summary']) > LlmsText::SUMMARY_MAX) {
-            $errors[] = 'Presentazione breve troppo lunga (massimo ' . LlmsText::SUMMARY_MAX . ' caratteri).';
+            $errors[] = PanelText::t('Presentazione breve troppo lunga (massimo {n} caratteri).', ['n' => LlmsText::SUMMARY_MAX]);
         }
         if (mb_strlen($v['llms_details']) > LlmsText::DETAILS_MAX) {
-            $errors[] = 'Descrizione troppo lunga (massimo ' . LlmsText::DETAILS_MAX . ' caratteri).';
+            $errors[] = PanelText::t('Descrizione troppo lunga (massimo {n} caratteri).', ['n' => LlmsText::DETAILS_MAX]);
         }
         if ($v['llms_enabled'] === '1') {
             $siteUrl = $this->app->settings()->get('site_url', '');
             if ($siteUrl === '') {
-                $errors[] = 'llms.txt serve l\'indirizzo pubblico del sito: impostalo in Impostazioni prima di attivarlo.';
+                $errors[] = PanelText::t('llms.txt serve l\'indirizzo pubblico del sito: impostalo in Impostazioni prima di attivarlo.');
             } elseif (!LlmsText::usableSiteUrl($siteUrl)) {
-                $errors[] = 'llms.txt non può usare l\'indirizzo del sito impostato (' . $siteUrl . '): servono solo lettere senza accenti, numeri, punti e trattini. Per un dominio con lettere accentate usa la forma xn--… in Impostazioni.';
+                $errors[] = PanelText::t('llms.txt non può usare l\'indirizzo del sito impostato ({url}): servono solo lettere senza accenti, numeri, punti e trattini. Per un dominio con lettere accentate usa la forma xn--… in Impostazioni.', ['url' => $siteUrl]);
             }
         }
         if ($errors) {
@@ -90,7 +91,7 @@ final class CrawlersController extends BaseController
         $this->audit($request, 'settings.crawlers', null, null, [
             'blocked' => implode(',', $chosen), 'enforce' => $v['ai_bots_enforce'], 'llms' => $v['llms_enabled'],
         ]);
-        $this->flash('success', 'Impostazioni di crawler e AI salvate.');
+        $this->flash('success', PanelText::t('Impostazioni di crawler e AI salvate.'));
         return $this->redirect('/admin/crawlers');
     }
 
@@ -99,7 +100,7 @@ final class CrawlersController extends BaseController
     {
         $this->app->crawlers()->clearLog();
         $this->audit($request, 'crawlers.log_cleared');
-        $this->flash('success', 'Registro dei crawler svuotato.');
+        $this->flash('success', PanelText::t('Registro dei crawler svuotato.'));
         return $this->redirect('/admin/crawlers');
     }
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace Aktora\Tracking;
 
+use Aktora\I18n\PanelText;
+
 use Aktora\Core\App;
 use Aktora\Pages\HtmlScan;
 
@@ -44,6 +46,41 @@ final class Tracking
     public const BANNER_TEXT = 'Usiamo strumenti di statistica e di marketing solo con il tuo consenso. Puoi accettarli, rifiutarli o scegliere per categoria, e cambiare idea quando vuoi da "Preferenze cookie".';
     /** Links with this address (e.g. in the footer) open the consent choices again. */
     public const PREFERENCES_LINK = '#preferenze-cookie';
+
+    /** The name of a consent category in the language of the panel. */
+    public static function categoryLabel(string $category): string
+    {
+        return match ($category) {
+            'necessario' => \Aktora\I18n\PanelText::t('Necessario'),
+            'statistiche' => \Aktora\I18n\PanelText::t('Statistiche'),
+            'marketing' => \Aktora\I18n\PanelText::t('Marketing'),
+            default => $category,
+        };
+    }
+
+    /** Where a custom code goes, in the language of the panel. */
+    public static function positionLabel(string $position): string
+    {
+        return match ($position) {
+            'head' => \Aktora\I18n\PanelText::t('Nel <head>'),
+            'body_start' => \Aktora\I18n\PanelText::t('All\'inizio del <body>'),
+            'body_end' => \Aktora\I18n\PanelText::t('Alla fine del <body>'),
+            default => $position,
+        };
+    }
+
+    /** What the ID of a service is called, in the language of the panel. */
+    public static function idLabel(string $service): string
+    {
+        return match ($service) {
+            'ga4' => \Aktora\I18n\PanelText::t('ID di misurazione'),
+            'gtm' => \Aktora\I18n\PanelText::t('ID del contenitore'),
+            'meta' => \Aktora\I18n\PanelText::t('ID del pixel'),
+            'linkedin' => \Aktora\I18n\PanelText::t('ID partner'),
+            'clarity' => \Aktora\I18n\PanelText::t('ID del progetto'),
+            default => self::SERVICES[$service][1] ?? $service,
+        };
+    }
 
     /** @var array<string,mixed>|null */
     private ?array $current = null;
@@ -91,13 +128,13 @@ final class Tracking
             }
             $id = self::serviceId($raw, $pattern);
             if ($raw !== '' && $id === '') {
-                $errors[] = "$label: ID non valido (es. " . self::SERVICES[$key][4] . ').';
+                $errors[] = PanelText::t('{service}: ID non valido (es. {example}).', ['service' => $label, 'example' => self::SERVICES[$key][4]]);
             }
             $out['services'][$key] = ['id' => $id, 'category' => self::category($s['category'] ?? null, self::SERVICES[$key][3])];
         }
         $iub = is_string($in['iubenda'] ?? null) ? trim(str_replace("\r\n", "\n", $in['iubenda'])) : '';
         if ($iub !== '' && (strlen($iub) > self::CODE_MAX || stripos($iub, 'iubenda.com') === false)) {
-            $errors[] = 'Il codice di iubenda non sembra quello della Cookie Solution (deve caricare uno script da iubenda.com).';
+            $errors[] = PanelText::t('Il codice di iubenda non sembra quello della Cookie Solution (deve caricare uno script da iubenda.com).');
             $iub = '';
         }
         $out['iubenda'] = self::adminCode($iub);
@@ -108,15 +145,16 @@ final class Tracking
             }
             $code = is_string($c['code'] ?? null) ? trim(str_replace("\r\n", "\n", $c['code'])) : '';
             $name = is_string($c['name'] ?? null) ? mb_substr(trim($c['name']), 0, 80) : '';
+            $shownName = $name !== '' ? $name : PanelText::t('senza nome');
             if ($code === '') {
                 continue; // an empty block is removed
             }
             if (count($out['custom']) >= self::CUSTOM_MAX) {
-                $errors[] = 'Al massimo ' . self::CUSTOM_MAX . ' codici personalizzati.';
+                $errors[] = PanelText::t('Al massimo {n} codici personalizzati.', ['n' => self::CUSTOM_MAX]);
                 break;
             }
             if (strlen($code) > self::CODE_MAX) {
-                $errors[] = 'Codice "' . ($name !== '' ? $name : 'senza nome') . '" troppo lungo (al massimo ' . intdiv(self::CODE_MAX, 1000) . ' KB).';
+                $errors[] = PanelText::t('Codice "{name}" troppo lungo (al massimo {n} KB).', ['name' => $shownName, 'n' => intdiv(self::CODE_MAX, 1000)]);
                 continue;
             }
             $position = 'head';
@@ -126,15 +164,14 @@ final class Tracking
                 }
             }
             $category = self::category($c['category'] ?? null, 'statistiche');
-            $label = 'Codice "' . ($name !== '' ? $name : 'senza nome') . '"';
             if ($position === 'head') {
                 foreach (self::headProblems($code) as $problem) {
-                    $errors[] = "$label: $problem";
+                    $errors[] = PanelText::t('Codice "{name}": {problem}', ['name' => $shownName, 'problem' => $problem]);
                 }
             }
             if ($iub !== '' && $category !== 'necessario') {
                 foreach (self::iubendaCheck($code, self::IUB_PURPOSES[$category] ?? 5)[1] as $problem) {
-                    $errors[] = "$label: $problem";
+                    $errors[] = PanelText::t('Codice "{name}": {problem}', ['name' => $shownName, 'problem' => $problem]);
                 }
             }
             $out['custom'][] = ['name' => $name, 'position' => $position, 'category' => $category, 'code' => self::adminCode($code)];
@@ -151,7 +188,7 @@ final class Tracking
         $rawUrl = is_string($in['privacy_url'] ?? null) ? trim($in['privacy_url']) : '';
         $out['privacy_url'] = self::privacyUrl($rawUrl);
         if ($rawUrl !== '' && $out['privacy_url'] === '') {
-            $errors[] = 'Indirizzo dell\'informativa non valido: usa un percorso del sito (es. /privacy) o un indirizzo https://.';
+            $errors[] = PanelText::t('Indirizzo dell\'informativa non valido: usa un percorso del sito (es. /privacy) o un indirizzo https://.');
         }
         $out['button'] = in_array($in['button'] ?? false, [true, '1', 1], true);
         return [$out, $errors];
@@ -386,7 +423,9 @@ final class Tracking
         if ($bad === [] && trim($text) === '') {
             return [];
         }
-        return ['nel <head> vanno solo script, link, meta, style e noscript' . ($bad !== [] ? ' (trovato ' . implode(', ', $bad) . ')' : ' (c\'è del testo fuori dai tag)') . ": scegli \"All'inizio del <body>\"."];
+        return [$bad !== []
+            ? PanelText::t('nel <head> vanno solo script, link, meta, style e noscript (trovato {tags}): scegli "All\'inizio del <body>".', ['tags' => implode(', ', $bad)])
+            : PanelText::t('nel <head> vanno solo script, link, meta, style e noscript (c\'è del testo fuori dai tag): scegli "All\'inizio del <body>".')];
     }
 
     /** Tags allowed in code blocked through iubenda besides script, img and iframe: they load nothing. */
@@ -414,7 +453,7 @@ final class Tracking
         $cursor = 0;
         $stray = static function (string $text) use (&$problems): void {
             if (preg_match('~<[A-Za-z/!?]~', $text, $m, PREG_OFFSET_CAPTURE) === 1) {
-                $problems['stray'] = 'markup non leggibile vicino a "' . mb_substr(substr($text, $m[0][1], 40), 0, 40) . '" (virgolette non chiuse?).';
+                $problems['stray'] = PanelText::t('markup non leggibile vicino a "{text}" (virgolette non chiuse?).', ['text' => mb_substr(substr($text, $m[0][1], 40), 0, 40)]);
             }
         };
         foreach (HtmlScan::tokens($html) as $t) {
@@ -430,7 +469,7 @@ final class Tracking
             }
             if ($t['type'] === 'close') {
                 if (!in_array($name, self::IUB_PLAIN_TAGS, true) && !in_array($name, ['img', 'script', 'iframe', 'noscript'], true)) {
-                    $problems['tag-' . $name] = "<$name> non si può bloccare con iubenda.";
+                    $problems['tag-' . $name] = PanelText::t('<{tag}> non si può bloccare con iubenda.', ['tag' => $name]);
                 }
                 $out .= $whole;
                 continue;
@@ -442,14 +481,14 @@ final class Tracking
             $badNames = [];
             $attrs = HtmlScan::attributes($t['attrs'], $dup, $badNames);
             foreach ($dup as $d) {
-                $problems['dup-' . $d] = "attributo \"$d\" ripetuto in <$name>.";
+                $problems['dup-' . $d] = PanelText::t('attributo "{attr}" ripetuto in <{tag}>.', ['attr' => $d, 'tag' => $name]);
             }
             foreach ($badNames as $b) {
-                $problems['name-' . $b] = 'nome di attributo non valido in <' . $name . '>.';
+                $problems['name-' . $b] = PanelText::t('nome di attributo non valido in <{tag}>.', ['tag' => $name]);
             }
             foreach (array_keys($attrs) as $a) {
                 if (str_starts_with($a, 'on') || in_array($a, self::IUB_FORBIDDEN_ATTRS, true)) {
-                    $problems['attr-' . $a] = "l'attributo \"$a\" in <$name> partirebbe prima del consenso.";
+                    $problems['attr-' . $a] = PanelText::t('l\'attributo "{attr}" in <{tag}> partirebbe prima del consenso.', ['attr' => $a, 'tag' => $name]);
                 }
             }
             if ($t['type'] === 'raw' && $name === 'script') {
@@ -459,7 +498,7 @@ final class Tracking
                     continue;
                 }
                 if (!in_array($type, ['', 'text/javascript', 'application/javascript'], true)) {
-                    $problems['type-' . $type] = 'script di tipo "' . mb_substr($type, 0, 40) . '": con iubenda si possono bloccare solo i JavaScript normali.';
+                    $problems['type-' . $type] = PanelText::t('script di tipo "{type}": con iubenda si possono bloccare solo i JavaScript normali.', ['type' => mb_substr($type, 0, 40)]);
                     continue;
                 }
                 if (array_key_exists('src', $attrs)) {
@@ -485,7 +524,7 @@ final class Tracking
                 $out .= $whole;
                 continue;
             }
-            $problems['tag-' . $name] = "<$name> non si può bloccare con iubenda (solo script, immagini e iframe).";
+            $problems['tag-' . $name] = PanelText::t('<{tag}> non si può bloccare con iubenda (solo script, immagini e iframe).', ['tag' => $name]);
         }
         $tail = substr($html, $cursor);
         $stray($tail);
@@ -621,7 +660,7 @@ final class Tracking
                 $shown = $directive === 'script-src' && isset($directives['script-src-elem']) ? 'script-src-elem' : $directive;
                 foreach ($sources as $src) {
                     if ($src === "'unsafe-inline'" && in_array($src, $allowed, true) && self::inlineNeutralised($allowed)) {
-                        $gaps[$shown][$src] = "'unsafe-inline' (oggi il browser lo ignora: la policy usa nonce, hash o 'strict-dynamic')";
+                        $gaps[$shown][$src] = PanelText::t('\'unsafe-inline\' (oggi il browser lo ignora: la policy usa nonce, hash o \'strict-dynamic\')');
                     } elseif (!self::allows($allowed, $src)) {
                         $gaps[$shown][$src] = $src;
                     }
@@ -677,8 +716,8 @@ final class Tracking
             'consent_manager' => $manager,
             'preferences_link' => $manager === 'none' ? null : self::PREFERENCES_LINK,
             'note' => $manager === 'none'
-                ? 'Nessuno strumento di statistica o marketing che richieda il consenso.'
-                : 'Nel footer metti un link <a href="' . self::PREFERENCES_LINK . '">Preferenze cookie</a>: riapre la scelta del consenso. Pixel e statistiche si configurano solo dal pannello (Monitoraggio e pixel), mai nel codice delle pagine.',
+                ? PanelText::t('Nessuno strumento di statistica o marketing che richieda il consenso.')
+                : PanelText::t('Nel footer metti un link <a href="{link}">Preferenze cookie</a>: riapre la scelta del consenso. Pixel e statistiche si configurano solo dal pannello (Monitoraggio e pixel), mai nel codice delle pagine.', ['link' => self::PREFERENCES_LINK]),
         ];
     }
 }

@@ -18,6 +18,8 @@ CMS leggero e attento alla sicurezza per siti scritti in HTML, CSS e JavaScript,
   - backup cifrati, aggiornamenti firmati con ritorno indietro automatico.
 - **Strumenti inclusi**: moduli di contatto, redirect, SEO e dati strutturati, statistiche senza cookie, ricerca, multilingua, importazione da WordPress, plugin WordPress semplici in un ambiente chiuso.
 
+Il pannello parla italiano e inglese: la lingua del sito si sceglie all'installazione (e in Impostazioni), e ognuno può sceglierne un'altra nel proprio profilo. Email e PDF seguono la lingua di chi li riceve; l'assistente AI (MCP) e la sua guida seguono la lingua del sito. Il sito pubblico ha le sue lingue (Strumenti → Multilingua).
+
 > **Stato: beta (0.x).** Aktora è in sviluppo attivo e ogni versione può cambiare il comportamento. Usalo su siti non critici e tieni i backup.
 
 ## Requisiti
@@ -31,7 +33,7 @@ CMS leggero e attento alla sicurezza per siti scritti in HTML, CSS e JavaScript,
 1. Prepara i file: `composer install --no-dev --optimize-autoloader`, oppure usa un pacchetto di rilascio.
 2. Carica tutta la cartella nello spazio web, `vendor/` compresa. Se puoi, punta il dominio su `public/`; altrimenti il `.htaccess` principale fa da solo.
 3. Apri `https://tuodominio.it/install`. Per provare che lo spazio web è tuo, incolla il codice che trovi nel file `storage/install.key`.
-4. Scegli il database e il prefisso delle tabelle (predefinito `aktora_`), poi crea l'amministratore. Al primo accesso attiverai la verifica in due passaggi.
+4. Scegli la lingua del pannello in cima alla pagina (Italiano · English), il database e il prefisso delle tabelle (predefinito `aktora_`), poi crea l'amministratore. Al primo accesso attiverai la verifica in due passaggi.
 
 Hai già un sito Aktora su un altro hosting? Nella stessa pagina scegli «Ripristinalo da un backup».
 

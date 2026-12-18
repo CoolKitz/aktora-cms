@@ -61,17 +61,17 @@ final class Turnstile
     public function refusalMessage(): string
     {
         $codes = explode(',', $this->lastError);
-        $why = match (true) {
+        $code = ['code' => $this->lastError !== '' ? $this->lastError : \Aktora\I18n\PanelText::t('sconosciuto')];
+        return match (true) {
             in_array('no-response', $codes, true), in_array('missing-input-response', $codes, true)
-                => 'il riquadro della verifica non ha dato una risposta: attendi che finisca (o che compaia la casella da spuntare), poi invia di nuovo. Se non compare nulla, il widget di Cloudflare potrebbe non ammettere questo dominio.',
-            in_array('timeout-or-duplicate', $codes, true) => 'la verifica è scaduta o era già stata usata: ricarica la pagina e riprova.',
+                => \Aktora\I18n\PanelText::t('Verifica anti-bot non superata: il riquadro della verifica non ha dato una risposta: attendi che finisca (o che compaia la casella da spuntare), poi invia di nuovo. Se non compare nulla, il widget di Cloudflare potrebbe non ammettere questo dominio. (codice: {code})', $code),
+            in_array('timeout-or-duplicate', $codes, true) => \Aktora\I18n\PanelText::t('Verifica anti-bot non superata: la verifica è scaduta o era già stata usata: ricarica la pagina e riprova. (codice: {code})', $code),
             in_array('invalid-input-secret', $codes, true), in_array('missing-input-secret', $codes, true), in_array('no-secret', $codes, true)
-                => 'la chiave segreta di Turnstile salvata nel sito non è valida: un amministratore deve controllarla (Impostazioni → Turnstile).',
-            in_array('invalid-input-response', $codes, true) => 'Cloudflare non riconosce la risposta della verifica: ricarica la pagina e riprova; se succede ancora, la chiave del sito e la chiave segreta potrebbero non essere della stessa coppia.',
-            in_array('unreachable', $codes, true) => 'il server non è riuscito a contattare Cloudflare: riprova tra poco; se continua, l\'hosting potrebbe bloccare le connessioni verso challenges.cloudflare.com.',
-            default => 'Cloudflare ha rifiutato la verifica.',
+                => \Aktora\I18n\PanelText::t('Verifica anti-bot non superata: la chiave segreta di Turnstile salvata nel sito non è valida: un amministratore deve controllarla (Impostazioni → Turnstile). (codice: {code})', $code),
+            in_array('invalid-input-response', $codes, true) => \Aktora\I18n\PanelText::t('Verifica anti-bot non superata: Cloudflare non riconosce la risposta della verifica: ricarica la pagina e riprova; se succede ancora, la chiave del sito e la chiave segreta potrebbero non essere della stessa coppia. (codice: {code})', $code),
+            in_array('unreachable', $codes, true) => \Aktora\I18n\PanelText::t('Verifica anti-bot non superata: il server non è riuscito a contattare Cloudflare: riprova tra poco; se continua, l\'hosting potrebbe bloccare le connessioni verso challenges.cloudflare.com. (codice: {code})', $code),
+            default => \Aktora\I18n\PanelText::t('Verifica anti-bot non superata: Cloudflare ha rifiutato la verifica. (codice: {code})', $code),
         };
-        return 'Verifica anti-bot non superata: ' . $why . ' (codice: ' . ($this->lastError !== '' ? $this->lastError : 'sconosciuto') . ')';
     }
 
     /** @param array<string,string> $post */

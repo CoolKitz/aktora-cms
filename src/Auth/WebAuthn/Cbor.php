@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace Aktora\Auth\WebAuthn;
 
+use Aktora\I18n\PanelText;
+
 /**
  * The part of CBOR (RFC 8949) that WebAuthn uses: unsigned and negative integers, byte and text strings, arrays,
  * maps, true/false/null. Definite lengths only, a depth and size limit, nothing else: anything unexpected is an
@@ -38,7 +40,7 @@ final class Cbor
     {
         $value = self::decode($data, $used);
         if ($used !== strlen($data)) {
-            throw new WebAuthnException('Dati CBOR con byte in più.');
+            throw new WebAuthnException(PanelText::t('Dati CBOR con byte in più.'));
         }
         return $value;
     }
@@ -46,7 +48,7 @@ final class Cbor
     private function take(int $n): string
     {
         if ($n < 0 || $this->pos + $n > strlen($this->data)) {
-            throw new WebAuthnException('Dati CBOR troncati.');
+            throw new WebAuthnException(PanelText::t('Dati CBOR troncati.'));
         }
         $out = substr($this->data, $this->pos, $n);
         $this->pos += $n;
@@ -60,12 +62,12 @@ final class Cbor
         }
         $bytes = match ($info) {
             24 => 1, 25 => 2, 26 => 4, 27 => 8,
-            default => throw new WebAuthnException('Lunghezza CBOR non ammessa.'),
+            default => throw new WebAuthnException(PanelText::t('Lunghezza CBOR non ammessa.')),
         };
         $value = 0;
         foreach (str_split($this->take($bytes)) as $b) {
             if ($value > (PHP_INT_MAX >> 8)) {
-                throw new WebAuthnException('Numero CBOR troppo grande.');
+                throw new WebAuthnException(PanelText::t('Numero CBOR troppo grande.'));
             }
             $value = ($value << 8) | ord($b);
         }
@@ -75,13 +77,13 @@ final class Cbor
     private function item(int $depth): mixed
     {
         if ($depth > self::MAX_DEPTH) {
-            throw new WebAuthnException('Dati CBOR troppo annidati.');
+            throw new WebAuthnException(PanelText::t('Dati CBOR troppo annidati.'));
         }
         $head = ord($this->take(1));
         $major = $head >> 5;
         $info = $head & 0x1f;
         if ($info === 31) {
-            throw new WebAuthnException('Lunghezze CBOR indefinite non ammesse.');
+            throw new WebAuthnException(PanelText::t('Lunghezze CBOR indefinite non ammesse.'));
         }
         switch ($major) {
             case 0:
@@ -93,13 +95,13 @@ final class Cbor
             case 3:
                 $text = $this->take($this->length($info));
                 if (!mb_check_encoding($text, 'UTF-8')) {
-                    throw new WebAuthnException('Testo CBOR non valido.');
+                    throw new WebAuthnException(PanelText::t('Testo CBOR non valido.'));
                 }
                 return $text;
             case 4:
                 $n = $this->length($info);
                 if ($n > self::MAX_ITEMS) {
-                    throw new WebAuthnException('Troppi elementi CBOR.');
+                    throw new WebAuthnException(PanelText::t('Troppi elementi CBOR.'));
                 }
                 $out = [];
                 for ($i = 0; $i < $n; $i++) {
@@ -109,16 +111,16 @@ final class Cbor
             case 5:
                 $n = $this->length($info);
                 if ($n > self::MAX_ITEMS) {
-                    throw new WebAuthnException('Troppi elementi CBOR.');
+                    throw new WebAuthnException(PanelText::t('Troppi elementi CBOR.'));
                 }
                 $out = [];
                 for ($i = 0; $i < $n; $i++) {
                     $key = $this->item($depth + 1);
                     if (!is_int($key) && !is_string($key)) {
-                        throw new WebAuthnException('Chiave CBOR non ammessa.');
+                        throw new WebAuthnException(PanelText::t('Chiave CBOR non ammessa.'));
                     }
                     if (array_key_exists($key, $out)) {
-                        throw new WebAuthnException('Chiave CBOR ripetuta.');
+                        throw new WebAuthnException(PanelText::t('Chiave CBOR ripetuta.'));
                     }
                     $out[$key] = $this->item($depth + 1);
                 }
@@ -126,10 +128,10 @@ final class Cbor
             case 7:
                 return match ($info) {
                     20 => false, 21 => true, 22 => null,
-                    default => throw new WebAuthnException('Valore CBOR non ammesso.'),
+                    default => throw new WebAuthnException(PanelText::t('Valore CBOR non ammesso.')),
                 };
             default:
-                throw new WebAuthnException('Tipo CBOR non ammesso.');
+                throw new WebAuthnException(PanelText::t('Tipo CBOR non ammesso.'));
         }
     }
 }

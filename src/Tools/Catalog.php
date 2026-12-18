@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Tools;
 
 use Aktora\Core\App;
+use Aktora\I18n\PanelText;
 
 /**
  * What the "Strumenti" overview shows of each tool: a short line, an icon and a one-line state read from the site
@@ -16,24 +17,6 @@ final class Catalog
 {
     /** Order of the groups on the page (the third element of Tools::LIST). */
     public const GROUPS = ['Contenuti', 'Contatto', 'Media', 'Gestione'];
-
-    /** key => one line for the tile; the full description stays in Tools::LIST for the tool's own page. */
-    public const SHORT = [
-        'duplicate' => 'Copia una pagina in bozza con un clic, anche da Claude.',
-        'maintenance' => 'Pagina "torniamo presto" per i visitatori, tu vedi il sito.',
-        'contact' => 'Pulsanti fissi per WhatsApp, telefono ed email, con orari.',
-        'notice' => 'Avviso in cima o in una finestra, con date di inizio e fine.',
-        'toc' => 'Indice cliccabile dei titoli della pagina.',
-        'gallery' => 'Griglia di immagini che si aprono a schermo intero.',
-        'slider' => 'Elementi che scorrono uno alla volta, con frecce e punti.',
-        'embeds' => 'YouTube, Vimeo e Google Maps solo dopo un clic o il consenso.',
-        'search' => 'Campo di ricerca con i risultati mentre si scrive.',
-        'protected' => 'Una password per pagina, valida 30 giorni.',
-        'links' => 'Controlla i link ogni settimana e ti scrive se trova errori.',
-        'reviews' => 'Voto e recensioni Google della tua attività.',
-        'languages' => 'Lingue del sito, selettore e testi tradotti.',
-        'stats' => 'Visite e provenienza senza cookie né indirizzi IP.',
-    ];
 
     /** key => SVG path (24×24, stroke), drawn by the panel next to the tool's name. */
     public const ICONS = [
@@ -67,9 +50,87 @@ final class Catalog
     {
     }
 
+    /** One line for the tile; the full description is description(). */
+    public static function short(string $key): string
+    {
+        return match ($key) {
+            'duplicate' => PanelText::t('Copia una pagina in bozza con un clic, anche da Claude.'),
+            'maintenance' => PanelText::t('Pagina "torniamo presto" per i visitatori, tu vedi il sito.'),
+            'contact' => PanelText::t('Pulsanti fissi per WhatsApp, telefono ed email, con orari.'),
+            'notice' => PanelText::t('Avviso in cima o in una finestra, con date di inizio e fine.'),
+            'toc' => PanelText::t('Indice cliccabile dei titoli della pagina.'),
+            'gallery' => PanelText::t('Griglia di immagini che si aprono a schermo intero.'),
+            'slider' => PanelText::t('Elementi che scorrono uno alla volta, con frecce e punti.'),
+            'embeds' => PanelText::t('YouTube, Vimeo e Google Maps solo dopo un clic o il consenso.'),
+            'search' => PanelText::t('Campo di ricerca con i risultati mentre si scrive.'),
+            'protected' => PanelText::t('Una password per pagina, valida 30 giorni.'),
+            'links' => PanelText::t('Controlla i link ogni settimana e ti scrive se trova errori.'),
+            'reviews' => PanelText::t('Voto e recensioni Google della tua attività.'),
+            'languages' => PanelText::t('Lingue del sito, selettore e testi tradotti.'),
+            'stats' => PanelText::t('Visite e provenienza senza cookie né indirizzi IP.'),
+            default => '',
+        };
+    }
+
+    /** The tool's name in the panel's language (Tools::LIST holds the Italian, the same as these texts). */
+    public static function name(string $key): string
+    {
+        return match ($key) {
+            'duplicate' => PanelText::t('Duplica pagina'),
+            'maintenance' => PanelText::t('Modalità manutenzione'),
+            'contact' => PanelText::t('Pulsante WhatsApp / chiamata'),
+            'notice' => PanelText::t('Barra avvisi / popup'),
+            'toc' => PanelText::t('Indice dei contenuti'),
+            'gallery' => PanelText::t('Galleria con lightbox'),
+            'slider' => PanelText::t('Slider / carosello'),
+            'embeds' => PanelText::t('Video e mappe con consenso'),
+            'search' => PanelText::t('Ricerca nel sito'),
+            'protected' => PanelText::t('Pagine protette'),
+            'links' => PanelText::t('Controllo link rotti'),
+            'reviews' => PanelText::t('Recensioni Google'),
+            'languages' => PanelText::t('Multilingua'),
+            'stats' => PanelText::t('Statistiche senza cookie'),
+            default => Tools::LIST[$key][0] ?? $key,
+        };
+    }
+
+    /** What the tool does, for its own page, in the panel's language (the Italian is the one in Tools::LIST). */
+    public static function description(string $key): string
+    {
+        return match ($key) {
+            'duplicate' => PanelText::t('Un pulsante "Duplica" nell\'elenco delle pagine e nell\'editor: crea una copia in bozza, con contenuto, stile, codice e SEO. Anche Claude può duplicare una pagina via MCP.'),
+            'maintenance' => PanelText::t('I visitatori vedono una pagina "torniamo presto" (risposta 503, che i motori di ricerca capiscono come temporanea); chi è entrato nel pannello vede il sito normale.'),
+            'contact' => PanelText::t('Pulsanti fissi in un angolo per scrivere su WhatsApp, telefonare o mandare un\'email, con gli orari in cui mostrarli. Nessuno script esterno, nessun consenso necessario.'),
+            'notice' => PanelText::t('Un avviso in cima alle pagine o in una finestra (es. "chiusi per ferie", una promozione), con date di inizio e fine; il visitatore può chiuderlo.'),
+            'toc' => PanelText::t('Con il tag <!--strumento:indice--> nella pagina compare l\'indice cliccabile dei suoi titoli (H2, e volendo H3).'),
+            'gallery' => PanelText::t('Le immagini dentro un contenitore con data-aktora-galleria diventano una griglia; un clic le apre a schermo intero, con frecce, tastiera e scorrimento col dito.'),
+            'slider' => PanelText::t('Gli elementi dentro un contenitore con data-aktora-slider scorrono uno alla volta, con frecce, punti e scorrimento automatico facoltativo.'),
+            'embeds' => PanelText::t('I video di YouTube e Vimeo e le mappe di Google Maps incorporati nelle pagine si caricano solo dopo un clic (o il consenso al marketing): prima nessuna richiesta a quei servizi.'),
+            'search' => PanelText::t('Con il tag <!--strumento:ricerca--> compare un campo di ricerca: mentre si scrive mostra i primi risultati, con Invio apre la pagina /cerca con tutti i risultati.'),
+            'protected' => PanelText::t('Una password per pagina, da dare a chi deve leggerla: chi la inserisce vede la pagina per 30 giorni. Le pagine protette non finiscono in cache, sitemap, ricerca, elenchi e feed.'),
+            'links' => PanelText::t('Controlla i link di pagine e frammenti (verso il sito e verso altri siti) quando vuoi e da solo ogni settimana; ti scrive se trova link rotti nuovi.'),
+            'reviews' => PanelText::t('Con il tag <!--strumento:recensioni--> mostra il voto e le recensioni Google della tua attività (carosello, griglia, elenco o badge), aggiornati ogni giorno dal sito.'),
+            'languages' => PanelText::t('Lingue del sito con la loro home, selettore di lingua (<!--strumento:lingue-->), frammenti e moduli per lingua, testi per il visitatore tradotti e modificabili.'),
+            'stats' => PanelText::t('Visite, visitatori, pagine più viste, provenienza, dispositivi e durata delle visite, senza cookie e senza salvare indirizzi IP: non serve il banner per il consenso.'),
+            default => Tools::LIST[$key][1] ?? '',
+        };
+    }
+
+    /** A group's name in the panel's language (the Italian of GROUPS stays the key, e.g. in data-group). */
+    public static function group(string $group): string
+    {
+        return match ($group) {
+            'Contenuti' => PanelText::t('Contenuti'),
+            'Contatto' => PanelText::t('Contatto'),
+            'Media' => PanelText::t('Media'),
+            'Gestione' => PanelText::t('Gestione'),
+            default => $group,
+        };
+    }
+
     /**
      * Every tool, grouped and with the ones that are on first in each group.
-     * @return list<array{name: string, tools: list<array{key: string, name: string, short: string, icon: string, on: bool, status: string, tone: string}>}>
+     * @return list<array{name: string, label: string, tools: list<array{key: string, name: string, short: string, icon: string, on: bool, status: string, tone: string}>}>
      */
     public function groups(): array
     {
@@ -82,11 +143,11 @@ final class Catalog
                     continue;
                 }
                 $on = $tools->enabled($key);
-                [$status, $tone] = $on ? $this->status($key) : ['Spento', 'off'];
-                $list[] = ['key' => $key, 'name' => $name, 'short' => self::SHORT[$key], 'icon' => self::ICONS[$key], 'on' => $on, 'status' => $status, 'tone' => $tone];
+                [$status, $tone] = $on ? $this->status($key) : [PanelText::t('Spento'), 'off'];
+                $list[] = ['key' => $key, 'name' => self::name($key), 'short' => self::short($key), 'icon' => self::ICONS[$key], 'on' => $on, 'status' => $status, 'tone' => $tone];
             }
             usort($list, static fn(array $a, array $b): int => (int)$b['on'] <=> (int)$a['on']);
-            $out[] = ['name' => $group, 'tools' => $list];
+            $out[] = ['name' => $group, 'label' => self::group($group), 'tools' => $list];
         }
         return $out;
     }
@@ -102,19 +163,19 @@ final class Catalog
         $c = $tools->config($key);
         switch ($key) {
             case 'maintenance':
-                return $tools->maintenanceActive() ? ['Sito chiuso ai visitatori', 'warn'] : ['Fine passata: sito visibile', 'ok'];
+                return $tools->maintenanceActive() ? [PanelText::t('Sito chiuso ai visitatori'), 'warn'] : [PanelText::t('Fine passata: sito visibile'), 'ok'];
             case 'contact':
-                $channels = array_keys(array_filter(['WhatsApp' => $c['whatsapp'] ?? '', 'telefono' => $c['phone'] ?? '', 'email' => $c['email'] ?? ''], static fn($v): bool => $v !== ''));
-                return $channels === [] ? ['Manca un numero o un\'email', 'warn'] : [ucfirst(implode(', ', $channels)), 'ok'];
+                $channels = array_keys(array_filter(['WhatsApp' => $c['whatsapp'] ?? '', PanelText::t('telefono') => $c['phone'] ?? '', PanelText::t('email') => $c['email'] ?? ''], static fn($v): bool => $v !== ''));
+                return $channels === [] ? [PanelText::t('Manca un numero o un\'email'), 'warn'] : [ucfirst(implode(', ', $channels)), 'ok'];
             case 'notice':
-                return ($c['text'] ?? '') === '' ? ['Manca il testo dell\'avviso', 'warn'] : [($c['mode'] ?? '') === 'popup' ? 'Popup attivo' : 'Barra attiva', 'ok'];
+                return ($c['text'] ?? '') === '' ? [PanelText::t('Manca il testo dell\'avviso'), 'warn'] : [($c['mode'] ?? '') === 'popup' ? PanelText::t('Popup attivo') : PanelText::t('Barra attiva'), 'ok'];
             case 'reviews':
                 if (!$tools->ready('reviews')) {
-                    return ['Mancano la chiave o l\'attività', 'warn'];
+                    return [PanelText::t('Mancano la chiave o l\'attività'), 'warn'];
                 }
                 $data = $this->app->reviews()->data($this->app->languages()->main());
-                return $data === null ? ['In attesa dei dati da Google', 'warn']
-                    : [number_format((float)$data['rating'], 1, ',', '') . ' su 5 · ' . (int)$data['count'] . ' recensioni', 'ok'];
+                return $data === null ? [PanelText::t('In attesa dei dati da Google'), 'warn']
+                    : [PanelText::t('{rating} su 5 · {n} recensioni', ['rating' => PanelText::number((float)$data['rating'], 1), 'n' => PanelText::number((int)$data['count'])]), 'ok'];
             case 'embeds':
                 $names = [];
                 foreach (Tools::PROVIDERS as $p => [$label]) {
@@ -122,32 +183,32 @@ final class Catalog
                         $names[] = $label;
                     }
                 }
-                return $names === [] ? ['Nessun servizio scelto', 'warn'] : [implode(', ', $names), 'ok'];
+                return $names === [] ? [PanelText::t('Nessun servizio scelto'), 'warn'] : [implode(', ', $names), 'ok'];
             case 'protected':
                 $n = count($this->app->pageAccess()->protectedSlugs());
-                return [$n === 0 ? 'Nessuna pagina protetta' : ($n === 1 ? '1 pagina protetta' : "$n pagine protette"), 'ok'];
+                return [$n === 0 ? PanelText::t('Nessuna pagina protetta') : ($n === 1 ? PanelText::t('1 pagina protetta') : PanelText::t('{n} pagine protette', ['n' => $n])), 'ok'];
             case 'links':
                 $broken = $this->app->linkChecker()->counts()['broken'];
                 if ($this->app->linkChecker()->state()['finished_at'] === null) {
-                    return ['Nessun controllo ancora', 'ok'];
+                    return [PanelText::t('Nessun controllo ancora'), 'ok'];
                 }
-                return $broken === 0 ? ['Nessun link rotto', 'ok'] : [($broken === 1 ? '1 link rotto' : "$broken link rotti"), 'warn'];
+                return $broken === 0 ? [PanelText::t('Nessun link rotto'), 'ok'] : [($broken === 1 ? PanelText::t('1 link rotto') : PanelText::t('{n} link rotti', ['n' => $broken])), 'warn'];
             case 'stats':
                 $views = (int)$this->app->db()->value('SELECT COALESCE(SUM(visits), 0) FROM {stats_days} WHERE day >= ?', [$this->app->stats()->daysAgo(6)]);
-                return [($views === 1 ? '1 visita' : "$views visite") . ' negli ultimi 7 giorni', 'ok'];
+                return [$views === 1 ? PanelText::t('1 visita negli ultimi 7 giorni') : PanelText::t('{n} visite negli ultimi 7 giorni', ['n' => $views]), 'ok'];
             case 'duplicate':
-                return ['Pulsante "Duplica" nelle pagine', 'ok'];
+                return [PanelText::t('Pulsante "Duplica" nelle pagine'), 'ok'];
         }
         if ($key === 'languages') {
             $names = $this->app->languages()->names();
             if (count($names) < 2) {
-                return ['Solo la lingua principale', 'warn'];
+                return [PanelText::t('Solo la lingua principale'), 'warn'];
             }
         }
         if (isset(self::MARKERS[$key])) {
             return $this->usage(self::MARKERS[$key], $key);
         }
-        return ['Acceso', 'ok'];
+        return [PanelText::t('Acceso'), 'ok'];
     }
 
     /**
@@ -162,14 +223,15 @@ final class Catalog
         $pages = (int)$db->value("SELECT COUNT(*) FROM {pages} WHERE status = 'published' AND html LIKE ? ESCAPE '!'", [$like]);
         $snippets = $db->fetchAll("SELECT name FROM {snippets} WHERE html LIKE ? ESCAPE '!' ORDER BY name LIMIT 3", [$like]);
         if ($pages === 0 && $snippets === []) {
-            return [$key === 'languages' ? 'Selettore non ancora nel sito' : 'Non ancora usato nelle pagine', 'warn'];
+            return [$key === 'languages' ? PanelText::t('Selettore non ancora nel sito') : PanelText::t('Non ancora usato nelle pagine'), 'warn'];
         }
         $parts = [];
         if ($snippets !== []) {
-            $parts[] = (count($snippets) === 1 ? 'Nel frammento ' : 'Nei frammenti ') . implode(', ', array_map(static fn(array $r): string => (string)$r['name'], $snippets));
+            $names = implode(', ', array_map(static fn(array $r): string => (string)$r['name'], $snippets));
+            $parts[] = count($snippets) === 1 ? PanelText::t('Nel frammento {name}', ['name' => $names]) : PanelText::t('Nei frammenti {names}', ['names' => $names]);
         }
         if ($pages > 0) {
-            $parts[] = $pages === 1 ? '1 pagina' : "$pages pagine";
+            $parts[] = $pages === 1 ? PanelText::t('1 pagina') : PanelText::t('{n} pagine', ['n' => $pages]);
         }
         return [implode(' · ', $parts), 'ok'];
     }

@@ -7,6 +7,7 @@ namespace Aktora\Http\Controllers;
 
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 
 /** GDPR tooling: retention settings and data-subject requests (access / erasure) on form submissions. */
 final class PrivacyController extends BaseController
@@ -57,14 +58,14 @@ final class PrivacyController extends BaseController
     public function erase(Request $request, array $params): Response
     {
         $q = trim($request->postString('q'));
-        if (mb_strlen($q) < 3 || $request->postString('confirm') !== 'ELIMINA') {
-            $this->flash('error', 'Per confermare scrivi ELIMINA nel campo di conferma.');
+        if (mb_strlen($q) < 3 || !PanelText::typed($request->postString('confirm'), 'ELIMINA')) {
+            $this->flash('error', PanelText::t('Per confermare scrivi {word} nel campo di conferma.', ['word' => PanelText::t('ELIMINA')]));
             return $this->redirect('/admin/privacy?q=' . rawurlencode($q));
         }
         $ids = array_map(fn($r) => (int)$r['id'], $this->app->forms()->search($q, 5000));
         $deleted = $this->app->forms()->deleteSubmissions($ids);
         $this->audit($request, 'privacy.erase', null, null, ['deleted' => $deleted]);
-        $this->flash('success', "Eliminati $deleted messaggi. Ricorda di cancellare anche eventuali copie nelle caselle email dei destinatari e nei backup scaricati.");
+        $this->flash('success', PanelText::t('Eliminati {n} messaggi. Ricorda di cancellare anche eventuali copie nelle caselle email dei destinatari e nei backup scaricati.', ['n' => $deleted]));
         return $this->redirect('/admin/privacy');
     }
 
@@ -78,7 +79,7 @@ final class PrivacyController extends BaseController
         $s->set('audit_retention_days', (string)$auditDays);
         $s->set('anonymize_ip', $request->postString('anonymize_ip') === '1' ? '1' : '0');
         $this->audit($request, 'privacy.settings', null, null, ['form_days' => $formDays, 'audit_days' => $auditDays]);
-        $this->flash('success', 'Impostazioni privacy salvate. La pulizia dei dati scaduti avviene una volta al giorno.');
+        $this->flash('success', PanelText::t('Impostazioni privacy salvate. La pulizia dei dati scaduti avviene una volta al giorno.'));
         return $this->redirect('/admin/privacy');
     }
 

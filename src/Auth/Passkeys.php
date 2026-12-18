@@ -11,6 +11,7 @@ use Aktora\Auth\WebAuthn\WebAuthnException;
 use Aktora\Core\App;
 use Aktora\Notify\Email;
 use Aktora\Core\Request;
+use Aktora\I18n\PanelText;
 
 /**
  * Passkeys of the panel users: the options the browser needs, the one-time challenges (in the session, five
@@ -118,10 +119,10 @@ final class Passkeys
     {
         [$origin, $rpId] = $this->expected($request);
         if (!str_starts_with($origin, 'https://') && !in_array($rpId, ['localhost', '127.0.0.1'], true)) {
-            return 'Le passkey funzionano solo in https: imposta l\'indirizzo pubblico del sito in https (Impostazioni); se il sito è dietro un proxy o una CDN che fa da https, chi lo amministra deve dichiararlo in config.php (force_https o proxy fidati).';
+            return PanelText::t('Le passkey funzionano solo in https: imposta l\'indirizzo pubblico del sito in https (Impostazioni); se il sito è dietro un proxy o una CDN che fa da https, chi lo amministra deve dichiararlo in config.php (force_https o proxy fidati).');
         }
         if (self::rpId($request) !== $rpId) {
-            return 'Per usare le passkey apri il pannello dall\'indirizzo del sito: ' . $origin . '/admin';
+            return PanelText::t('Per usare le passkey apri il pannello dall\'indirizzo del sito: {url}', ['url' => $origin . '/admin']);
         }
         return null;
     }
@@ -159,16 +160,16 @@ final class Passkeys
     {
         $pending = $this->take('passkey_create');
         if ($pending === null || $pending['u'] !== (int)$user['id']) {
-            return 'Richiesta scaduta: riprova.';
+            return PanelText::t('Richiesta scaduta: riprova.');
         }
         if ($this->count((int)$user['id']) >= self::MAX_PER_USER) {
-            return 'Hai già ' . self::MAX_PER_USER . ' passkey: rimuovine una prima di aggiungerne un\'altra.';
+            return PanelText::t('Hai già {n} passkey: rimuovine una prima di aggiungerne un\'altra.', ['n' => self::MAX_PER_USER]);
         }
         $clientJson = WebAuthn::fromB64url($clientData);
         $attObject = WebAuthn::fromB64url($attestation);
         $challenge = WebAuthn::fromB64url($pending['c']);
         if ($clientJson === null || $attObject === null || $challenge === null) {
-            return 'Risposta del browser non valida.';
+            return PanelText::t('Risposta del browser non valida.');
         }
         try {
             [$origin, $rpId] = $this->expected($request);
@@ -179,7 +180,7 @@ final class Passkeys
         }
         $hash = hash('sha256', $key['id']);
         if ((int)$this->app->db()->value('SELECT COUNT(*) FROM {passkeys} WHERE cred_hash = ?', [$hash]) > 0) {
-            return 'Questa passkey è già registrata.';
+            return PanelText::t('Questa passkey è già registrata.');
         }
         $name = trim((string)preg_replace('/[\p{Cc}\p{Cf}\x{2028}\x{2029}]+/u', '', $name));
         $name = mb_substr($name !== '' ? $name : 'Passkey', 0, self::MAX_NAME);
@@ -189,7 +190,8 @@ final class Passkeys
             'created_at' => $this->app->db()->now(), 'rp_id' => $this->expected($request)[1],
         ]);
         $this->app->audit()->record((int)$user['id'], 'passkey.added', 'passkey', (string)$id, $request->ip, $request->userAgent(), ['name' => $name]);
-        $this->tell($user, 'Passkey aggiunta', "È stata aggiunta una passkey al tuo account: \"$name\".\nSe non sei stato tu, accedi subito e rimuovila dal Profilo: cambiare la password non basta, la passkey resta finché non la rimuovi. Poi cambia anche la password.");
+        $this->tell($user, static fn(): array => [PanelText::t('Passkey aggiunta'), PanelText::t('È stata aggiunta una passkey al tuo account: "{name}".', ['name' => $name]) . "\n"
+            . PanelText::t('Se non sei stato tu, accedi subito e rimuovila dal Profilo: cambiare la password non basta, la passkey resta finché non la rimuovi. Poi cambia anche la password.'), 'warn', PanelText::t('Controlla che sia stato tu')]);
         return null;
     }
 
@@ -225,7 +227,7 @@ final class Passkeys
     {
         $pending = $this->take('passkey_' . $purpose);
         if ($pending === null) {
-            return ['error' => 'Richiesta scaduta: riprova.'];
+            return ['error' => PanelText::t('Richiesta scaduta: riprova.')];
         }
         $rawId = WebAuthn::fromB64url($answer['id']);
         $clientJson = WebAuthn::fromB64url($answer['clientDataJSON']);
@@ -233,13 +235,13 @@ final class Passkeys
         $signature = WebAuthn::fromB64url($answer['signature']);
         $challenge = WebAuthn::fromB64url($pending['c']);
         if ($rawId === null || $clientJson === null || $authData === null || $signature === null || $challenge === null || strlen($rawId) > 1023) {
-            return ['error' => 'Risposta del browser non valida.'];
+            return ['error' => PanelText::t('Risposta del browser non valida.')];
         }
         $row = $this->app->db()->fetch('SELECT * FROM {passkeys} WHERE cred_hash = ?', [hash('sha256', $rawId)]);
         $user = $row !== null ? $this->app->users()->find((int)$row['user_id']) : null;
         $fail = function (string $reason, ?int $userId = null) use ($request): array {
             $this->app->audit()->record($userId, 'passkey.failed', 'user', $userId !== null ? (string)$userId : null, $request->ip, $request->userAgent(), ['reason' => $reason]);
-            return ['error' => 'Passkey non riconosciuta per questo sito.'];
+            return ['error' => PanelText::t('Passkey non riconosciuta per questo sito.')];
         };
         if ($row === null || $user === null || $user['status'] !== 'active') {
             return $fail('unknown passkey');
@@ -273,7 +275,8 @@ final class Passkeys
         }
         $this->app->db()->delete('passkeys', ['id' => $passkeyId]);
         $this->app->audit()->record($byUserId ?? (int)$user['id'], 'passkey.removed', 'passkey', (string)$passkeyId, $request->ip, $request->userAgent(), ['user' => (int)$user['id'], 'name' => (string)$row['name']]);
-        $this->tell($user, 'Passkey rimossa', 'È stata rimossa una passkey dal tuo account: "' . $row['name'] . "\".\nSe non sei stato tu, accedi subito e cambia la password.");
+        $this->tell($user, static fn(): array => [PanelText::t('Passkey rimossa'), PanelText::t('È stata rimossa una passkey dal tuo account: "{name}".', ['name' => (string)$row['name']]) . "\n"
+            . PanelText::t('Se non sei stato tu, accedi subito e cambia la password.'), 'warn', PanelText::t('Controlla che sia stato tu')]);
         return true;
     }
 
@@ -290,7 +293,7 @@ final class Passkeys
         }
         $this->app->db()->delete('passkeys', ['user_id' => (int)$user['id']]);
         $this->app->audit()->record($byUserId, 'passkey.removed_all', 'user', (string)$user['id'], $request->ip, $request->userAgent(), ['count' => $n]);
-        $this->tell($user, 'Passkey rimosse', "Un amministratore ha rimosso le passkey del tuo account ($n). Puoi aggiungerne di nuove dal Profilo dopo l'accesso.");
+        $this->tell($user, static fn(): array => [PanelText::t('Passkey rimosse'), PanelText::t('Un amministratore ha rimosso le passkey del tuo account ({count}). Puoi aggiungerne di nuove dal Profilo dopo l\'accesso.', ['count' => $n]), 'info', PanelText::t('Per tua informazione')]);
         return $n;
     }
 
@@ -305,15 +308,19 @@ final class Passkeys
         if ($user === null || $user['status'] !== 'active') {
             return;
         }
-        $list = implode("\n", array_map(static fn(array $r): string => '- ' . $r['name'] . ' (aggiunta il ' . substr((string)$r['created_at'], 0, 10) . ')', $rows));
         $request = $this->app->request();
         $base = $this->expectedBase($request);
-        $body = "Le credenziali del tuo account sono cambiate (password, verifica in due passaggi, accesso con Google o indirizzo email) e le altre sessioni sono state chiuse.\n\nQueste passkey continuano a farti entrare da sole:\n$list\n\nSe ne vedi una che non riconosci, rimuovila subito dal Profilo: " . $base . '/admin/profile#passkey';
+        $write = static function () use ($rows, $base): array {
+            $list = implode("\n", array_map(static fn(array $r): string => '- ' . PanelText::t('{name} (aggiunta il {date})', ['name' => (string)$r['name'], 'date' => substr((string)$r['created_at'], 0, 10)]), $rows));
+            return [PanelText::t('Le tue passkey'), PanelText::t('Le credenziali del tuo account sono cambiate (password, verifica in due passaggi, accesso con Google o indirizzo email) e le altre sessioni sono state chiuse.') . "\n\n"
+                . PanelText::t('Queste passkey continuano a farti entrare da sole:') . "\n" . $list . "\n\n"
+                . PanelText::t('Se ne vedi una che non riconosci, rimuovila subito dal Profilo: {url}', ['url' => $base . '/admin/profile#passkey']), 'info', PanelText::t('Per tua informazione')];
+        };
         if (!$onlyExtra) {
-            $this->tell($user, 'Le tue passkey', $body);
+            $this->tell($user, $write);
         }
         if ($alsoTo !== null && strcasecmp($alsoTo, (string)$user['email']) !== 0) {
-            $this->tell(['email' => $alsoTo], 'Le tue passkey', $body);
+            $this->tell($user, $write, $alsoTo);
         }
     }
 
@@ -326,7 +333,8 @@ final class Passkeys
         if ($this->count($userId) === 0) {
             return;
         }
-        $this->tell(['email' => $oldEmail], 'Indirizzo email cambiato', "L'indirizzo email del tuo account è stato cambiato da un amministratore e l'account è sospeso: finché resta sospeso, né la password né le passkey fanno entrare.\nSe non te l'aspettavi, contatta chi gestisce il sito.");
+        $this->tell($this->app->users()->find($userId) ?? [], static fn(): array => [PanelText::t('Indirizzo email cambiato'), PanelText::t('L\'indirizzo email del tuo account è stato cambiato da un amministratore e l\'account è sospeso: finché resta sospeso, né la password né le passkey fanno entrare.') . "\n"
+            . PanelText::t('Se non te l\'aspettavi, contatta chi gestisce il sito.'), 'err', PanelText::t('Account sospeso')], $oldEmail);
     }
 
     /** The address links in emails start with: the site's public address, or the panel's own. */
@@ -366,22 +374,25 @@ final class Passkeys
         return ['c' => $p['c'], 'u' => $p['u']];
     }
 
-    /** @param array<string,mixed> $user */
-    private function tell(array $user, string $subject, string $body): void
+    /**
+     * A notice to $user (or to $to, another address of theirs), written in their language.
+     * @param array<string,mixed> $user
+     * @param \Closure(): array{0: string, 1: string, 2: string, 3: string} $write subject, body, tone, label
+     */
+    private function tell(array $user, \Closure $write, ?string $to = null): void
     {
-        $email = (string)($user['email'] ?? '');
+        $email = $to ?? (string)($user['email'] ?? '');
         if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             return;
         }
         $site = $this->app->settings()->get('site_name', \Aktora\Core\Brand::NAME);
-        $this->app->defer(function () use ($email, $subject, $body, $site): void {
+        [$subject, $notice] = PanelText::inLanguage(\Aktora\Core\App::panelLanguageOf($user, $this->app->settings()), static function () use ($write): array {
+            [$subject, $body, $tone, $label] = $write();
+            return [$subject, Email::notice(PanelText::t('Sicurezza'), $subject, $tone, $label, $body)];
+        });
+        $this->app->defer(function () use ($email, $subject, $notice, $site): void {
             $mailer = $this->app->mailer()->withTimeout(10);
-            $tone = match ($subject) {
-                'Passkey rimosse', 'Le tue passkey' => ['info', 'Per tua informazione'],
-                'Indirizzo email cambiato' => ['err', 'Account sospeso'],
-                default => ['warn', 'Controlla che sia stato tu'],
-            };
-            if (!$mailer->send([$email], "[$site] $subject", Email::notice('Sicurezza', $subject, $tone[0], $tone[1], $body))) {
+            if (!$mailer->send([$email], "[$site] $subject", $notice)) {
                 $this->app->logger()->warning('Passkey email failed', ['error' => $mailer->lastError()]);
             }
         });

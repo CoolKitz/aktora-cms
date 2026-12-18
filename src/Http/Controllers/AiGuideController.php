@@ -7,6 +7,7 @@ namespace Aktora\Http\Controllers;
 
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 use Aktora\Mcp\Guide;
 
 /** "Istruzioni per l'AI": the guide for assistants (view, copy, download) and the site's own rules. */
@@ -50,12 +51,12 @@ final class AiGuideController extends BaseController
     {
         $rules = str_replace("\r\n", "\n", trim($request->postString('rules')));
         if (mb_strlen($rules) > Guide::RULES_MAX) {
-            $this->flash('error', 'Le regole superano ' . number_format(Guide::RULES_MAX, 0, ',', '.') . ' caratteri.');
+            $this->flash('error', PanelText::t('Le regole superano {n} caratteri.', ['n' => PanelText::number(Guide::RULES_MAX)]));
             return $this->redirect('/admin/ai-guide');
         }
         $this->app->settings()->set(Guide::RULES_SETTING, $rules);
         $this->audit($request, 'ai_guide.rules', 'settings', Guide::RULES_SETTING, ['chars' => mb_strlen($rules)]);
-        $this->flash('success', 'Regole del sito salvate: da ora sono nella guida per l\'AI.');
+        $this->flash('success', PanelText::t('Regole del sito salvate: da ora sono nella guida per l\'AI.'));
         return $this->redirect('/admin/ai-guide');
     }
 }

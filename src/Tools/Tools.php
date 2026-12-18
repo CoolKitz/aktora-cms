@@ -8,6 +8,7 @@ namespace Aktora\Tools;
 use Aktora\Core\App;
 use Aktora\Core\SiteTime;
 use Aktora\I18n\Languages;
+use Aktora\I18n\PanelText;
 use Aktora\I18n\SiteText;
 
 /**
@@ -138,7 +139,7 @@ final class Tools
             }
             $utc = $time->parse($v);
             if ($utc === null) {
-                $errors[] = "$label: data non valida.";
+                $errors[] = PanelText::t('{field}: data non valida.', ['field' => $label]);
                 return '';
             }
             return $utc;
@@ -149,10 +150,10 @@ final class Tools
                     'title' => $text($in['title'] ?? '', 120),
                     'message' => is_string($in['message'] ?? null) ? mb_substr(trim(str_replace("\r\n", "\n", $in['message'])), 0, 2000) : '',
                     'page_id' => is_scalar($in['page_id'] ?? null) && ctype_digit((string)$in['page_id']) ? (int)$in['page_id'] : 0,
-                    'until' => $date($in['until'] ?? '', 'Fine della manutenzione'),
+                    'until' => $date($in['until'] ?? '', PanelText::t('Fine della manutenzione')),
                 ];
                 if (!$stored && $out['page_id'] > 0 && $this->app->pages()->find($out['page_id']) === null) {
-                    $errors[] = 'La pagina scelta per la manutenzione non esiste più.';
+                    $errors[] = PanelText::t('La pagina scelta per la manutenzione non esiste più.');
                     $out['page_id'] = 0;
                 }
                 return [$out, $errors];
@@ -161,17 +162,17 @@ final class Tools
                 $wa = is_string($in['whatsapp'] ?? null) ? (string)preg_replace('/[\s().\-]/', '', $in['whatsapp']) : '';
                 $wa = ltrim(str_starts_with($wa, '00') ? substr($wa, 2) : $wa, '+');
                 if ($wa !== '' && preg_match('/^[1-9]\d{6,14}$/D', $wa) !== 1) {
-                    $errors[] = 'Numero WhatsApp non valido: scrivilo con il prefisso internazionale (es. +39 340 1234567).';
+                    $errors[] = PanelText::t('Numero WhatsApp non valido: scrivilo con il prefisso internazionale (es. +39 340 1234567).');
                     $wa = '';
                 }
                 $phone = is_string($in['phone'] ?? null) ? trim($in['phone']) : '';
                 if ($phone !== '' && preg_match('/^\+?[0-9][0-9 ().\-]{4,24}$/D', $phone) !== 1) {
-                    $errors[] = 'Numero di telefono non valido.';
+                    $errors[] = PanelText::t('Numero di telefono non valido.');
                     $phone = '';
                 }
                 $email = is_string($in['email'] ?? null) ? trim($in['email']) : '';
                 if ($email !== '' && (mb_strlen($email) > 191 || filter_var($email, FILTER_VALIDATE_EMAIL) === false)) {
-                    $errors[] = 'Indirizzo email non valido.';
+                    $errors[] = PanelText::t('Indirizzo email non valido.');
                     $email = '';
                 }
                 $days = [];
@@ -208,16 +209,21 @@ final class Tools
                     'offset_x' => self::int($in['offset_x'] ?? '', 0, 200, 20),
                     'offset_y' => self::int($in['offset_y'] ?? '', 0, 200, 20),
                 ];
-                foreach (['color_wa' => 'WhatsApp', 'color_tel' => 'telefono', 'color_mail' => 'email', 'color_icon' => 'icone'] as $f => $label) {
+                foreach (['color_wa', 'color_tel', 'color_mail', 'color_icon'] as $f) {
                     if (!$stored && is_string($in[$f] ?? null) && trim($in[$f]) !== '' && $out[$f] === '') {
-                        $errors[] = "Colore $label non valido: usa il formato #rrggbb.";
+                        $errors[] = match ($f) {
+                            'color_wa' => PanelText::t('Colore WhatsApp non valido: usa il formato #rrggbb.'),
+                            'color_tel' => PanelText::t('Colore telefono non valido: usa il formato #rrggbb.'),
+                            'color_mail' => PanelText::t('Colore email non valido: usa il formato #rrggbb.'),
+                            default => PanelText::t('Colore icone non valido: usa il formato #rrggbb.'),
+                        };
                     }
                 }
                 if (!$stored && ($out['from'] === '') !== ($out['to'] === '')) {
-                    $errors[] = 'Orari: indica sia l\'inizio sia la fine, o lascia vuoti tutti e due (sempre visibile).';
+                    $errors[] = PanelText::t('Orari: indica sia l\'inizio sia la fine, o lascia vuoti tutti e due (sempre visibile).');
                 }
                 if (!$stored && $out['from'] !== '' && $out['from'] >= $out['to']) {
-                    $errors[] = 'Orari: l\'inizio deve venire prima della fine.';
+                    $errors[] = PanelText::t('Orari: l\'inizio deve venire prima della fine.');
                 }
                 return [$out, $errors];
 
@@ -270,7 +276,7 @@ final class Tools
             case 'reviews':
                 $placeId = is_string($in['place_id'] ?? null) ? trim($in['place_id']) : '';
                 if ($placeId !== '' && !Reviews::validPlaceId($placeId)) {
-                    $errors[] = 'Place ID non valido: sceglilo con "Cerca l\'attività" o copialo dalla Places API.';
+                    $errors[] = PanelText::t('Place ID non valido: sceglilo con "Cerca l\'attività" o copialo dalla Places API.');
                     $placeId = '';
                 }
                 return [[
@@ -288,7 +294,7 @@ final class Tools
             case 'notice':
                 $link = is_string($in['link'] ?? null) ? trim($in['link']) : '';
                 if ($link !== '' && preg_match('#^(/(?!/)[A-Za-z0-9._~\-/]*|https://[A-Za-z0-9.\-]+(:\d+)?(/[A-Za-z0-9._~\-/%?=&+]*)?)(\#[A-Za-z0-9_\-]*)?$#D', $link) !== 1) {
-                    $errors[] = 'Link non valido: usa un percorso del sito (es. /contatti) o un indirizzo https://.';
+                    $errors[] = PanelText::t('Link non valido: usa un percorso del sito (es. /contatti) o un indirizzo https://.');
                     $link = '';
                 }
                 $out = [
@@ -296,8 +302,8 @@ final class Tools
                     'link' => $link,
                     'link_label' => $text($in['link_label'] ?? '', 60),
                     'mode' => ($in['mode'] ?? '') === 'popup' ? 'popup' : 'bar',
-                    'start' => $date($in['start'] ?? '', 'Inizio'),
-                    'end' => $date($in['end'] ?? '', 'Fine'),
+                    'start' => $date($in['start'] ?? '', PanelText::t('Inizio')),
+                    'end' => $date($in['end'] ?? '', PanelText::t('Fine')),
                     'dismissible' => in_array($in['dismissible'] ?? false, [true, '1', 1], true),
                     'pages' => ($in['pages'] ?? '') === 'selected' ? 'selected' : 'all',
                     'page_ids' => self::ids($in['page_ids'] ?? []),
@@ -309,13 +315,13 @@ final class Tools
                     'sticky' => in_array($in['sticky'] ?? false, [true, '1', 1], true),
                     'delay' => self::int($in['delay'] ?? '', 0, 120, 0),
                 ];
-                foreach (['bg' => 'di sfondo', 'fg' => 'del testo'] as $f => $label) {
+                foreach (['bg', 'fg'] as $f) {
                     if (!$stored && is_string($in[$f] ?? null) && trim($in[$f]) !== '' && $out[$f] === '') {
-                        $errors[] = "Colore $label non valido: usa il formato #rrggbb.";
+                        $errors[] = $f === 'bg' ? PanelText::t('Colore di sfondo non valido: usa il formato #rrggbb.') : PanelText::t('Colore del testo non valido: usa il formato #rrggbb.');
                     }
                 }
                 if (!$stored && $out['start'] !== '' && $out['end'] !== '' && $out['start'] >= $out['end']) {
-                    $errors[] = 'La fine dell\'avviso deve venire dopo l\'inizio.';
+                    $errors[] = PanelText::t('La fine dell\'avviso deve venire dopo l\'inizio.');
                 }
                 return [$out, $errors];
         }
@@ -333,7 +339,7 @@ final class Tools
         $main = $code($in['main'] ?? '');
         if ($main === '') {
             if (!$stored && trim((string)(is_scalar($in['main'] ?? null) ? $in['main'] : '')) !== '') {
-                $errors[] = 'Lingua principale non valida: usa il codice di due o tre lettere (it, en, de…).';
+                $errors[] = PanelText::t('Lingua principale non valida: usa il codice di due o tre lettere (it, en, de…).');
             }
             $main = 'it';
         }
@@ -356,7 +362,7 @@ final class Tools
                 $parts = explode('=', $line, 2);
                 $c = $code($parts[0]);
                 if ($c === '') {
-                    $errors[] = 'Riga "' . mb_substr($line, 0, 40) . '": il codice della lingua deve avere due o tre lettere.';
+                    $errors[] = PanelText::t('Riga "{line}": il codice della lingua deve avere due o tre lettere.', ['line' => mb_substr($line, 0, 40)]);
                     continue;
                 }
                 $extraRaw[$c] = trim($parts[1] ?? '');
@@ -380,7 +386,7 @@ final class Tools
                 if ($stored || Languages::canBeHome($this->app->pages()->find((int)$id), $c)) {
                     $homes[$c] = (int)$id;
                 } else {
-                    $errors[] = 'La home in "' . $c . '" deve essere una pagina pubblicata, non protetta, in quella lingua.';
+                    $errors[] = PanelText::t('La home in "{lang}" deve essere una pagina pubblicata, non protetta, in quella lingua.', ['lang' => $c]);
                 }
             }
         }
@@ -509,7 +515,7 @@ final class Tools
         if ($key === 'notice') {
             $config = ['start' => '', 'end' => '', 'delay' => 0, 'dismissible' => false] + $config;
             if ($config['text'] === '') {
-                $config['text'] = 'Qui compare il testo dell\'avviso.';
+                $config['text'] = PanelText::t('Qui compare il testo dell\'avviso.');
             }
             return $this->noticeHtml($config);
         }
@@ -913,89 +919,90 @@ final class Tools
         . 'b.addEventListener("click",function(){if(r&&r.checked){try{localStorage.setItem("aktora-embed-"+p,"1")}catch(e){}document.querySelectorAll(\'.aktora-embed[data-provider="\'+p+\'"]\').forEach(load)}else load(el)})})})();';
 
     /**
-     * The identifiers to target with the site's own CSS, by tool (shown in the panel and in the README).
+     * The identifiers to target with the site's own CSS, by tool, described in the panel's language (shown in the
+     * tool's page of the panel).
      * @return array<string, list<array{0:string, 1:string}>>
      */
     public static function selectors(): array
     {
         return [
             'contact' => [
-                ['#aktora-contact', 'il contenitore dei pulsanti (posizione, distanza dal bordo)'],
-                ['#aktora-contact .ac-wa / .ac-tel / .ac-mail', 'i singoli pulsanti WhatsApp, telefono, email'],
-                ['#aktora-contact .ac-toggle', 'il pulsante unico che apre i canali (se raggruppati)'],
-                ['#aktora-contact .ac-list', 'l\'elenco dei canali'],
-                ['#aktora-contact .ac-icon / .ac-label', 'icona e testo dentro un pulsante'],
-                ['#aktora-contact.ac-small / .ac-medium / .ac-large', 'la dimensione scelta'],
-                ['#aktora-contact.ac-round / .ac-rounded', 'la forma scelta'],
-                ['#aktora-contact.ac-right / .ac-left', 'l\'angolo scelto'],
+                ['#aktora-contact', PanelText::t('il contenitore dei pulsanti (posizione, distanza dal bordo)')],
+                ['#aktora-contact .ac-wa / .ac-tel / .ac-mail', PanelText::t('i singoli pulsanti WhatsApp, telefono, email')],
+                ['#aktora-contact .ac-toggle', PanelText::t('il pulsante unico che apre i canali (se raggruppati)')],
+                ['#aktora-contact .ac-list', PanelText::t('l\'elenco dei canali')],
+                ['#aktora-contact .ac-icon / .ac-label', PanelText::t('icona e testo dentro un pulsante')],
+                ['#aktora-contact.ac-small / .ac-medium / .ac-large', PanelText::t('la dimensione scelta')],
+                ['#aktora-contact.ac-round / .ac-rounded', PanelText::t('la forma scelta')],
+                ['#aktora-contact.ac-right / .ac-left', PanelText::t('l\'angolo scelto')],
             ],
             'notice' => [
-                ['#aktora-notice', 'l\'avviso (contenitore esterno; nel popup è lo sfondo scuro)'],
-                ['#aktora-notice.an-bar / .an-popup', 'barra o popup'],
-                ['#aktora-notice.an-sticky', 'barra che resta in cima scorrendo'],
-                ['#aktora-notice .an-box', 'il riquadro con colori e testo'],
-                ['#aktora-notice .an-title', 'il titolo del popup'],
-                ['#aktora-notice .an-text / .an-link', 'il testo e il link nel testo'],
-                ['#aktora-notice .an-button', 'il link mostrato come pulsante'],
-                ['#aktora-notice .an-close', 'il pulsante di chiusura'],
+                ['#aktora-notice', PanelText::t('l\'avviso (contenitore esterno; nel popup è lo sfondo scuro)')],
+                ['#aktora-notice.an-bar / .an-popup', PanelText::t('barra o popup')],
+                ['#aktora-notice.an-sticky', PanelText::t('barra che resta in cima scorrendo')],
+                ['#aktora-notice .an-box', PanelText::t('il riquadro con colori e testo')],
+                ['#aktora-notice .an-title', PanelText::t('il titolo del popup')],
+                ['#aktora-notice .an-text / .an-link', PanelText::t('il testo e il link nel testo')],
+                ['#aktora-notice .an-button', PanelText::t('il link mostrato come pulsante')],
+                ['#aktora-notice .an-close', PanelText::t('il pulsante di chiusura')],
             ],
             'toc' => [
-                ['.aktora-toc', 'il riquadro dell\'indice'],
-                ['.aktora-toc .toc-title', 'il titolo ("Indice")'],
-                ['.aktora-toc .toc-list / li / a', 'l\'elenco e le voci'],
-                ['.aktora-toc .toc-sub', 'le voci dei titoli H3'],
-                ['.aktora-toc.toc-numbered', 'indice numerato'],
+                ['.aktora-toc', PanelText::t('il riquadro dell\'indice')],
+                ['.aktora-toc .toc-title', PanelText::t('il titolo ("Indice")')],
+                ['.aktora-toc .toc-list / li / a', PanelText::t('l\'elenco e le voci')],
+                ['.aktora-toc .toc-sub', PanelText::t('le voci dei titoli H3')],
+                ['.aktora-toc.toc-numbered', PanelText::t('indice numerato')],
             ],
             'gallery' => [
-                ['[data-aktora-galleria]', 'la griglia (colonne, spazi)'],
-                ['[data-aktora-galleria] img', 'le miniature'],
-                ['#aktora-lightbox', 'la vista a schermo intero'],
-                ['#aktora-lightbox img / .lb-caption / .lb-count', 'immagine, didascalia, contatore'],
-                ['#aktora-lightbox .lb-prev / .lb-next / .lb-close', 'frecce e chiusura'],
+                ['[data-aktora-galleria]', PanelText::t('la griglia (colonne, spazi)')],
+                ['[data-aktora-galleria] img', PanelText::t('le miniature')],
+                ['#aktora-lightbox', PanelText::t('la vista a schermo intero')],
+                ['#aktora-lightbox img / .lb-caption / .lb-count', PanelText::t('immagine, didascalia, contatore')],
+                ['#aktora-lightbox .lb-prev / .lb-next / .lb-close', PanelText::t('frecce e chiusura')],
             ],
             'slider' => [
-                ['[data-aktora-slider]', 'il carosello (es. altezza, angoli)'],
-                ['[data-aktora-slider] .sl-track', 'la fascia che scorre'],
-                ['[data-aktora-slider] .sl-prev / .sl-next', 'le frecce'],
-                ['[data-aktora-slider] .sl-dots / .sl-dots button', 'i punti'],
+                ['[data-aktora-slider]', PanelText::t('il carosello (es. altezza, angoli)')],
+                ['[data-aktora-slider] .sl-track', PanelText::t('la fascia che scorre')],
+                ['[data-aktora-slider] .sl-prev / .sl-next', PanelText::t('le frecce')],
+                ['[data-aktora-slider] .sl-dots / .sl-dots button', PanelText::t('i punti')],
             ],
             'embeds' => [
-                ['.aktora-embed', 'il riquadro al posto del video o della mappa'],
-                ['.aktora-embed[data-provider="youtube"]', 'solo YouTube (anche "vimeo", "maps")'],
-                ['.aktora-embed .ae-text / .ae-load', 'il testo e il pulsante "Carica"'],
-                ['.aktora-embed .ae-remember / .ae-open', '"Carica sempre" e il link al servizio'],
+                ['.aktora-embed', PanelText::t('il riquadro al posto del video o della mappa')],
+                ['.aktora-embed[data-provider="youtube"]', PanelText::t('solo YouTube (anche "vimeo", "maps")')],
+                ['.aktora-embed .ae-text / .ae-load', PanelText::t('il testo e il pulsante "Carica"')],
+                ['.aktora-embed .ae-remember / .ae-open', PanelText::t('"Carica sempre" e il link al servizio')],
             ],
             'search' => [
-                ['.aktora-search', 'il campo di ricerca (modulo con campo e pulsante)'],
-                ['.aktora-search input / button', 'il campo e il pulsante "Cerca"'],
-                ['.aktora-search .as-results', 'il menu dei risultati veloci'],
-                ['.aktora-search .as-title / .as-snippet / .as-all', 'titolo e estratto di un risultato, link "Tutti i risultati"'],
-                ['.aktora-search-page', 'la pagina /cerca (contenitore)'],
-                ['.aktora-search-page .asp-list / .asp-title / .asp-snippet / mark', 'l\'elenco dei risultati, titolo, estratto, parole trovate'],
-                ['.aktora-search-page .asp-pages', 'i link alle altre pagine di risultati'],
+                ['.aktora-search', PanelText::t('il campo di ricerca (modulo con campo e pulsante)')],
+                ['.aktora-search input / button', PanelText::t('il campo e il pulsante "Cerca"')],
+                ['.aktora-search .as-results', PanelText::t('il menu dei risultati veloci')],
+                ['.aktora-search .as-title / .as-snippet / .as-all', PanelText::t('titolo e estratto di un risultato, link "Tutti i risultati"')],
+                ['.aktora-search-page', PanelText::t('la pagina /cerca (contenitore)')],
+                ['.aktora-search-page .asp-list / .asp-title / .asp-snippet / mark', PanelText::t('l\'elenco dei risultati, titolo, estratto, parole trovate')],
+                ['.aktora-search-page .asp-pages', PanelText::t('i link alle altre pagine di risultati')],
             ],
             'reviews' => [
-                ['.aktora-reviews', 'il blocco delle recensioni'],
-                ['.aktora-reviews.ar-carousel / .ar-grid / .ar-list / .ar-badge', 'l\'impaginazione'],
-                ['.aktora-reviews .ar-summary / .ar-score / .ar-count', 'riepilogo: nome, voto medio, numero di recensioni'],
-                ['.aktora-reviews .ar-card', 'una recensione'],
-                ['.aktora-reviews .ar-avatar / .ar-author / .ar-when / .ar-text', 'iniziale, autore, data, testo'],
-                ['.aktora-reviews .ar-stars / .ar-stars-on', 'le stelle (vuote / piene)'],
-                ['.aktora-reviews .ar-nav button', 'le frecce del carosello'],
-                ['.aktora-reviews .ar-attribution', 'il riferimento a Google (obbligatorio: non nasconderlo)'],
+                ['.aktora-reviews', PanelText::t('il blocco delle recensioni')],
+                ['.aktora-reviews.ar-carousel / .ar-grid / .ar-list / .ar-badge', PanelText::t('l\'impaginazione')],
+                ['.aktora-reviews .ar-summary / .ar-score / .ar-count', PanelText::t('riepilogo: nome, voto medio, numero di recensioni')],
+                ['.aktora-reviews .ar-card', PanelText::t('una recensione')],
+                ['.aktora-reviews .ar-avatar / .ar-author / .ar-when / .ar-text', PanelText::t('iniziale, autore, data, testo')],
+                ['.aktora-reviews .ar-stars / .ar-stars-on', PanelText::t('le stelle (vuote / piene)')],
+                ['.aktora-reviews .ar-nav button', PanelText::t('le frecce del carosello')],
+                ['.aktora-reviews .ar-attribution', PanelText::t('il riferimento a Google (obbligatorio: non nasconderlo)')],
             ],
             'languages' => [
-                ['.aktora-lang', 'il selettore di lingua'],
-                ['.aktora-lang--code / --name / --select', 'lo stile scelto'],
-                ['.aktora-lang a / a[aria-current]', 'le lingue e quella della pagina'],
+                ['.aktora-lang', PanelText::t('il selettore di lingua')],
+                ['.aktora-lang--code / --name / --select', PanelText::t('lo stile scelto')],
+                ['.aktora-lang a / a[aria-current]', PanelText::t('le lingue e quella della pagina')],
             ],
             'protected' => [
-                ['#aktora-protected', 'la pagina che chiede la password (contenitore centrale)'],
-                ['#aktora-protected .ap-title / .ap-text / .ap-error', 'titolo, testo, messaggio di password errata'],
+                ['#aktora-protected', PanelText::t('la pagina che chiede la password (contenitore centrale)')],
+                ['#aktora-protected .ap-title / .ap-text / .ap-error', PanelText::t('titolo, testo, messaggio di password errata')],
             ],
             'maintenance' => [
-                ['#aktora-maintenance', 'la pagina di manutenzione predefinita (contenitore centrale)'],
-                ['#aktora-maintenance .am-site / .am-title / .am-message', 'nome del sito, titolo e messaggio'],
+                ['#aktora-maintenance', PanelText::t('la pagina di manutenzione predefinita (contenitore centrale)')],
+                ['#aktora-maintenance .am-site / .am-title / .am-message', PanelText::t('nome del sito, titolo e messaggio')],
             ],
         ];
     }
@@ -1007,25 +1014,28 @@ final class Tools
     public function forAssistant(): array
     {
         $out = [];
-        foreach (self::LIST as $key => [$name]) {
+        foreach (array_keys(self::LIST) as $key) {
             if (!$this->enabled($key)) {
                 continue;
             }
-            $out[] = ['key' => $key, 'name' => $name, 'note' => match ($key) {
-                'duplicate' => 'Puoi duplicare una pagina con duplicate_page: la copia nasce in bozza.',
-                'maintenance' => $this->maintenanceActive() ? 'Il sito è in manutenzione: i visitatori vedono la pagina di manutenzione.' : 'Modalità manutenzione pronta ma non attiva.',
-                'contact' => 'Il sito mostra già pulsanti fissi WhatsApp/telefono/email: non aggiungerne altri nelle pagine.',
-                'toc' => 'Scrivi <!--strumento:indice--> nell\'html dove vuoi l\'indice dei titoli H2' . ($this->config('toc')['levels'] === 'h2h3' ? ' e H3' : '') . ' della pagina.',
-                'gallery' => 'Galleria: <div data-aktora-galleria><img src="…" alt="…">…</div> (immagini da upload_media; un <a href="immagine-grande"> attorno a un <img> apre quella più grande).',
-                'slider' => 'Carosello: <div data-aktora-slider><img src="…" alt="…"><div>…</div></div>: ogni figlio diretto è una slide; data-autoplay="5" per scorrere da solo ogni 5 secondi.',
-                'embeds' => 'Gli iframe di YouTube, Vimeo e Google Maps vengono mostrati al visitatore solo dopo un clic: incollali normalmente.',
-                'search' => 'Scrivi <!--strumento:ricerca--> nell\'html dove vuoi il campo di ricerca (per esempio nel frammento dell\'intestazione); i risultati completi sono alla pagina /cerca, che non va creata.',
-                'protected' => 'Alcune pagine possono essere protette da password (get_page lo indica con "protected"): la password si imposta solo dal pannello.',
-                'stats' => 'Il sito conta le visite da solo, senza cookie: non aggiungere altri contatori o script di statistiche nelle pagine.',
-                'languages' => 'Sito multilingua: lingue ' . implode(', ', $this->app->languages()->all()) . ' (principale ' . $this->app->languages()->main() . '). Ogni pagina ha la sua lingua (lang) e si collega alle traduzioni con translation_of; il selettore di lingua si scrive <!--strumento:lingue--> (di solito nel frammento del menu). Frammenti e moduli automatici possono valere per una sola lingua: controlla automatic_snippets in get_page.',
-                'links' => 'Il sito controlla da solo i link rotti: quando crei pagine usa indirizzi di pagine pubblicate (list_pages) e file caricati (list_media).',
-                'reviews' => 'Scrivi <!--strumento:recensioni--> dove vuoi le recensioni Google (oppure <!--strumento:recensioni:griglia-->, :carosello, :elenco, :badge): non copiare a mano recensioni o voti, che devono venire da Google.',
-                default => 'Il sito può mostrare un avviso in cima o in un popup, gestito dal pannello: non crearne di propri nelle pagine.',
+            // Name and note in the site's language (the MCP request speaks it); the tags (<!--strumento:…-->) stay as they are.
+            $out[] = ['key' => $key, 'name' => Catalog::name($key), 'note' => match ($key) {
+                'duplicate' => PanelText::t('Puoi duplicare una pagina con duplicate_page: la copia nasce in bozza.'),
+                'maintenance' => $this->maintenanceActive() ? PanelText::t('Il sito è in manutenzione: i visitatori vedono la pagina di manutenzione.') : PanelText::t('Modalità manutenzione pronta ma non attiva.'),
+                'contact' => PanelText::t('Il sito mostra già pulsanti fissi WhatsApp/telefono/email: non aggiungerne altri nelle pagine.'),
+                'toc' => $this->config('toc')['levels'] === 'h2h3'
+                    ? PanelText::t('Scrivi <!--strumento:indice--> nell\'html dove vuoi l\'indice dei titoli H2 e H3 della pagina.')
+                    : PanelText::t('Scrivi <!--strumento:indice--> nell\'html dove vuoi l\'indice dei titoli H2 della pagina.'),
+                'gallery' => PanelText::t('Galleria: <div data-aktora-galleria><img src="…" alt="…">…</div> (immagini da upload_media; un <a href="immagine-grande"> attorno a un <img> apre quella più grande).'),
+                'slider' => PanelText::t('Carosello: <div data-aktora-slider><img src="…" alt="…"><div>…</div></div>: ogni figlio diretto è una slide; data-autoplay="5" per scorrere da solo ogni 5 secondi.'),
+                'embeds' => PanelText::t('Gli iframe di YouTube, Vimeo e Google Maps vengono mostrati al visitatore solo dopo un clic: incollali normalmente.'),
+                'search' => PanelText::t('Scrivi <!--strumento:ricerca--> nell\'html dove vuoi il campo di ricerca (per esempio nel frammento dell\'intestazione); i risultati completi sono alla pagina /cerca, che non va creata.'),
+                'protected' => PanelText::t('Alcune pagine possono essere protette da password (get_page lo indica con "protected"): la password si imposta solo dal pannello.'),
+                'stats' => PanelText::t('Il sito conta le visite da solo, senza cookie: non aggiungere altri contatori o script di statistiche nelle pagine.'),
+                'languages' => PanelText::t('Sito multilingua: lingue {list} (principale {main}). Ogni pagina ha la sua lingua (lang) e si collega alle traduzioni con translation_of; il selettore di lingua si scrive <!--strumento:lingue--> (di solito nel frammento del menu). Frammenti e moduli automatici possono valere per una sola lingua: controlla automatic_snippets in get_page.', ['list' => implode(', ', $this->app->languages()->all()), 'main' => $this->app->languages()->main()]),
+                'links' => PanelText::t('Il sito controlla da solo i link rotti: quando crei pagine usa indirizzi di pagine pubblicate (list_pages) e file caricati (list_media).'),
+                'reviews' => PanelText::t('Scrivi <!--strumento:recensioni--> dove vuoi le recensioni Google (oppure <!--strumento:recensioni:griglia-->, :carosello, :elenco, :badge): non copiare a mano recensioni o voti, che devono venire da Google.'),
+                default => PanelText::t('Il sito può mostrare un avviso in cima o in un popup, gestito dal pannello: non crearne di propri nelle pagine.'),
             }];
         }
         return $out;

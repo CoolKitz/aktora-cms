@@ -48,6 +48,41 @@ final class Seo
     {
     }
 
+    /** @return array<string,string> ORG_TYPES in the language of the panel */
+    public static function orgTypeLabels(): array
+    {
+        return ['' => \Aktora\I18n\PanelText::t('Nessuno'), 'Organization' => \Aktora\I18n\PanelText::t('Organizzazione'), 'LocalBusiness' => \Aktora\I18n\PanelText::t('Attività locale'), 'Person' => \Aktora\I18n\PanelText::t('Persona')];
+    }
+
+    /** @return array<string,string> BUSINESS_TYPES in the language of the panel */
+    public static function businessTypeLabels(): array
+    {
+        return [
+            'LocalBusiness' => \Aktora\I18n\PanelText::t('Attività locale (generica)'),
+            'ProfessionalService' => \Aktora\I18n\PanelText::t('Studio professionale'),
+            'Store' => \Aktora\I18n\PanelText::t('Negozio'),
+            'Restaurant' => \Aktora\I18n\PanelText::t('Ristorante'),
+            'CafeOrCoffeeShop' => \Aktora\I18n\PanelText::t('Bar / caffetteria'),
+            'LodgingBusiness' => \Aktora\I18n\PanelText::t('Struttura ricettiva'),
+            'HealthAndBeautyBusiness' => \Aktora\I18n\PanelText::t('Salute e bellezza'),
+            'MedicalBusiness' => \Aktora\I18n\PanelText::t('Studio medico'),
+            'Dentist' => \Aktora\I18n\PanelText::t('Dentista'),
+            'LegalService' => \Aktora\I18n\PanelText::t('Studio legale'),
+            'AccountingService' => \Aktora\I18n\PanelText::t('Commercialista'),
+            'RealEstateAgent' => \Aktora\I18n\PanelText::t('Agenzia immobiliare'),
+            'AutoRepair' => \Aktora\I18n\PanelText::t('Officina'),
+            'HomeAndConstructionBusiness' => \Aktora\I18n\PanelText::t('Casa ed edilizia'),
+            'SportsActivityLocation' => \Aktora\I18n\PanelText::t('Palestra / sport'),
+            'EducationalOrganization' => \Aktora\I18n\PanelText::t('Scuola / formazione'),
+        ];
+    }
+
+    /** @return array<string,string> DAYS in the language of the panel */
+    public static function dayLabels(): array
+    {
+        return ['Monday' => \Aktora\I18n\PanelText::t('Lunedì'), 'Tuesday' => \Aktora\I18n\PanelText::t('Martedì'), 'Wednesday' => \Aktora\I18n\PanelText::t('Mercoledì'), 'Thursday' => \Aktora\I18n\PanelText::t('Giovedì'), 'Friday' => \Aktora\I18n\PanelText::t('Venerdì'), 'Saturday' => \Aktora\I18n\PanelText::t('Sabato'), 'Sunday' => \Aktora\I18n\PanelText::t('Domenica')];
+    }
+
     /**
      * Checks JSON-LD typed in the panel or sent by an assistant and returns it re-encoded (pretty, canonical).
      * @return array{0: ?string, 1: ?string} normalized JSON (null = empty), error
@@ -59,20 +94,20 @@ final class Seo
             return [null, null];
         }
         if (strlen($raw) > self::MAX_JSONLD) {
-            return [null, 'Il JSON-LD è troppo lungo (massimo 100 KB).'];
+            return [null, \Aktora\I18n\PanelText::t('Il JSON-LD è troppo lungo (massimo 100 KB).')];
         }
         try {
             // Decoded as objects: {} and {"0": …} must stay objects, not turn into lists.
             $data = json_decode($raw, false, 65, JSON_THROW_ON_ERROR);
         } catch (\JsonException $e) {
-            return [null, 'Il JSON-LD non è JSON valido (al massimo 64 livelli): ' . $e->getMessage() . '.'];
+            return [null, \Aktora\I18n\PanelText::t('Il JSON-LD non è JSON valido (al massimo 64 livelli): {error}.', ['error' => $e->getMessage()])];
         }
         if (!($data instanceof \stdClass && get_object_vars($data) !== []) && !(is_array($data) && $data !== [])) {
-            return [null, 'Il JSON-LD deve essere un oggetto (o un elenco di oggetti) schema.org.'];
+            return [null, \Aktora\I18n\PanelText::t('Il JSON-LD deve essere un oggetto (o un elenco di oggetti) schema.org.')];
         }
         $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if ($json === false) {
-            return [null, 'Il JSON-LD contiene valori non rappresentabili (per esempio numeri troppo grandi).'];
+            return [null, \Aktora\I18n\PanelText::t('Il JSON-LD contiene valori non rappresentabili (per esempio numeri troppo grandi).')];
         }
         return [$json, null];
     }
@@ -330,12 +365,13 @@ final class Seo
         if ($paths === []) {
             return $images === [] ? [] : ['' => $images];
         }
-        $groups = ['Senza cartella' => []];
+        $unfiled = \Aktora\I18n\PanelText::t('Senza cartella');
+        $groups = [$unfiled => []];
         foreach ($paths as $path) {
             $groups[$path] = [];
         }
         foreach ($images as $m) {
-            $groups[$paths[(int)($m['folder_id'] ?? 0)] ?? 'Senza cartella'][] = $m;
+            $groups[$paths[(int)($m['folder_id'] ?? 0)] ?? $unfiled][] = $m;
         }
         return array_filter($groups, static fn(array $g): bool => $g !== []);
     }

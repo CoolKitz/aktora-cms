@@ -7,6 +7,7 @@ namespace Aktora\Http\Controllers;
 
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 use Aktora\Update\Hub;
 use Aktora\Update\UpdateException;
 
@@ -80,7 +81,7 @@ final class HubController extends BaseController
         }
         $domain = Hub::normalizeDomain($request->postString('domain'));
         if ($name === '' || mb_strlen($name) > 120 || preg_match('/^[a-z0-9][a-z0-9-]{1,40}\z/', $id) !== 1 || $domain === null) {
-            $this->flash('error', 'Scrivi il nome del sito, un identificativo di lettere minuscole, numeri e trattini (2–41 caratteri) e un dominio valido (es. studiorossi.it), oppure lascia vuoto il dominio.');
+            $this->flash('error', PanelText::t('Scrivi il nome del sito, un identificativo di lettere minuscole, numeri e trattini (2–41 caratteri) e un dominio valido (es. studiorossi.it), oppure lascia vuoto il dominio.'));
             return $this->redirect('/admin/hub');
         }
         $preview = $request->postString('preview') === '1';
@@ -88,7 +89,7 @@ final class HubController extends BaseController
             $key = $hub->createKey($id, $name, $domain, $preview);
         } catch (UpdateException $e) {
             // No answer: the server may have kept the key all the same, and the key itself is lost.
-            $this->flash('error', $e->getMessage() . ' Se il sito "' . $id . '" compare comunque nell\'elenco, la sua chiave è andata persa: disattivalo e crea il sito di nuovo con un altro identificativo.');
+            $this->flash('error', PanelText::t('{error} Se il sito "{id}" compare comunque nell\'elenco, la sua chiave è andata persa: disattivalo e crea il sito di nuovo con un altro identificativo.', ['error' => $e->getMessage(), 'id' => $id]));
             return $this->redirect('/admin/hub');
         }
         $this->audit($request, 'hub.key_created', 'site', $id, ['domain' => $domain, 'preview' => $preview]);
@@ -101,11 +102,11 @@ final class HubController extends BaseController
         $domain = Hub::normalizeDomain($request->postString('domain'));
         $name = trim($request->postString('name'));
         if ($name === '' || mb_strlen($name) > 120 || $domain === null) {
-            $this->flash('error', 'Nome o dominio non validi.');
+            $this->flash('error', PanelText::t('Nome o dominio non validi.'));
             return $this->redirect('/admin/hub');
         }
         $preview = $request->postString('preview') === '1';
-        return $this->act($request, $params, 'hub.key_edited', static fn(Hub $hub, string $id) => $hub->editKey($id, $name, $domain, $preview), 'Dati del sito salvati.', ['domain' => $domain, 'preview' => $preview]);
+        return $this->act($request, $params, 'hub.key_edited', static fn(Hub $hub, string $id) => $hub->editKey($id, $name, $domain, $preview), PanelText::t('Dati del sito salvati.'), ['domain' => $domain, 'preview' => $preview]);
     }
 
     /** @param array<string,string> $params */
@@ -113,7 +114,7 @@ final class HubController extends BaseController
     {
         $hold = $request->postString('hold') === '1';
         return $this->act($request, $params, $hold ? 'hub.hold' : 'hub.unhold', static fn(Hub $hub, string $id) => $hub->setHold($id, $hold),
-            $hold ? 'Aggiornamenti del sito sospesi: lo saprà al prossimo controllo (entro un\'ora, se ha visite o il cron).' : 'Aggiornamenti del sito ripresi.');
+            $hold ? PanelText::t('Aggiornamenti del sito sospesi: lo saprà al prossimo controllo (entro un\'ora, se ha visite o il cron).') : PanelText::t('Aggiornamenti del sito ripresi.'));
     }
 
     /** @param array<string,string> $params */
@@ -121,13 +122,13 @@ final class HubController extends BaseController
     {
         $active = $request->postString('active') === '1';
         return $this->act($request, $params, $active ? 'hub.key_enabled' : 'hub.key_disabled', static fn(Hub $hub, string $id) => $hub->setActive($id, $active),
-            $active ? 'Chiave riattivata.' : 'Chiave disattivata: il server non risponde più a questo sito.');
+            $active ? PanelText::t('Chiave riattivata.') : PanelText::t('Chiave disattivata: il server non risponde più a questo sito.'));
     }
 
     /** @param array<string,string> $params */
     public function cancel(Request $request, array $params): Response
     {
-        return $this->act($request, $params, 'hub.command_cancelled', static fn(Hub $hub, string $id) => $hub->cancelCommand($id), 'Richiesta di aggiornamento annullata.');
+        return $this->act($request, $params, 'hub.command_cancelled', static fn(Hub $hub, string $id) => $hub->cancelCommand($id), PanelText::t('Richiesta di aggiornamento annullata.'));
     }
 
     /**
@@ -148,7 +149,7 @@ final class HubController extends BaseController
             return $this->redirect('/admin/hub');
         }
         if ($target === []) {
-            $this->flash('error', 'Questo sito non ha una versione nuova da installare, è sospeso o ha già una richiesta in attesa.');
+            $this->flash('error', PanelText::t('Questo sito non ha una versione nuova da installare, è sospeso o ha già una richiesta in attesa.'));
             return $this->redirect('/admin/hub');
         }
         return $this->send($request, $target);
@@ -172,7 +173,7 @@ final class HubController extends BaseController
             return $this->redirect('/admin/hub');
         }
         if ($target === [] || $request->postString('confirm') !== '1') {
-            $this->flash('error', $target === [] ? 'Nessun sito da aggiornare.' : 'Conferma prima l\'elenco dei siti da aggiornare.');
+            $this->flash('error', $target === [] ? PanelText::t('Nessun sito da aggiornare.') : PanelText::t('Conferma prima l\'elenco dei siti da aggiornare.'));
             return $this->redirect('/admin/hub');
         }
         return $this->send($request, $target);
@@ -202,7 +203,7 @@ final class HubController extends BaseController
         // Always decided on a list read now: the cached one may be minutes old (a site updated meanwhile).
         $o = $this->app->hub()->overview(true);
         if ($o['error'] !== '') {
-            throw new UpdateException('Non riesco a rileggere l\'elenco dei siti dal server, quindi non ho chiesto nulla: ' . $o['error']);
+            throw new UpdateException(PanelText::t('Non riesco a rileggere l\'elenco dei siti dal server, quindi non ho chiesto nulla: {error}', ['error' => $o['error']]));
         }
         $now = time();
         $out = [];
@@ -232,7 +233,9 @@ final class HubController extends BaseController
             $this->flash('error', $e->getMessage());
             return $this->redirect('/admin/hub');
         }
-        $this->flash('success', ($count === 1 ? 'Richiesta mandata al sito' : "Richiesta mandata a $count siti") . ': si aggiorna al prossimo controllo (entro un\'ora, se ha visite o il cron).');
+        $this->flash('success', $count === 1
+            ? PanelText::t('Richiesta mandata al sito: si aggiorna al prossimo controllo (entro un\'ora, se ha visite o il cron).')
+            : PanelText::t('Richiesta mandata a {n} siti: si aggiorna al prossimo controllo (entro un\'ora, se ha visite o il cron).', ['n' => $count]));
         return $this->redirect('/admin/hub');
     }
 

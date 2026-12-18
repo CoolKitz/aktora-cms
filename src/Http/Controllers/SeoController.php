@@ -7,6 +7,7 @@ namespace Aktora\Http\Controllers;
 
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 use Aktora\Seo\Seo;
 
 /**
@@ -50,7 +51,7 @@ final class SeoController extends BaseController
     {
         $this->app->indexNow()->rotate();
         $this->audit($request, 'settings.indexnow_key_rotated');
-        $this->flash('success', 'Nuova chiave IndexNow generata: il vecchio file di verifica non risponde più.');
+        $this->flash('success', PanelText::t('Nuova chiave IndexNow generata: il vecchio file di verifica non risponde più.'));
         return $this->redirect('/admin/seo');
     }
 
@@ -82,47 +83,52 @@ final class SeoController extends BaseController
         if ($v['seo_twitter'] !== '') {
             $handle = '@' . ltrim($v['seo_twitter'], '@');
             if (preg_match('/^@[A-Za-z0-9_]{1,15}$/', $handle) !== 1) {
-                $errors[] = 'Account X non valido (es. @nomeaccount).';
+                $errors[] = PanelText::t('Account X non valido (es. @nomeaccount).');
             }
             $v['seo_twitter'] = $handle;
         }
-        foreach (['seo_default_image' => 'Immagine predefinita', 'org_logo' => 'Logo', 'site_icon' => 'Icona del sito'] as $key => $label) {
+        $invalid = [
+            'seo_default_image' => static fn(): string => PanelText::t('Immagine predefinita non valida: scegli un\'immagine pubblica JPG, PNG, WebP o GIF.'),
+            'org_logo' => static fn(): string => PanelText::t('Logo non valido: scegli un\'immagine pubblica JPG, PNG, WebP o GIF.'),
+            'site_icon' => static fn(): string => PanelText::t('Icona del sito non valida: scegli un\'immagine pubblica JPG, PNG, WebP o GIF.'),
+        ];
+        foreach ($invalid as $key => $message) {
             if ($v[$key] !== '0' && !Seo::isShareableImage($this->app, (int)$v[$key])) {
-                $errors[] = "$label non valido: scegli un'immagine pubblica JPG, PNG, WebP o GIF.";
+                $errors[] = $message();
             }
             if ($v[$key] === '0') {
                 $v[$key] = '';
             }
         }
         if (!array_key_exists($v['org_type'], Seo::ORG_TYPES)) {
-            $errors[] = 'Tipo non valido.';
+            $errors[] = PanelText::t('Tipo non valido.');
         }
         if (!array_key_exists($v['org_business_type'], Seo::BUSINESS_TYPES)) {
-            $errors[] = 'Tipo di attività non valido.';
+            $errors[] = PanelText::t('Tipo di attività non valido.');
         }
         foreach (Seo::lines($v['org_same_as']) as $link) {
             if (strlen($link) > 300 || preg_match('#^https://[^\s<>"\']+$#', $link) !== 1 || filter_var($link, FILTER_VALIDATE_URL) === false) {
-                $errors[] = 'Profilo social non valido: "' . mb_substr($link, 0, 60) . '" (serve un indirizzo https://).';
+                $errors[] = PanelText::t('Profilo social non valido: "{link}" (serve un indirizzo https://).', ['link' => mb_substr($link, 0, 60)]);
                 break;
             }
         }
         if ($v['org_email'] !== '' && filter_var($v['org_email'], FILTER_VALIDATE_EMAIL) === false) {
-            $errors[] = 'Email non valida.';
+            $errors[] = PanelText::t('Email non valida.');
         }
         if ($v['org_phone'] !== '' && preg_match('#^\+?[0-9 ()./\-]{5,30}$#', $v['org_phone']) !== 1) {
-            $errors[] = 'Telefono non valido (es. +39 011 1234567).';
+            $errors[] = PanelText::t('Telefono non valido (es. +39 011 1234567).');
         }
         if ($v['org_country'] !== '' && preg_match('/^[A-Z]{2}$/', $v['org_country']) !== 1) {
-            $errors[] = 'Paese non valido: usa il codice di due lettere (IT, CH…).';
+            $errors[] = PanelText::t('Paese non valido: usa il codice di due lettere (IT, CH…).');
         }
         [$hours, $hourErrors] = self::readHours($request->post['hours'] ?? null);
         $errors = array_merge($errors, $hourErrors);
         $v['org_hours'] = $hours === [] ? '' : (string)json_encode($hours);
         if (mb_strlen($v['org_area']) > 1000) {
-            $errors[] = 'Area servita troppo lunga.';
+            $errors[] = PanelText::t('Area servita troppo lunga.');
         }
         if ($v['indexnow_enabled'] === '1' && $this->app->settings()->get('site_url', '') === '') {
-            $errors[] = 'IndexNow serve l\'indirizzo pubblico del sito: impostalo in Impostazioni prima di attivarlo.';
+            $errors[] = PanelText::t('IndexNow serve l\'indirizzo pubblico del sito: impostalo in Impostazioni prima di attivarlo.');
         }
 
         if ($errors) {
@@ -139,7 +145,7 @@ final class SeoController extends BaseController
         }
         $this->app->pageCache()->clear();
         $this->audit($request, 'settings.seo', null, null, ['org_type' => $v['org_type']]);
-        $this->flash('success', 'Impostazioni SEO e condivisione salvate.');
+        $this->flash('success', PanelText::t('Impostazioni SEO e condivisione salvate.'));
         return $this->redirect('/admin/seo');
     }
 
@@ -154,7 +160,7 @@ final class SeoController extends BaseController
         if (!is_array($raw)) {
             return [$out, $errors];
         }
-        foreach (Seo::DAYS as $day => $label) {
+        foreach (Seo::dayLabels() as $day => $label) {
             $intervals = $raw[$day] ?? null;
             if (!is_array($intervals)) {
                 continue;
@@ -167,7 +173,7 @@ final class SeoController extends BaseController
                     continue;
                 }
                 if (!Seo::isTime($open) || !Seo::isTime($close) || $open >= $close) {
-                    $errors[] = "Orario non valido per $label: indica apertura e chiusura (es. 09:00 – 13:00).";
+                    $errors[] = PanelText::t('Orario non valido per {day}: indica apertura e chiusura (es. 09:00 – 13:00).', ['day' => $label]);
                     continue;
                 }
                 $out[$day][] = [$open, $close];

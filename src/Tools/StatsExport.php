@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Tools;
 
 use Aktora\Core\App;
+use Aktora\I18n\PanelText;
 use Aktora\Notify\Email;
 use Aktora\Pdf\PdfDocument;
 
@@ -41,16 +42,16 @@ final class StatsExport
     public function csv(array $report): string
     {
         $rows = [];
-        $rows[] = ['Statistiche', $this->siteName(), 'dal', (string)$report['from'], 'al', (string)$report['to']];
+        $rows[] = [PanelText::t('Statistiche'), $this->siteName(), PanelText::t('dal'), (string)$report['from'], PanelText::t('al'), (string)$report['to']];
         $rows[] = [];
-        $rows[] = ['Giorno', 'Visite', 'Visitatori', 'Pagine viste', 'Secondi di visita'];
+        $rows[] = [PanelText::t('Giorno'), PanelText::t('Visite'), PanelText::t('Visitatori'), PanelText::t('Pagine viste'), PanelText::t('Secondi di visita')];
         foreach ($report['series'] as $day => $d) {
             $rows[] = [(string)$day, $d['visits'], $d['visitors'], $d['views'], $d['seconds']];
         }
         $t = $report['totals'];
-        $rows[] = ['Totale', $t['visits'], $t['visitors'], $t['views'], $t['seconds']];
+        $rows[] = [PanelText::t('Totale'), $t['visits'], $t['visitors'], $t['views'], $t['seconds']];
         $rows[] = [];
-        $rows[] = ['Pagina', 'Indirizzo', 'Pagine viste', 'Visitatori', 'Tempo medio sulla pagina (s)'];
+        $rows[] = [PanelText::t('Pagina'), PanelText::t('Indirizzo'), PanelText::t('Pagine viste'), PanelText::t('Visitatori'), PanelText::t('Tempo medio sulla pagina (s)')];
         foreach ($report['pages'] as $p) {
             [$title, $path] = $this->pageLabel($p);
             $timed = (int)($p['timed'] ?? 0);
@@ -62,14 +63,16 @@ final class StatsExport
                 continue;
             }
             $rows[] = [];
-            $rows[] = [ucfirst($label), in_array($dim, ['search', 'search_none'], true) ? 'Ricerche' : 'Visite'];
+            $rows[] = [$this->dimLabel($dim, $label), in_array($dim, ['search', 'search_none'], true) ? PanelText::t('Ricerche') : PanelText::t('Visite')];
             foreach ($list as $r) {
                 $rows[] = [$this->dimValue($dim, (string)$r['value']), (int)$r['visits']];
             }
         }
+        // Spreadsheets open a CSV with the list separator of their locale: ";" in Italian, "," in English.
+        $sep = PanelText::lang() === 'en' ? ',' : ';';
         $out = "\u{FEFF}";
         foreach ($rows as $row) {
-            $out .= implode(';', array_map(static fn(mixed $v): string => self::cell($v), $row)) . "\r\n";
+            $out .= implode($sep, array_map(static fn(mixed $v): string => self::cell($v, $sep), $row)) . "\r\n";
         }
         return self::csvText($out);
     }
@@ -85,7 +88,7 @@ final class StatsExport
         return $csv;
     }
 
-    private static function cell(mixed $v): string
+    private static function cell(mixed $v, string $sep): string
     {
         if (is_int($v)) {
             return (string)$v;
@@ -94,7 +97,7 @@ final class StatsExport
         if ($v !== '' && strpbrk($v[0], "=+-@\t") !== false) {
             $v = "'" . $v;
         }
-        return str_contains($v, ';') || str_contains($v, '"') ? '"' . str_replace('"', '""', $v) . '"' : $v;
+        return str_contains($v, $sep) || str_contains($v, '"') ? '"' . str_replace('"', '""', $v) . '"' : $v;
     }
 
     // ---- PDF ------------------------------------------------------------------------------------------------------
@@ -121,7 +124,7 @@ final class StatsExport
             }
             $pdf->textFit($x, 40, $this->siteName(), $W * 0.55, 17, self::INK, true);
             $pdf->textFit($x, 54, $this->siteHost(), $W * 0.5, 9, self::MUTED);
-            $pdf->text($M + $W, 38, 'Statistiche del sito', 11, self::INK, true, 'right');
+            $pdf->text($M + $W, 38, PanelText::t('Statistiche del sito'), 11, self::INK, true, 'right');
             $pdf->text($M + $W, 52, $range, 9, self::MUTED, false, 'right');
             $pdf->line($M, 70, $M + $W, 70, self::LINE, 0.8);
         };
@@ -132,7 +135,7 @@ final class StatsExport
             }
             return $y;
         };
-        $num = static fn(int|float $n, int $dec = 0): string => number_format((float)$n, $dec, ',', '.');
+        $num = static fn(int|float $n, int $dec = 0): string => PanelText::number((float)$n, $dec);
 
         $newPage();
         // The four numbers.
@@ -140,10 +143,10 @@ final class StatsExport
         $avg = $t['visits'] > 0 ? intdiv((int)$t['seconds'], (int)$t['visits']) : 0;
         $change = $previousVisits !== null && $previousVisits > 0 ? ($t['visits'] - $previousVisits) / $previousVisits * 100 : null;
         $kpi = [
-            ['Visite', $num($t['visits']), $change === null ? 'nel periodo' : ($change >= 0 ? '+' : '−') . $num(abs($change)) . ' % sul periodo prima', $change !== null && $change >= 0 ? '#0B7A53' : ($change === null ? self::MUTED : '#B42E2E')],
-            ['Visitatori', $num($t['visitors']), 'somma dei giorni', self::MUTED],
-            ['Pagine viste', $num($t['views']), $t['visits'] > 0 ? $num($t['views'] / $t['visits'], 1) . ' per visita' : '—', self::MUTED],
-            ['Tempo medio', $this->duration($avg), 'di una visita, pagina visibile', self::MUTED],
+            [PanelText::t('Visite'), $num($t['visits']), $change === null ? PanelText::t('nel periodo') : PanelText::t('{change} % sul periodo prima', ['change' => ($change >= 0 ? '+' : '−') . $num(abs($change))]), $change !== null && $change >= 0 ? '#0B7A53' : ($change === null ? self::MUTED : '#B42E2E')],
+            [PanelText::t('Visitatori'), $num($t['visitors']), PanelText::t('somma dei giorni'), self::MUTED],
+            [PanelText::t('Pagine viste'), $num($t['views']), $t['visits'] > 0 ? PanelText::t('{n} per visita', ['n' => $num($t['views'] / $t['visits'], 1)]) : '—', self::MUTED],
+            [PanelText::t('Tempo medio'), $this->duration($avg), PanelText::t('di una visita, pagina visibile'), self::MUTED],
         ];
         $bw = ($W - 30.0) / 4.0;
         foreach ($kpi as $i => [$label, $value, $note, $noteColor]) {
@@ -157,8 +160,8 @@ final class StatsExport
 
         // Visits day by day.
         $y = 186.0;
-        $pdf->text($M, $y, 'Visite giorno per giorno', 12, self::INK, true);
-        $pdf->text($M + $W, $y, 'visite e visitatori', 8, self::MUTED, false, 'right');
+        $pdf->text($M, $y, PanelText::t('Visite giorno per giorno'), 12, self::INK, true);
+        $pdf->text($M + $W, $y, PanelText::t('visite e visitatori'), 8, self::MUTED, false, 'right');
         $cx = $M + 28.0;
         $cy = $y + 16.0;
         $cw = $W - 28.0;
@@ -189,7 +192,7 @@ final class StatsExport
             $pu[] = [$px, $cy + $ch - $ch * (float)$series[$day]['visitors'] / (float)$top];
             if ($i % $labelEvery === 0 || $i === $n - 1) {
                 $dt = \DateTimeImmutable::createFromFormat('!Y-m-d', (string)$day);
-                $pdf->text($px, $cy + $ch + 13.0, $dt !== false ? $dt->format('j/n') : (string)$day, 7, self::MUTED, false, 'center');
+                $pdf->text($px, $cy + $ch + 13.0, $dt !== false ? $dt->format(PanelText::lang() === 'en' ? 'n/j' : 'j/n') : (string)$day, 7, self::MUTED, false, 'center');
             }
         }
         if (count($pv) > 1) {
@@ -200,17 +203,17 @@ final class StatsExport
             if (is_int($peak)) {
                 $near = $pv[$peak][0] > $cx + $cw - 40.0;
                 $pdf->circle($pv[$peak][0], $pv[$peak][1], 2.6, self::VIOLET);
-                $pdf->text($pv[$peak][0] + ($near ? 4.0 : 0.0), $pv[$peak][1] - 7.0, 'massimo: ' . $num($max), 7, self::INK, true, $near ? 'right' : 'center');
+                $pdf->text($pv[$peak][0] + ($near ? 4.0 : 0.0), $pv[$peak][1] - 7.0, PanelText::t('massimo: {n}', ['n' => $num($max)]), 7, self::INK, true, $near ? 'right' : 'center');
             }
         }
         $ly = $cy + $ch + 28.0;
         $pdf->rect($cx, $ly - 6.0, 12, 3, self::VIOLET);
-        $pdf->text($cx + 16.0, $ly, 'Visite', 7.5, self::MUTED);
+        $pdf->text($cx + 16.0, $ly, PanelText::t('Visite'), 7.5, self::MUTED);
         $pdf->rect($cx + 60.0, $ly - 6.0, 12, 3, self::AZURE);
-        $pdf->text($cx + 76.0, $ly, 'Visitatori', 7.5, self::MUTED);
+        $pdf->text($cx + 76.0, $ly, PanelText::t('Visitatori'), 7.5, self::MUTED);
         if ($n <= 92) {
             $pdf->rect($cx + 130.0, $ly - 8.0, 10, 8, '#F7F5FD', self::LINE);
-            $pdf->text($cx + 144.0, $ly, 'Sabato e domenica', 7.5, self::MUTED);
+            $pdf->text($cx + 144.0, $ly, PanelText::t('Sabato e domenica'), 7.5, self::MUTED);
         }
 
         // Most viewed pages.
@@ -222,14 +225,14 @@ final class StatsExport
         }
         if ($rows !== []) {
             $y = $ensure($y, 40.0 + 17.0 * (float)count($rows));
-            $pdf->text($M, $y, 'Pagine più viste', 12, self::INK, true);
-            $pdf->text($M + $W, $y, 'pagine viste', 8, self::MUTED, false, 'right');
+            $pdf->text($M, $y, PanelText::t('Pagine più viste'), 12, self::INK, true);
+            $pdf->text($M + $W, $y, PanelText::t('pagine viste'), 8, self::MUTED, false, 'right');
             $y = $this->bars($pdf, $M, $y + 14.0, $W, $rows, max(1, (int)$t['views']), self::VIOLET, self::SOFT) + 18.0;
         }
 
         // The other tables two by two.
         $pairs = [['ref', 'device'], ['browser', 'search'], ['utm_campaign', 'search_none']];
-        $titles = ['ref' => 'Da dove arrivano', 'device' => 'Dispositivi', 'browser' => 'Browser', 'search' => 'Parole cercate nel sito', 'utm_campaign' => 'Campagne', 'search_none' => 'Cercate senza risultati'];
+        $titles = ['ref' => PanelText::t('Da dove arrivano'), 'device' => PanelText::t('Dispositivi'), 'browser' => PanelText::t('Browser'), 'search' => PanelText::t('Parole cercate nel sito'), 'utm_campaign' => PanelText::t('Campagne'), 'search_none' => PanelText::t('Cercate senza risultati')];
         $half = ($W - 24.0) / 2.0;
         foreach ($pairs as $k => $pair) {
             $lists = [];
@@ -257,7 +260,7 @@ final class StatsExport
         }
 
         // Day by day table.
-        $cols = [['Giorno', 0.0, 'left'], ['Visite', 210.0, 'right'], ['Visitatori', 300.0, 'right'], ['Pagine viste', 400.0, 'right'], ['Pagine per visita', $W, 'right']];
+        $cols = [[PanelText::t('Giorno'), 0.0, 'left'], [PanelText::t('Visite'), 210.0, 'right'], [PanelText::t('Visitatori'), 300.0, 'right'], [PanelText::t('Pagine viste'), 400.0, 'right'], [PanelText::t('Pagine per visita'), $W, 'right']];
         $head = function (float $y) use ($pdf, $cols, $M): float {
             $pdf->rect($M, $y, PdfDocument::W - 2.0 * $M, 16, self::SOFT, null, 3);
             foreach ($cols as [$label, $x, $al]) {
@@ -266,8 +269,8 @@ final class StatsExport
             return $y + 16.0;
         };
         $y = $ensure($y, 80.0);
-        $pdf->text($M, $y, 'Giorno per giorno', 12, self::INK, true);
-        $pdf->text($M + $W, $y, 'la stessa tabella è nel file CSV', 8, self::MUTED, false, 'right');
+        $pdf->text($M, $y, PanelText::t('Giorno per giorno'), 12, self::INK, true);
+        $pdf->text($M + $W, $y, PanelText::t('la stessa tabella è nel file CSV'), 8, self::MUTED, false, 'right');
         $y = $head($y + 14.0);
         $i = 0;
         foreach ($series as $day => $d) {
@@ -290,19 +293,19 @@ final class StatsExport
             $y = 96.0;
         }
         $pdf->line($M, $y, $M + $W, $y, self::LINE);
-        $totals = ['Totale', $num($t['visits']), $num($t['visitors']), $num($t['views']), $t['visits'] > 0 ? $num($t['views'] / $t['visits'], 1) : '—'];
+        $totals = [PanelText::t('Totale'), $num($t['visits']), $num($t['visitors']), $num($t['views']), $t['visits'] > 0 ? $num($t['views'] / $t['visits'], 1) : '—'];
         foreach ($cols as $c => [, $x, $al]) {
             $pdf->text($M + ($al === 'left' ? 8.0 : $x - 8.0), $y + 12.0, $totals[$c], 8, self::INK, true, $al);
         }
 
         // Footers, now that the number of pages is known.
         $of = $pdf->pageCount();
-        $generated = ('Statistiche senza cookie, senza indirizzi IP · generato da ' . \Aktora\Core\Brand::NAME . ' il ') . $this->longDate($this->app->stats()->today());
+        $generated = PanelText::t('Statistiche senza cookie, senza indirizzi IP · generato da {brand} il {date}', ['brand' => \Aktora\Core\Brand::NAME, 'date' => $this->longDate($this->app->stats()->today())]);
         $pdf->eachPage(function (PdfDocument $doc, int $index) use ($M, $W, $of, $generated): void {
             $doc->text($M, PdfDocument::H - 24.0, $generated, 7.5, self::MUTED);
-            $doc->text($M + $W, PdfDocument::H - 24.0, 'Pagina ' . ($index + 1) . ' di ' . $of, 7.5, self::MUTED, false, 'right');
+            $doc->text($M + $W, PdfDocument::H - 24.0, PanelText::t('Pagina {n} di {total}', ['n' => $index + 1, 'total' => $of]), 7.5, self::MUTED, false, 'right');
         });
-        return $pdf->output('Statistiche del sito · ' . $this->siteName());
+        return $pdf->output(PanelText::t('Statistiche del sito · {site}', ['site' => $this->siteName()]));
     }
 
     /**
@@ -327,8 +330,8 @@ final class StatsExport
             $barW = $w - $labelW - 62.0;
             $pdf->rect($barX, $y, $barW, 10, $soft, null, 2);
             $pdf->rect($barX, $y, max(3.0, $barW * (float)$value / (float)$max), 10, $color, null, 2);
-            $pdf->text($x + $w, $y + 8.0, number_format($value, 0, ',', '.'), 8.5, self::INK, true, 'right');
-            $pdf->text($x + $w - 34.0, $y + 8.0, number_format(100.0 * (float)$value / (float)max(1, $total), 0, ',', '.') . ' %', 7.5, self::MUTED, false, 'right');
+            $pdf->text($x + $w, $y + 8.0, PanelText::number($value), 8.5, self::INK, true, 'right');
+            $pdf->text($x + $w - 34.0, $y + 8.0, PanelText::number(100.0 * (float)$value / (float)max(1, $total)) . ' %', 7.5, self::MUTED, false, 'right');
             $y += 17.0;
         }
         return $y;
@@ -387,10 +390,13 @@ final class StatsExport
 
     public function sendMonthly(string $from, string $to, \DateTimeImmutable $first): bool
     {
+        // Each administrator reads it in the language of their panel: one email built per language.
+        $settings = $this->app->settings();
         $recipients = [];
         foreach ($this->app->users()->all() as $u) {
             if ($u['status'] === 'active' && \Aktora\Users\Roles::can((string)$u['role'], 'manage_settings')) {
-                $recipients[] = mb_strtolower((string)$u['email']);
+                // all() leaves out the lang column: the full row has it.
+                $recipients[App::panelLanguageOf($this->app->users()->find((int)$u['id']), $settings)][] = mb_strtolower((string)$u['email']);
             }
         }
         if ($recipients === []) {
@@ -401,44 +407,61 @@ final class StatsExport
         $days = count($report['series']);
         $before = $first->modify('-' . $days . ' day');
         $previous = $stats->visitsBetween($before->format('Y-m-d'), $first->modify('-1 day')->format('Y-m-d'));
+        $slug = $first->format('Y-m');
+        $mailer = $this->app->mailer()->withTimeout(15);
+        $sent = 0;
+        $total = 0;
+        foreach ($recipients as $lang => $addresses) {
+            $total += count($addresses);
+            $sent += PanelText::inLanguage($lang, fn(): int => $this->sendMonthlyTo($mailer, $addresses, $report, $previous, $first, $slug));
+        }
+        $this->app->audit()->record(null, 'notify.stats_monthly', null, null, 'system', 'aktora', ['month' => $slug, 'sent' => $sent, 'failed' => $total - $sent]);
+        return $sent > 0;
+    }
+
+    /**
+     * The monthly email in the language of the moment, one copy per address; returns how many went.
+     * @param list<string> $addresses
+     * @param array<string,mixed> $report
+     */
+    private function sendMonthlyTo(\Aktora\Forms\Mailer $mailer, array $addresses, array $report, int $previous, \DateTimeImmutable $first, string $slug): int
+    {
         $t = $report['totals'];
-        $monthName = self::MONTHS[(int)$first->format('n')] . ' ' . $first->format('Y');
+        $monthName = $this->monthName($first);
         $clean = static fn(string $v): string => trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $v));
         $site = $clean($this->siteName());
-        $num = static fn(int $n): string => number_format($n, 0, ',', '.');
+        $num = static fn(int $n): string => PanelText::number($n);
         $top = [];
         foreach (array_slice($report['pages'], 0, 3) as $p) {
             [$title, $path] = $this->pageLabel($p);
             $top[] = $clean($title) . ($path !== '' ? ' (' . $path . ')' : '') . ': ' . $num((int)$p['views']);
         }
-        $subject = "[$site] Statistiche di $monthName";
-        $change = $previous > 0 ? ($t['visits'] >= $previous ? '+' : '') . number_format(($t['visits'] - $previous) / $previous * 100, 0, ',', '.') . ' %' : '';
-        $body = (new Email('Statistiche', 'Le statistiche di ' . $monthName))
-            ->status($previous > 0 && $t['visits'] < $previous ? 'warn' : 'ok', $change !== '' ? $change . ' di visite sul mese prima' : 'Rapporto del mese')
-            ->para("Ecco le statistiche di $site per $monthName.")
+        $subject = PanelText::t('[{site}] Statistiche di {month}', ['site' => $site, 'month' => $monthName]);
+        $change = $previous > 0 ? ($t['visits'] >= $previous ? '+' : '') . PanelText::number(($t['visits'] - $previous) / $previous * 100) . ' %' : '';
+        $body = (new Email(PanelText::t('Statistiche'), PanelText::t('Le statistiche di {month}', ['month' => $monthName])))
+            ->status($previous > 0 && $t['visits'] < $previous ? 'warn' : 'ok', $change !== '' ? PanelText::t('{change} di visite sul mese prima', ['change' => $change]) : PanelText::t('Rapporto del mese'))
+            ->para(PanelText::t('Ecco le statistiche di {site} per {month}.', ['site' => $site, 'month' => $monthName]))
             ->facts([
-                ['Visite', $num((int)$t['visits']) . ($change !== '' ? ' (' . $change . ' sul mese prima)' : '')],
-                ['Visitatori', $num((int)$t['visitors'])],
-                ['Pagine viste', $num((int)$t['views'])],
+                [PanelText::t('Visite'), $change !== '' ? PanelText::t('{n} ({change} sul mese prima)', ['n' => $num((int)$t['visits']), 'change' => $change]) : $num((int)$t['visits'])],
+                [PanelText::t('Visitatori'), $num((int)$t['visitors'])],
+                [PanelText::t('Pagine viste'), $num((int)$t['views'])],
             ])
-            ->items($top, 'Pagine più viste', false)
-            ->note('In allegato il rapporto completo in PDF e i dati in CSV (si apre con Excel o Numbers).')
-            ->button('Apri le statistiche', $this->app->panelLink('/admin/stats'))
-            ->footer('Questa email si spegne in Strumenti → Statistiche senza cookie.');
-        $slug = $first->format('Y-m');
+            ->items($top, PanelText::t('Pagine più viste'), false)
+            ->note(PanelText::t('In allegato il rapporto completo in PDF e i dati in CSV (si apre con Excel o Numbers).'))
+            ->button(PanelText::t('Apri le statistiche'), $this->app->panelLink('/admin/stats'))
+            ->footer(PanelText::t('Questa email si spegne in Strumenti → Statistiche senza cookie.'));
+        $file = PanelText::t('statistiche-{month}', ['month' => $slug]);
         $attachments = [
-            ['name' => "statistiche-$slug.pdf", 'mime' => 'application/pdf', 'data' => $this->pdf($report, $previous > 0 ? $previous : null)],
-            ['name' => "statistiche-$slug.csv", 'mime' => 'text/csv', 'data' => $this->csv($report)],
+            ['name' => $file . '.pdf', 'mime' => 'application/pdf', 'data' => $this->pdf($report, $previous > 0 ? $previous : null)],
+            ['name' => $file . '.csv', 'mime' => 'text/csv', 'data' => $this->csv($report)],
         ];
-        $mailer = $this->app->mailer()->withTimeout(15);
         $sent = 0;
-        foreach ($recipients as $address) {
+        foreach ($addresses as $address) {
             if ($mailer->send([$address], $subject, $body, null, $attachments)) {
                 $sent++;
             }
         }
-        $this->app->audit()->record(null, 'notify.stats_monthly', null, null, 'system', 'aktora', ['month' => $slug, 'sent' => $sent, 'failed' => count($recipients) - $sent]);
-        return $sent > 0;
+        return $sent;
     }
 
     // ---- helpers --------------------------------------------------------------------------------------------------
@@ -450,10 +473,10 @@ final class StatsExport
     private function pageLabel(array $p): array
     {
         if ((int)$p['page_id'] === Stats::SEARCH_PAGE) {
-            return ['Ricerca nel sito', '/cerca'];
+            return [PanelText::t('Ricerca nel sito'), '/cerca'];
         }
         if ($p['title'] === null) {
-            return ['Pagina eliminata', ''];
+            return [PanelText::t('Pagina eliminata'), ''];
         }
         $slug = (string)$p['slug'];
         return [(string)$p['title'], $slug === $this->app->settings()->get('home_slug', 'home') ? '/' : '/' . $slug];
@@ -462,10 +485,29 @@ final class StatsExport
     private function dimValue(string $dim, string $value): string
     {
         return match (true) {
-            $dim === 'device' => Stats::DEVICES[$value] ?? $value,
-            $value === Stats::DIRECT => 'Accesso diretto',
-            $value === Stats::OTHERS => 'Altri',
+            $dim === 'device' => match ($value) {
+                'desktop' => PanelText::t('Computer'),
+                'mobile' => PanelText::t('Telefono'),
+                'tablet' => PanelText::t('Tablet'),
+                default => Stats::DEVICES[$value] ?? $value,
+            },
+            $value === Stats::DIRECT => PanelText::t('Accesso diretto'),
+            $value === Stats::OTHERS => PanelText::t('Altri'),
             default => $value,
+        };
+    }
+
+    /** The heading of a table of Stats::DIMS in the CSV, in the language of the panel (the constant stays Italian). */
+    private function dimLabel(string $dim, string $label): string
+    {
+        return match ($dim) {
+            'ref' => PanelText::t('Provenienza'),
+            'utm_campaign' => PanelText::t('Campagna (utm_campaign)'),
+            'device' => PanelText::t('Dispositivo'),
+            'browser' => PanelText::t('Browser'),
+            'search' => PanelText::t('Parole cercate'),
+            'search_none' => PanelText::t('Ricerche senza risultati'),
+            default => ucfirst($label),
         };
     }
 
@@ -473,7 +515,7 @@ final class StatsExport
     {
         $s = $this->app->settings();
         $name = trim($s->get('org_name', ''));
-        return $name !== '' ? $name : trim($s->get('site_name', 'Il sito'));
+        return $name !== '' ? $name : trim($s->get('site_name', PanelText::t('Il sito')));
     }
 
     private function siteHost(): string
@@ -520,15 +562,29 @@ final class StatsExport
         return intdiv($s, 60) . ' min' . ($s % 60 > 0 ? ' ' . ($s % 60) . ' s' : '');
     }
 
+    /** "3 dicembre 2026", "December 3, 2026" */
     public function longDate(string $day): string
     {
         $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $day);
-        return $d === false ? $day : $d->format('j') . ' ' . self::MONTHS[(int)$d->format('n')] . ' ' . $d->format('Y');
+        if ($d === false) {
+            return $day;
+        }
+        return PanelText::lang() === 'en' ? $d->format('F j, Y') : $d->format('j') . ' ' . self::MONTHS[(int)$d->format('n')] . ' ' . $d->format('Y');
     }
 
+    /** "dicembre 2026", "December 2026" */
+    private function monthName(\DateTimeImmutable $d): string
+    {
+        return PanelText::lang() === 'en' ? $d->format('F Y') : self::MONTHS[(int)$d->format('n')] . ' ' . $d->format('Y');
+    }
+
+    /** "giovedì 3 dicembre", "Thursday, December 3" */
     private function weekdayDate(string $day): string
     {
         $d = \DateTimeImmutable::createFromFormat('!Y-m-d', $day);
-        return $d === false ? $day : self::WEEKDAYS[(int)$d->format('N') - 1] . ' ' . $d->format('j') . ' ' . self::MONTHS[(int)$d->format('n')];
+        if ($d === false) {
+            return $day;
+        }
+        return PanelText::lang() === 'en' ? $d->format('l, F j') : self::WEEKDAYS[(int)$d->format('N') - 1] . ' ' . $d->format('j') . ' ' . self::MONTHS[(int)$d->format('n')];
     }
 }

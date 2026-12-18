@@ -7,6 +7,7 @@ namespace Aktora\Http\Controllers;
 
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 
 /**
  * "Importa da WordPress": upload the export, choose what to bring over, watch it run in steps, read the report.
@@ -31,9 +32,9 @@ final class ImportController extends BaseController
         $tmp = is_array($file) ? (string)($file['tmp_name'] ?? '') : '';
         if ($error !== UPLOAD_ERR_OK || $tmp === '' || !is_file($tmp) || (PHP_SAPI !== 'cli' && !is_uploaded_file($tmp))) {
             $this->flash('error', match ($error) {
-                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'File troppo grande per il server (al massimo ' . self::uploadLimitMb() . ' MB): esporta da WordPress solo una parte dei contenuti alla volta.',
-                UPLOAD_ERR_NO_FILE => 'Scegli il file da importare.',
-                default => 'Caricamento non riuscito.',
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => PanelText::t('File troppo grande per il server (al massimo {n} MB): esporta da WordPress solo una parte dei contenuti alla volta.', ['n' => self::uploadLimitMb()]),
+                UPLOAD_ERR_NO_FILE => PanelText::t('Scegli il file da importare.'),
+                default => PanelText::t('Caricamento non riuscito.'),
             });
             return $this->redirect('/admin/import');
         }
@@ -108,7 +109,7 @@ final class ImportController extends BaseController
         $import = $this->app->wpImport();
         $job = $import->find((int)$params['id']);
         if ($job === null) {
-            return $this->app->errorResponse(404, 'Importazione non trovata.');
+            return $this->app->errorResponse(404, PanelText::t('Importazione non trovata.'));
         }
         $failed = $job['status'] === 'ready' ? [] : $this->app->db()->fetchAll(
             "SELECT title, link, note FROM {import_items} WHERE import_id = ? AND kind = 'media' AND selected = 1 AND done = 1 AND result_id IS NULL ORDER BY id LIMIT 200",
@@ -130,7 +131,7 @@ final class ImportController extends BaseController
         $selected = $request->post['items'] ?? [];
         $selected = is_array($selected) ? array_values(array_filter($selected, 'is_string')) : [];
         if ($selected === []) {
-            $this->flash('error', 'Scegli almeno una pagina o un articolo da importare.');
+            $this->flash('error', PanelText::t('Scegli almeno una pagina o un articolo da importare.'));
             return $this->redirect('/admin/import/' . $id);
         }
         $list = static function (mixed $v): array {
@@ -145,7 +146,7 @@ final class ImportController extends BaseController
             'rules' => array_map('intval', $list($request->post['rules'] ?? [])),
         ], $this->currentUserId());
         if (!$ok) {
-            $this->flash('error', 'Questa importazione è già stata avviata.');
+            $this->flash('error', PanelText::t('Questa importazione è già stata avviata.'));
         } else {
             $this->audit($request, 'import.started', 'import', (string)$id, ['items' => count($selected)]);
         }
@@ -183,7 +184,7 @@ final class ImportController extends BaseController
         $this->app->wpImport()->delete($id);
         $this->app->session()->remove(self::authKey($id));
         $this->audit($request, 'import.deleted', 'import', (string)$id);
-        $this->flash('success', 'Importazione eliminata dall\'elenco. Le pagine e i file già creati restano.');
+        $this->flash('success', PanelText::t('Importazione eliminata dall\'elenco. Le pagine e i file già creati restano.'));
         return $this->redirect('/admin/import');
     }
 
@@ -196,11 +197,11 @@ final class ImportController extends BaseController
         $import = $this->app->wpImport();
         $job = $import->find((int)$params['id']);
         if ($job === null || !in_array($job['status'], ['ready', 'running', 'done'], true)) {
-            return $this->app->errorResponse(404, 'Rapporto non disponibile.');
+            return $this->app->errorResponse(404, PanelText::t('Rapporto non disponibile.'));
         }
         $pdf = (new \Aktora\Import\MigrationPdf($this->app))->render($job, $import->migration((int)$job['id']));
         $this->audit($request, 'import.report', 'import', (string)$job['id']);
-        $name = 'rapporto-migrazione-' . (preg_replace('/[^a-z0-9.-]+/', '-', strtolower((string)parse_url((string)$job['base_url'], PHP_URL_HOST))) ?: 'wordpress') . '.pdf';
+        $name = PanelText::t('rapporto-migrazione-{host}', ['host' => preg_replace('/[^a-z0-9.-]+/', '-', strtolower((string)parse_url((string)$job['base_url'], PHP_URL_HOST))) ?: 'wordpress']) . '.pdf';
         return (new Response($pdf))
             ->withHeader('Content-Type', 'application/pdf')
             ->withHeader('Content-Disposition', 'attachment; filename="' . $name . '"')

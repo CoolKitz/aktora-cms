@@ -10,6 +10,7 @@ use Aktora\Core\Response;
 use Aktora\Wp\Permissions;
 use Aktora\Wp\PluginManager;
 use Aktora\Wp\WpExit;
+use Aktora\I18n\PanelText;
 
 final class PluginsController extends BaseController
 {
@@ -48,7 +49,7 @@ final class PluginsController extends BaseController
             'loadErrors' => $errors,
             'pluginsDir' => $this->app->plugins()->pluginsDir(),
             'zipAvailable' => class_exists(\ZipArchive::class),
-            'permissionCatalog' => Permissions::ALL,
+            'permissionCatalog' => Permissions::catalog(),
             'pluginRoutes' => $routes,
             'legacyTables' => self::legacyTables($this->app->settings()->get('sandbox_legacy_tables')),
         ]);
@@ -76,12 +77,12 @@ final class PluginsController extends BaseController
     {
         $file = $request->files['file'] ?? null;
         if (!is_array($file) || (int)($file['error'] ?? 1) !== UPLOAD_ERR_OK) {
-            $this->flash('error', 'Nessun file zip ricevuto.');
+            $this->flash('error', PanelText::t('Nessun file zip ricevuto.'));
             return $this->redirect('/admin/plugins');
         }
         $tmp = (string)$file['tmp_name'];
         if (!is_file($tmp) || (PHP_SAPI !== 'cli' && !is_uploaded_file($tmp)) || strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION)) !== 'zip') {
-            $this->flash('error', 'Carica un file .zip.');
+            $this->flash('error', PanelText::t('Carica un file .zip.'));
             return $this->redirect('/admin/plugins');
         }
         $result = $this->app->plugins()->installZip($tmp);
@@ -91,7 +92,7 @@ final class PluginsController extends BaseController
         }
         $scan = $this->app->plugins()->scan($result['slug']);
         $this->audit($request, 'plugin.install', 'plugin', $result['slug'], ['blocked' => count($scan['blocked']), 'warnings' => count($scan['warnings'])]);
-        $this->flash('success', 'Plugin installato e scansionato: controlla il risultato prima di attivarlo.');
+        $this->flash('success', PanelText::t('Plugin installato e scansionato: controlla il risultato prima di attivarlo.'));
         return $this->redirect('/admin/plugins');
     }
 
@@ -101,13 +102,13 @@ final class PluginsController extends BaseController
         try {
             $scan = $this->app->plugins()->scan($params['slug']);
         } catch (\Throwable $e) {
-            $this->flash('error', 'Scansione fallita: ' . $e->getMessage());
+            $this->flash('error', PanelText::t('Scansione fallita: {error}', ['error' => $e->getMessage()]));
             return $this->redirect('/admin/plugins');
         }
         $this->audit($request, 'plugin.scan', 'plugin', $params['slug'], ['blocked' => count($scan['blocked']), 'warnings' => count($scan['warnings'])]);
         $this->flash($scan['blocked'] ? 'error' : 'success', $scan['blocked']
-            ? 'Il plugin usa funzioni non consentite: non può essere attivato.'
-            : (count($scan['warnings']) . ' avvisi da rivedere; nessuna funzione bloccata.'));
+            ? PanelText::t('Il plugin usa funzioni non consentite: non può essere attivato.')
+            : PanelText::t('{n} avvisi da rivedere; nessuna funzione bloccata.', ['n' => count($scan['warnings'])]));
         return $this->redirect('/admin/plugins');
     }
 
@@ -134,11 +135,11 @@ final class PluginsController extends BaseController
                 }
             }
             if ($invalid !== []) {
-                $this->flash('error', 'Domini non validi: ' . implode(', ', array_slice($invalid, 0, 5)) . '. Scrivi solo il nome, per esempio api.esempio.it o *.esempio.it.');
+                $this->flash('error', PanelText::t('Domini non validi: {list}. Scrivi solo il nome, per esempio api.esempio.it o *.esempio.it.', ['list' => implode(', ', array_slice($invalid, 0, 5))]));
                 return $this->redirect('/admin/plugins');
             }
             if (count($hosts) > Permissions::MAX_HOSTS) {
-                $this->flash('error', 'Puoi approvare al massimo ' . Permissions::MAX_HOSTS . ' domini.');
+                $this->flash('error', PanelText::t('Puoi approvare al massimo {n} domini.', ['n' => Permissions::MAX_HOSTS]));
                 return $this->redirect('/admin/plugins');
             }
         }
@@ -154,7 +155,7 @@ final class PluginsController extends BaseController
             $this->runLifecycle('activate', $slug);
         }
         $this->app->pageCache()->clear();
-        $this->flash('success', $wasEnabled ? 'Permessi approvati.' : 'Permessi approvati e plugin attivato.');
+        $this->flash('success', $wasEnabled ? PanelText::t('Permessi approvati.') : PanelText::t('Permessi approvati e plugin attivato.'));
         return $this->redirect('/admin/plugins');
     }
 
@@ -170,7 +171,7 @@ final class PluginsController extends BaseController
         $this->app->plugins()->revoke($params['slug']);
         $this->app->pageCache()->clear();
         $this->audit($request, 'plugin.revoke', 'plugin', $params['slug']);
-        $this->flash('success', 'Permessi revocati e plugin disattivato.');
+        $this->flash('success', PanelText::t('Permessi revocati e plugin disattivato.'));
         return $this->redirect('/admin/plugins');
     }
 
@@ -181,7 +182,7 @@ final class PluginsController extends BaseController
         $this->app->plugins()->disable($params['slug']);
         $this->app->pageCache()->clear();
         $this->audit($request, 'plugin.disable', 'plugin', $params['slug']);
-        $this->flash('success', 'Plugin disattivato.');
+        $this->flash('success', PanelText::t('Plugin disattivato.'));
         return $this->redirect('/admin/plugins');
     }
 
@@ -193,7 +194,7 @@ final class PluginsController extends BaseController
         $this->app->plugins()->remove($params['slug'], $withData);
         $this->app->pageCache()->clear();
         $this->audit($request, 'plugin.delete', 'plugin', $params['slug'], $withData ? ['options' => $data['options'], 'tables' => $data['tables']] : ['data' => 'kept']);
-        $this->flash('success', $withData ? 'Plugin eliminato insieme ai suoi dati.' : 'Plugin eliminato. I suoi dati restano nel database.');
+        $this->flash('success', $withData ? PanelText::t('Plugin eliminato insieme ai suoi dati.') : PanelText::t('Plugin eliminato. I suoi dati restano nel database.'));
         return $this->redirect('/admin/plugins');
     }
 
@@ -233,7 +234,7 @@ final class PluginsController extends BaseController
         }
         $group = $request->postString('option_page');
         if (!$this->app->auth()->can('manage_settings')) {
-            return $this->app->errorResponse(403, 'Non hai i permessi per salvare queste impostazioni.');
+            return $this->app->errorResponse(403, PanelText::t('Non hai i permessi per salvare queste impostazioni.'));
         }
         $errors = $rt->saveSettings($group, $request->post);
         $this->audit($request, 'plugin.settings', 'plugin', $group, ['errors' => count($errors)]);

@@ -9,6 +9,7 @@ use Aktora\Core\Request;
 use Aktora\Core\Response;
 use Aktora\Diff\Comparison;
 use Aktora\Http\LivePreview;
+use Aktora\I18n\PanelText;
 use Aktora\Pages\ActiveContent;
 use Aktora\Pages\PageRepository;
 use Aktora\Pages\ScheduleInput;
@@ -37,7 +38,7 @@ final class PagesController extends BaseController
     {
         // Same rule as update(): creating a page already published is publishing it.
         if (!$this->app->auth()->can('publish_pages') && $request->postString('status') === 'published') {
-            return $this->app->errorResponse(403, 'Non puoi pubblicare pagine.');
+            return $this->app->errorResponse(403, PanelText::t('Non puoi pubblicare pagine.'));
         }
         [$data, $errors] = $this->validate($request, null);
         [$publishAt, $unpublishAt, $scheduleErrors] = $this->scheduleInput($request, (string)$data['status'], null);
@@ -62,7 +63,7 @@ final class PagesController extends BaseController
             $this->notifyIndexNow((string)$data['slug']);
         }
         $this->audit($request, 'page.create', 'page', (string)$id, ['slug' => $data['slug']] + self::scheduleDetails($publishAt, $unpublishAt));
-        $this->flash('success', 'Pagina creata.');
+        $this->flash('success', PanelText::t('Pagina creata.'));
         return $this->redirect('/admin/pages/' . $id . '/edit');
     }
 
@@ -81,7 +82,7 @@ final class PagesController extends BaseController
         }
         $this->app->pageAccess()->refresh();
         $this->audit($request, 'page.duplicate', 'page', (string)$id, ['from' => (int)$params['id']]);
-        $this->flash('success', 'Copia creata in bozza: cambia titolo e indirizzo prima di pubblicarla.');
+        $this->flash('success', PanelText::t('Copia creata in bozza: cambia titolo e indirizzo prima di pubblicarla.'));
         return $this->redirect('/admin/pages/' . $id . '/edit');
     }
 
@@ -107,7 +108,7 @@ final class PagesController extends BaseController
             return $this->propose($request, $page);
         }
         if (!$this->canPublish() && $request->postString('status') === 'published' && $page['status'] !== 'published') {
-            return $this->app->errorResponse(403, 'Non puoi pubblicare pagine.');
+            return $this->app->errorResponse(403, PanelText::t('Non puoi pubblicare pagine.'));
         }
         [$data, $errors] = $this->validate($request, $id);
         [$publishAt, $unpublishAt, $scheduleErrors] = $this->scheduleInput($request, (string)$data['status'], $page);
@@ -131,7 +132,7 @@ final class PagesController extends BaseController
         if (!$this->canPublish()) {
             // Only while it is still a plain draft: published or scheduled meanwhile, the change must be a proposal.
             if (!$this->app->pages()->updateUnscheduledDraft($id, $data, $this->currentUserId())) {
-                $this->flash('error', 'Nel frattempo la pagina è stata pubblicata o programmata: salva di nuovo, la modifica diventerà una proposta.');
+                $this->flash('error', PanelText::t('Nel frattempo la pagina è stata pubblicata o programmata: salva di nuovo, la modifica diventerà una proposta.'));
                 return $this->redirect('/admin/pages/' . $id . '/edit');
             }
         } else {
@@ -156,7 +157,7 @@ final class PagesController extends BaseController
             $this->notifyIndexNow((string)$data['slug']);
         }
         $this->audit($request, 'page.update', 'page', (string)$id, ['slug' => $data['slug'], 'status' => $data['status']] + self::scheduleDetails($publishAt, $unpublishAt));
-        $this->flash('success', 'Pagina salvata.');
+        $this->flash('success', PanelText::t('Pagina salvata.'));
         return $this->redirect('/admin/pages/' . $id . '/edit');
     }
 
@@ -169,7 +170,7 @@ final class PagesController extends BaseController
             return $this->notFound();
         }
         if (!$this->canPublish() && $this->isLive($page)) {
-            return $this->app->errorResponse(403, 'Non puoi eliminare una pagina pubblicata o programmata.');
+            return $this->app->errorResponse(403, PanelText::t('Non puoi eliminare una pagina pubblicata o programmata.'));
         }
         $choice = $request->postString('redirect_choice', 'none');
         $toPage = (int)$request->postString('redirect_page_id', '0');
@@ -181,7 +182,7 @@ final class PagesController extends BaseController
         }
         $this->invalidate((string)$page['slug']);
         $this->audit($request, 'page.delete', 'page', (string)$id, ['slug' => $page['slug']]);
-        $this->flash('success', 'Pagina eliminata.');
+        $this->flash('success', PanelText::t('Pagina eliminata.'));
         return $this->redirect('/admin/pages');
     }
 
@@ -219,12 +220,12 @@ final class PagesController extends BaseController
         }
         // Applying a proposal or an old version to a published page publishes it: same rule as saving it as published.
         if ($this->isLive($page) && !$this->canPublish()) {
-            return $this->app->errorResponse(403, 'Non puoi pubblicare pagine.');
+            return $this->app->errorResponse(403, PanelText::t('Non puoi pubblicare pagine.'));
         }
         // A proposal applied to a draft by someone who cannot write code must not bring code in with it.
         if ((int)$rev['pending'] === 1 && !$this->app->auth()->can('write_code')
             && ((string)$rev['js'] !== (string)$page['js'] || (string)$rev['head'] !== (string)$page['head'] || ActiveContent::added((string)$page['html'], (string)$rev['html']) !== [])) {
-            return $this->app->errorResponse(403, 'Questa proposta contiene codice JavaScript: può applicarla solo chi può scriverlo.');
+            return $this->app->errorResponse(403, PanelText::t('Questa proposta contiene codice JavaScript: può applicarla solo chi può scriverlo.'));
         }
         if ((int)$rev['pending'] === 1 && $this->fragmentsMoved($request, $rev)) {
             return $this->redirect('/admin/pages/' . $id . '/revisions/' . $rid . '/diff');
@@ -236,7 +237,7 @@ final class PagesController extends BaseController
         if ((int)$rev['pending'] === 1) {
             $this->app->notifier()->proposalDecided('page', $id, (string)$page['title'], $rev['user_id'] !== null ? (int)$rev['user_id'] : null, 'applied', $this->currentUserId());
         }
-        $this->flash('success', (int)$rev['pending'] === 1 ? 'Proposta applicata.' : 'Revisione ripristinata.');
+        $this->flash('success', (int)$rev['pending'] === 1 ? PanelText::t('Proposta applicata.') : PanelText::t('Revisione ripristinata.'));
         return $this->redirect('/admin/pages/' . $id . '/edit');
     }
 
@@ -253,7 +254,7 @@ final class PagesController extends BaseController
             return $this->notFound();
         }
         $fields = [
-            ['title', 'Titolo', 'text'], ['meta_title', 'Meta title', 'text'], ['meta_description', 'Meta description', 'text'],
+            ['title', PanelText::t('Titolo'), 'text'], ['meta_title', 'Meta title', 'text'], ['meta_description', 'Meta description', 'text'],
             ['head', '<head>', 'html'], ['html', 'HTML', 'html'], ['css', 'CSS', 'css'], ['js', 'JS', 'js'],
         ];
         // Revisions saved before the sharing fields existed (no og_type) do not touch them: nothing to compare.
@@ -265,20 +266,20 @@ final class PagesController extends BaseController
             $page['og_image_label'] = $imageName($page['og_image_id'] ?? null);
             $rev['og_image_label'] = $imageName($rev['og_image_id'] ?? null);
             array_push($fields,
-                ['og_title', 'Titolo social', 'text'], ['og_description', 'Descrizione social', 'text'],
-                ['og_image_label', 'Immagine di condivisione', 'text'], ['og_type', 'Tipo', 'text'], ['jsonld', 'JSON-LD', 'js']);
+                ['og_title', PanelText::t('Titolo social'), 'text'], ['og_description', PanelText::t('Descrizione social'), 'text'],
+                ['og_image_label', PanelText::t('Immagine di condivisione'), 'text'], ['og_type', PanelText::t('Tipo'), 'text'], ['jsonld', 'JSON-LD', 'js']);
         }
         // Same idea for no_index (0.15.0): older revisions never touched it.
         if (($rev['no_index'] ?? null) !== null) {
-            $label = static fn(mixed $v): string => (int)$v === 1 ? 'sì (noindex)' : 'no';
+            $label = static fn(mixed $v): string => (int)$v === 1 ? PanelText::t('sì (noindex)') : PanelText::t('no');
             $page['no_index_label'] = $label($page['no_index']);
             $rev['no_index_label'] = $label($rev['no_index']);
-            $fields[] = ['no_index_label', 'Escludi dai motori di ricerca', 'text'];
+            $fields[] = ['no_index_label', PanelText::t('Escludi dai motori di ricerca'), 'text'];
         }
         $sections = Comparison::build($page, $rev, $fields, ['meta_title', 'meta_description']);
         $pendingRev = (int)$rev['pending'] === 1;
         return $this->render('admin/diff', [
-            'title' => 'Confronto: ' . $page['title'],
+            'title' => PanelText::t('Confronto: {title}', ['title' => (string)$page['title']]),
             'currentPath' => '/admin/pages',
             'subject' => (string)$page['title'],
             'rev' => $rev,
@@ -286,7 +287,7 @@ final class PagesController extends BaseController
             'base' => '/admin/pages/' . $id,
             'previewUrl' => '/admin/preview/' . $id . '/revisions/' . (int)$rev['id'],
             'live' => $page['status'] === 'published',
-            'liveNote' => 'La pagina è pubblicata: applicando, la modifica va subito online.',
+            'liveNote' => PanelText::t('La pagina è pubblicata: applicando, la modifica va subito online.'),
             'snippetsSeen' => $pendingRev ? $this->app->snippets()->fingerprintFor((string)$rev['html']) : '',
             'snippetsChanged' => $pendingRev ? $this->snippetsChangedAfter($rev) : [],
             'canDecide' => $this->canPublish() || !$this->isLive($page),
@@ -305,7 +306,7 @@ final class PagesController extends BaseController
         }
         // An author withdraws their own proposals; deciding on the others' is for who can publish.
         if (!$this->canPublish() && (int)($rev['user_id'] ?? 0) !== (int)$this->currentUserId()) {
-            return $this->app->errorResponse(403, 'Puoi ritirare solo le tue proposte.');
+            return $this->app->errorResponse(403, PanelText::t('Puoi ritirare solo le tue proposte.'));
         }
         if (!$this->app->pages()->discardPending($id, (int)$params['rid'])) {
             return $this->notFound();
@@ -313,7 +314,7 @@ final class PagesController extends BaseController
         $this->app->scheduler()->refresh();
         $this->audit($request, 'page.proposal_discard', 'page', (string)$id, ['revision' => (int)$params['rid']]);
         $this->app->notifier()->proposalDecided('page', $id, (string)$page['title'], $rev['user_id'] !== null ? (int)$rev['user_id'] : null, 'discarded', $this->currentUserId());
-        $this->flash('success', 'Proposta scartata.');
+        $this->flash('success', PanelText::t('Proposta scartata.'));
         return $this->redirect('/admin/pages/' . $id . '/revisions');
     }
 
@@ -331,7 +332,7 @@ final class PagesController extends BaseController
             return $this->notFound();
         }
         if (!$this->app->auth()->can('publish_pages')) {
-            return $this->app->errorResponse(403, 'Non puoi pubblicare pagine.');
+            return $this->app->errorResponse(403, PanelText::t('Non puoi pubblicare pagine.'));
         }
         $raw = $request->postString('apply_at');
         // Scheduling is approving: same check as applying now (cancelling a date needs none).
@@ -350,7 +351,7 @@ final class PagesController extends BaseController
         $this->app->pages()->scheduleProposal($id, $rid, $applyAt, $this->currentUserId());
         $this->app->scheduler()->refresh();
         $this->audit($request, $applyAt !== null ? 'page.proposal_schedule' : 'page.proposal_unschedule', 'page', (string)$id, ['revision' => $rid, 'apply_at' => $applyAt]);
-        $this->flash('success', $applyAt !== null ? 'La proposta verrà applicata il ' . $this->app->time()->format($applyAt) . '.' : 'Applicazione programmata annullata.');
+        $this->flash('success', $applyAt !== null ? PanelText::t('La proposta verrà applicata il {date}.', ['date' => $this->app->time()->format($applyAt)]) : PanelText::t('Applicazione programmata annullata.'));
         return $this->redirect('/admin/pages/' . $id . '/revisions');
     }
 
@@ -399,7 +400,7 @@ final class PagesController extends BaseController
         if ($page === null || $this->app->pages()->revision((int)$params['id'], (int)$params['rid']) === null) {
             return $this->notFound();
         }
-        return $this->previewFrame($request, (string)$page['title'] . ' — revisione', '/admin/preview/' . (int)$page['id'] . '/revisions/' . (int)$params['rid'] . '/pagina', '/admin/pages/' . (int)$page['id'] . '/revisions');
+        return $this->previewFrame($request, PanelText::t('{title} — revisione', ['title' => (string)$page['title']]), '/admin/preview/' . (int)$page['id'] . '/revisions/' . (int)$params['rid'] . '/pagina', '/admin/pages/' . (int)$page['id'] . '/revisions');
     }
 
     /**
@@ -425,7 +426,7 @@ final class PagesController extends BaseController
         $id = (int)$params['id'];
         $base = $id > 0 ? $this->app->pages()->find($id) : null;
         if ($id > 0 && $base === null) {
-            return LivePreview::notice('Questa pagina non esiste più: forse è stata eliminata da un\'altra parte. Copia il lavoro che vuoi tenere prima di lasciare l\'editor.', 404);
+            return LivePreview::notice(PanelText::t('Questa pagina non esiste più: forse è stata eliminata da un\'altra parte. Copia il lavoro che vuoi tenere prima di lasciare l\'editor.'), 404);
         }
         $refused = LivePreview::refusal($this->app, $request, ['html', 'css', 'js', 'head']);
         if ($refused !== null) {
@@ -491,8 +492,10 @@ final class PagesController extends BaseController
         if ($added === []) {
             return [];
         }
-        return ['Il tuo ruolo non può aggiungere codice JavaScript a una pagina: togli ' . ActiveContent::describe($added[0])
-            . (count($added) > 1 ? ' (e altri ' . (count($added) - 1) . ' punti con codice)' : '') . '.'];
+        $what = ActiveContent::describe($added[0]);
+        return [count($added) > 1
+            ? PanelText::t('Il tuo ruolo non può aggiungere codice JavaScript a una pagina: togli {what} (e altri {n} punti con codice).', ['what' => $what, 'n' => count($added) - 1])
+            : PanelText::t('Il tuo ruolo non può aggiungere codice JavaScript a una pagina: togli {what}.', ['what' => $what])];
     }
 
     /**
@@ -527,17 +530,17 @@ final class PagesController extends BaseController
             }
         }
         if ($same) {
-            $this->flash('success', 'Nessuna modifica: la pagina è uguale a quella online.');
+            $this->flash('success', PanelText::t('Nessuna modifica: la pagina è uguale a quella online.'));
             return $this->redirect('/admin/pages/' . $id . '/edit');
         }
         if ($this->app->pages()->countPending($id) >= PageRepository::MAX_PENDING) {
-            return $this->editView(array_merge($page, $proposal), false, ['Ci sono già troppe proposte in attesa per questa pagina: aspetta che vengano riviste.'], 422);
+            return $this->editView(array_merge($page, $proposal), false, [PanelText::t('Ci sono già troppe proposte in attesa per questa pagina: aspetta che vengano riviste.')], 422);
         }
         $rid = $this->app->pages()->propose($id, $proposal, $this->currentUserId(), 'author');
         $user = $this->app->auth()->user();
         $this->app->notifier()->proposalCreated('page', $id, $rid, (string)$page['title'], $this->app->pages()->countPending($id), '', (string)($user['username'] ?? ''), [(string)$page['title']]);
         $this->audit($request, 'page.proposal_create', 'page', (string)$id, ['revision' => $rid]);
-        $this->flash('success', 'Modifica salvata come proposta: andrà online quando chi può pubblicare la approverà.');
+        $this->flash('success', PanelText::t('Modifica salvata come proposta: andrà online quando chi può pubblicare la approverà.'));
         return $this->redirect('/admin/pages/' . $id . '/revisions');
     }
 
@@ -568,8 +571,9 @@ final class PagesController extends BaseController
             return [];
         }
         $this->audit($request, 'page.publish_snippets_changed', 'page', null, ['snippets' => $changed]);
-        return ['Mentre modificavi la pagina è cambiato ' . (count($changed) === 1 ? 'il frammento ' : 'i frammenti ') . implode(', ', $changed)
-            . ': non è stata pubblicata. Guarda l\'anteprima con la versione attuale, poi salva di nuovo.'];
+        return [count($changed) === 1
+            ? PanelText::t('Mentre modificavi la pagina è cambiato il frammento {names}: non è stata pubblicata. Guarda l\'anteprima con la versione attuale, poi salva di nuovo.', ['names' => $changed[0]])
+            : PanelText::t('Mentre modificavi la pagina sono cambiati i frammenti {names}: non è stata pubblicata. Guarda l\'anteprima con la versione attuale, poi salva di nuovo.', ['names' => implode(', ', $changed)])];
     }
 
     /**
@@ -584,7 +588,7 @@ final class PagesController extends BaseController
             return false;
         }
         $this->audit($request, 'page.proposal_snippets_changed', 'page', (string)$rev['page_id'], ['revision' => (int)$rev['id']]);
-        $this->flash('error', 'Un frammento richiamato da questa proposta è cambiato da quando hai aperto la pagina: guarda di nuovo l\'anteprima, poi applica.');
+        $this->flash('error', PanelText::t('Un frammento richiamato da questa proposta è cambiato da quando hai aperto la pagina: guarda di nuovo l\'anteprima, poi applica.'));
         return true;
     }
 
@@ -650,7 +654,7 @@ final class PagesController extends BaseController
         }
         $this->app->pageAccess()->setPassword($id, $access === '' ? null : $access);
         $this->audit($request, $access === '' ? 'page.access_removed' : 'page.access_set', 'page', (string)$id);
-        $this->flash('success', $access === '' ? 'Password tolta: la pagina è visibile a tutti.' : 'Password impostata: chi apre la pagina deve inserirla (chi era già entrato deve rimetterla).');
+        $this->flash('success', $access === '' ? PanelText::t('Password tolta: la pagina è visibile a tutti.') : PanelText::t('Password impostata: chi apre la pagina deve inserirla (chi era già entrato deve rimetterla).'));
     }
 
     private function noCacheInput(Request $request): int

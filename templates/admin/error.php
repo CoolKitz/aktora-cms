@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 ?>
 <!DOCTYPE html>
-<html lang="it">
+<html lang="<?= $e(\Aktora\I18n\PanelText::lang()) ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,7 +25,7 @@ a{color:#5B31E3}
   <p><?= $e($message) ?></p>
   <?php if (!empty($detail)): ?><pre><?= $e($detail) ?></pre><?php endif; ?>
   <?php if (!empty($action)): ?><p><a class="btn" href="<?= $e($action['url']) ?>"><?= $e($action['label']) ?></a></p><?php endif; ?>
-  <p><a href="<?= $e($url('/admin')) ?>">Torna alla dashboard</a></p>
+  <p><a href="<?= $e($url('/admin')) ?>"><?= $e($t('Torna alla dashboard')) ?></a></p>
 </div>
 </body>
 </html>

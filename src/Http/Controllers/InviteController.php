@@ -8,6 +8,7 @@ namespace Aktora\Http\Controllers;
 use Aktora\Auth\PasswordReset;
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 
 /**
  * The invitation page: the link from the email moves its token into the session (out of the address bar), then
@@ -42,7 +43,7 @@ final class InviteController extends BaseController
             return $this->view(null, [], 410);
         }
         $new = $request->postString('new_password');
-        $errors = $new !== $request->postString('confirm_password') ? ['Le due password non coincidono.'] : [];
+        $errors = $new !== $request->postString('confirm_password') ? [PanelText::t('Le due password non coincidono.')] : [];
         $errors = array_merge($errors, $this->app->hasher()->validatePolicy($new, (string)$user['username'], (string)$user['email']));
         if ($errors !== []) {
             return $this->view($user, $errors, 422);
@@ -81,7 +82,7 @@ final class InviteController extends BaseController
 
     private function welcome(): Response
     {
-        $this->flash('success', 'Benvenuto! Il tuo accesso è pronto.');
+        $this->flash('success', PanelText::t('Benvenuto! Il tuo accesso è pronto.'));
         return $this->redirect('/admin');
     }
 

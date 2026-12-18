@@ -62,6 +62,18 @@ final class MediaRepository
         'docs' => ['Documenti', "(mime = 'application/pdf' OR mime LIKE 'text/%' OR mime = 'application/json')"],
         'other' => ['Altro', "NOT (mime LIKE 'image/%' OR mime LIKE 'video/%' OR mime LIKE 'audio/%' OR mime = 'application/pdf' OR mime LIKE 'text/%' OR mime = 'application/json')"],
     ];
+    /** Labels of TYPES in the language of the panel. */
+    public static function typeLabel(string $type): string
+    {
+        return match ($type) {
+            'images' => \Aktora\I18n\PanelText::t('Immagini'),
+            'av' => \Aktora\I18n\PanelText::t('Video e audio'),
+            'docs' => \Aktora\I18n\PanelText::t('Documenti'),
+            'other' => \Aktora\I18n\PanelText::t('Altro'),
+            default => self::TYPES[$type][0] ?? $type,
+        };
+    }
+
     public const SORTS = [
         'recent' => 'm.id DESC',
         'size' => 'm.size DESC, m.id DESC',
@@ -105,7 +117,7 @@ final class MediaRepository
     public function savings(): array
     {
         $out = [];
-        foreach (self::TYPES as $key => [$label, $where]) {
+        foreach (self::TYPES as $key => [, $where]) {
             $row = $this->db->fetch(
                 "SELECT COUNT(*) AS files, COALESCE(SUM(size), 0) AS size,
                         COALESCE(SUM(CASE WHEN original_size IS NOT NULL THEN 1 ELSE 0 END), 0) AS measured,
@@ -114,7 +126,7 @@ final class MediaRepository
                  FROM {media} WHERE $where"
             ) ?? [];
             $out[$key] = [
-                'label' => $label, 'files' => (int)($row['files'] ?? 0), 'size' => (int)($row['size'] ?? 0),
+                'label' => self::typeLabel($key), 'files' => (int)($row['files'] ?? 0), 'size' => (int)($row['size'] ?? 0),
                 'measured' => (int)($row['measured'] ?? 0), 'original' => (int)($row['original'] ?? 0), 'stored' => (int)($row['stored'] ?? 0),
             ];
         }
