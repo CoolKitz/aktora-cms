@@ -9,6 +9,7 @@ use Aktora\Core\Request;
 use Aktora\Core\Response;
 use Aktora\Forms\FormFields;
 use Aktora\Forms\FormRepository;
+use Aktora\I18n\PanelText;
 use Aktora\Pages\Composer;
 use Aktora\Snippets\SnippetRepository;
 
@@ -37,7 +38,7 @@ final class FormsController extends BaseController
         $this->app->forms()->setPageIds($id, $this->app->pages()->existingIds($request->post['pages'] ?? []));
         $this->app->pageCache()->clear();
         $this->audit($request, 'form.create', 'form', (string)$id, ['slug' => $data['slug']]);
-        $this->flash('success', 'Modulo creato. Copia lo snippet HTML nella pagina che preferisci.');
+        $this->flash('success', PanelText::t('Modulo creato. Copia lo snippet HTML nella pagina che preferisci.'));
         return $this->redirect('/admin/forms/' . $id . '/edit');
     }
 
@@ -66,7 +67,7 @@ final class FormsController extends BaseController
         $this->app->forms()->setPageIds($id, $this->app->pages()->existingIds($request->post['pages'] ?? []));
         $this->app->pageCache()->clear();
         $this->audit($request, 'form.update', 'form', (string)$id, ['slug' => $data['slug']]);
-        $this->flash('success', 'Modulo salvato.');
+        $this->flash('success', PanelText::t('Modulo salvato.'));
         return $this->redirect('/admin/forms/' . $id . '/edit');
     }
 
@@ -81,7 +82,7 @@ final class FormsController extends BaseController
         $this->app->forms()->delete($id);
         $this->app->pageCache()->clear();
         $this->audit($request, 'form.delete', 'form', (string)$id, ['slug' => $form['slug']]);
-        $this->flash('success', 'Modulo e relativi messaggi eliminati.');
+        $this->flash('success', PanelText::t('Modulo e relativi messaggi eliminati.'));
         return $this->redirect('/admin/forms');
     }
 
@@ -121,7 +122,7 @@ final class FormsController extends BaseController
         $names = array_map(fn($f) => (string)$f['name'], $fields);
         $out = fopen('php://temp', 'r+');
         if ($out === false) {
-            return $this->app->errorResponse(500, 'Export fallito.');
+            return $this->app->errorResponse(500, PanelText::t('Export fallito.'));
         }
         fputcsv($out, array_merge(['id', 'data', 'ip'], $names), ';', '"', '');
         foreach ($this->app->forms()->submissions($id, 1000) as $row) {
@@ -171,10 +172,9 @@ final class FormsController extends BaseController
         $id = (int)$request->postString('id', '0');
         [$data, $errors] = $this->validate($request, $id > 0 ? $id : null);
         // The slug does not matter for a preview (a new, unsaved form may not have one yet).
-        // The slug does not matter for a preview (a new, unsaved form may not have one yet).
-        $errors = array_values(array_filter($errors, fn($e) => stripos($e, 'identificativo') === false));
+        $errors = array_values(array_filter($errors, fn($e) => !in_array($e, [self::slugInvalid(), self::slugTaken()], true)));
         if ($errors) {
-            return Response::html('<!DOCTYPE html><meta charset="utf-8"><title>Anteprima</title><body style="font-family:system-ui;margin:2rem"><h1>Il modulo ha degli errori</h1><ul>'
+            return Response::html('<!DOCTYPE html><meta charset="utf-8"><title>' . htmlspecialchars(PanelText::t('Anteprima'), ENT_QUOTES, 'UTF-8') . '</title><body style="font-family:system-ui;margin:2rem"><h1>' . htmlspecialchars(PanelText::t('Il modulo ha degli errori'), ENT_QUOTES, 'UTF-8') . '</h1><ul>'
                 . implode('', array_map(fn($e) => '<li>' . htmlspecialchars($e, ENT_QUOTES, 'UTF-8') . '</li>', $errors)) . '</ul></body>', 422)
                 ->withHeader('Content-Security-Policy', "sandbox; frame-ancestors 'none'");
         }
@@ -190,7 +190,7 @@ final class FormsController extends BaseController
         $html = '<main class="aktora-preview"><h1>' . htmlspecialchars((string)$form['name'], ENT_QUOTES, 'UTF-8') . '</h1>'
             . Composer::formHtml($this->app, $form, $this->app->settings()->get('turnstile_site_key', '')) . '</main>';
         $frame = 'body{margin:0;font-family:system-ui,sans-serif;color:#111;background:#fff}.aktora-preview{max-width:48rem;margin:3rem auto;padding:0 1.25rem}';
-        $page = ['title' => 'Anteprima: ' . $form['name'], 'html' => $html, 'css' => $frame . "\n" . (string)($form['css'] ?? '')];
+        $page = ['title' => PanelText::t('Anteprima: {name}', ['name' => (string)$form['name']]), 'html' => $html, 'css' => $frame . "\n" . (string)($form['css'] ?? '')];
         // Same sandbox as page previews: scripts and forms run in an opaque origin, away from the admin.
         return Response::html($this->app->renderer()->render($this->app->composer()->withSiteStyle($page), $this->app->settings()->get('site_name', '')))
             ->withHeader('Content-Security-Policy', "sandbox allow-scripts allow-forms; frame-ancestors 'none'")
@@ -203,6 +203,16 @@ final class FormsController extends BaseController
         return preg_match('/^[=+\-@\t\r]/', $v) === 1 ? "'" . $v : $v;
     }
 
+    private static function slugInvalid(): string
+    {
+        return PanelText::t('Identificativo non valido (minuscole, numeri e trattini).');
+    }
+
+    private static function slugTaken(): string
+    {
+        return PanelText::t('Esiste già un modulo con questo identificativo.');
+    }
+
     /** @return array{0: array<string,mixed>, 1: list<string>} */
     private function validate(Request $request, ?int $exceptId): array
     {
@@ -210,12 +220,12 @@ final class FormsController extends BaseController
         $name = mb_substr(trim($request->postString('name')), 0, 120);
         $slug = mb_strtolower(trim($request->postString('slug')));
         if ($name === '') {
-            $errors[] = 'Inserisci un nome.';
+            $errors[] = PanelText::t('Inserisci un nome.');
         }
         if (!FormRepository::isValidSlug($slug)) {
-            $errors[] = 'Identificativo non valido (minuscole, numeri e trattini).';
+            $errors[] = self::slugInvalid();
         } elseif ($this->app->forms()->slugExists($slug, $exceptId)) {
-            $errors[] = 'Esiste già un modulo con questo identificativo.';
+            $errors[] = self::slugTaken();
         }
         $fieldsJson = $request->postString('fields');
         [$fields, $fieldErrors] = FormFields::parse($fieldsJson);
@@ -227,33 +237,33 @@ final class FormsController extends BaseController
                 continue;
             }
             if (filter_var($r, FILTER_VALIDATE_EMAIL) === false) {
-                $errors[] = "Destinatario non valido: $r";
+                $errors[] = PanelText::t('Destinatario non valido: {address}', ['address' => $r]);
             } else {
                 $recipients[] = mb_strtolower($r);
             }
         }
         $successUrl = trim($request->postString('success_url'));
         if ($successUrl !== '' && preg_match('#^(/[^\s]*|https?://[^\s]+)$#', $successUrl) !== 1) {
-            $errors[] = 'URL di conferma non valido (usa un percorso relativo o un URL https).';
+            $errors[] = PanelText::t('URL di conferma non valido (usa un percorso relativo o un URL https).');
         }
         $honeypot = trim($request->postString('honeypot', 'website'));
         if (preg_match('/^[a-z][a-z0-9_-]{0,59}$/', $honeypot) !== 1) {
-            $errors[] = 'Nome del campo honeypot non valido.';
+            $errors[] = PanelText::t('Nome del campo honeypot non valido.');
         } elseif (in_array($honeypot, array_map(fn($f) => $f['name'], $fields), true)) {
-            $errors[] = 'Il campo honeypot non può avere lo stesso nome di un campo del modulo.';
+            $errors[] = PanelText::t('Il campo honeypot non può avere lo stesso nome di un campo del modulo.');
         }
         $css = str_replace("\r\n", "\n", $request->postString('css'));
         if (strlen($css) > 200_000) {
-            $errors[] = 'Il CSS del modulo è troppo lungo.';
+            $errors[] = PanelText::t('Il CSS del modulo è troppo lungo.');
         }
         $placement = $request->postString('placement', 'none');
         $position = $request->postString('position', 'bottom');
         if (!in_array($placement, SnippetRepository::PLACEMENTS, true) || !in_array($position, SnippetRepository::POSITIONS, true)) {
-            $errors[] = 'Inserimento automatico non valido.';
+            $errors[] = PanelText::t('Inserimento automatico non valido.');
         }
         $store = $request->postString('store') === '1';
         if (!$store && $recipients === []) {
-            $errors[] = 'Scegli almeno una destinazione: salva i messaggi oppure indica un destinatario email.';
+            $errors[] = PanelText::t('Scegli almeno una destinazione: salva i messaggi oppure indica un destinatario email.');
         }
         $data = [
             'name' => $name,
@@ -276,6 +286,9 @@ final class FormsController extends BaseController
         return [$data, $errors];
     }
 
+    /** Labels the form builder gives new fields (S('…') in form-builder.js). */
+    private const FIELD_DEFAULTS = ['Nuovo campo', 'Email', 'Telefono', 'Numero', 'Data', 'Messaggio', 'Scegli', 'Accetto la privacy policy', 'Origine', 'Opzione 1', 'Opzione 2', '{label} (copia)'];
+
     /**
      * @param array<string,mixed>|null $form
      * @return array<string,mixed>
@@ -290,7 +303,18 @@ final class FormsController extends BaseController
         }
         $request = $this->app->request();
         $posted = $request !== null && $request->method === 'POST';
+        // The labels a new field starts with end up in the public form: in the site's main language when the
+        // panel knows it (English otherwise), not in the language of whoever is editing.
+        $main = $this->app->languages()->main();
+        $fieldDefaults = [];
+        if ($main !== PanelText::DEFAULT) {
+            $script = PanelText::inLanguage('en', static fn(): array => PanelText::scriptTexts());
+            foreach (self::FIELD_DEFAULTS as $it) {
+                $fieldDefaults[$it] = $script[$it] ?? $it;
+            }
+        }
         return [
+            'fieldDefaults' => $fieldDefaults,
             'snippet' => $snippet,
             'turnstileConfigured' => $siteKey !== '' && $this->app->turnstileSecret() !== '',
             'types' => FormFields::TYPES,

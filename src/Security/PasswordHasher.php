@@ -53,28 +53,28 @@ final class PasswordHasher
         $errors = [];
         $len = mb_strlen($password);
         if ($len < self::MIN_LENGTH) {
-            $errors[] = 'La password deve avere almeno ' . self::MIN_LENGTH . ' caratteri.';
+            $errors[] = \Aktora\I18n\PanelText::t('La password deve avere almeno {n} caratteri.', ['n' => self::MIN_LENGTH]);
         }
         if ($len > self::MAX_LENGTH) {
-            $errors[] = 'La password è troppo lunga.';
+            $errors[] = \Aktora\I18n\PanelText::t('La password è troppo lunga.');
         }
         $lower = mb_strtolower($password);
         if ($username !== '' && str_contains($lower, mb_strtolower($username))) {
-            $errors[] = 'La password non può contenere il nome utente.';
+            $errors[] = \Aktora\I18n\PanelText::t('La password non può contenere il nome utente.');
         }
         if ($email !== '') {
             $local = mb_strtolower(explode('@', $email)[0]);
             if (mb_strlen($local) >= 4 && str_contains($lower, $local)) {
-                $errors[] = 'La password non può contenere la tua email.';
+                $errors[] = \Aktora\I18n\PanelText::t('La password non può contenere la tua email.');
             }
         }
         if (preg_match('/^(.)\1+$/u', $password) === 1) {
-            $errors[] = 'La password è troppo semplice.';
+            $errors[] = \Aktora\I18n\PanelText::t('La password è troppo semplice.');
         }
         $common = ['password', 'qwertyuiop', '123456789012', 'adminadmin', 'letmeinletmein', 'welcome12345'];
         foreach ($common as $c) {
             if (str_contains($lower, $c)) {
-                $errors[] = 'La password è troppo comune.';
+                $errors[] = \Aktora\I18n\PanelText::t('La password è troppo comune.');
                 break;
             }
         }

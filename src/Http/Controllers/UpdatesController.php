@@ -8,6 +8,7 @@ namespace Aktora\Http\Controllers;
 use Aktora\Core\App;
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 use Aktora\Update\UpdateException;
 use Aktora\Update\Updater;
 
@@ -57,13 +58,13 @@ final class UpdatesController extends BaseController
     {
         $key = trim($request->postString('update_key'));
         if ($key !== '' && preg_match('/^[A-Za-z0-9_-]{20,100}$/', $key) !== 1) {
-            $this->flash('error', 'La chiave di aggiornamento non è nel formato atteso.');
+            $this->flash('error', PanelText::t('La chiave di aggiornamento non è nel formato atteso.'));
             return $this->redirect('/admin/updates');
         }
         $remove = $request->postString('remove_key') === '1';
         $this->app->updater()->saveSettings($remove ? '' : ($key !== '' ? $key : null), $request->postString('update_channel'), $request->postString('update_report') === '1', $request->postString('update_commands') === '1');
         $this->audit($request, 'update.settings', 'aktora', null, ['channel' => $request->postString('update_channel'), 'key' => $remove ? 'removed' : ($key !== '' ? 'changed' : 'kept'), 'report' => $request->postString('update_report') === '1', 'commands' => $request->postString('update_commands') === '1']);
-        $this->flash('success', 'Impostazioni degli aggiornamenti salvate.');
+        $this->flash('success', PanelText::t('Impostazioni degli aggiornamenti salvate.'));
         return $this->redirect('/admin/updates');
     }
 
@@ -73,17 +74,17 @@ final class UpdatesController extends BaseController
         $email = trim($request->postString('update_notify_email'));
         $mode = $request->postString('update_notify');
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            $this->flash('error', 'L\'indirizzo per gli avvisi non è valido.');
+            $this->flash('error', PanelText::t('L\'indirizzo per gli avvisi non è valido.'));
             return $this->redirect('/admin/updates');
         }
         if ($mode !== 'admins' && $email === '') {
-            $this->flash('error', 'Scrivi l\'indirizzo a cui mandare gli avvisi.');
+            $this->flash('error', PanelText::t('Scrivi l\'indirizzo a cui mandare gli avvisi.'));
             return $this->redirect('/admin/updates');
         }
         $auto = $request->postString('update_auto') === '1';
         $this->app->autoUpdater()->saveSettings($auto, (int)$request->postString('window_from'), (int)$request->postString('window_to'), $mode, $email);
         $this->audit($request, 'update.auto_settings', 'aktora', null, ['auto' => $auto, 'notify' => $mode]);
-        $this->flash('success', 'Aggiornamenti automatici e avvisi salvati.');
+        $this->flash('success', PanelText::t('Aggiornamenti automatici e avvisi salvati.'));
         return $this->redirect('/admin/updates');
     }
 
@@ -92,7 +93,7 @@ final class UpdatesController extends BaseController
     {
         $this->app->autoUpdater()->rotateCronKey();
         $this->audit($request, 'update.cron_key', 'aktora');
-        $this->flash('success', 'Indirizzo del cron cambiato: aggiornalo anche nel cron del tuo hosting.');
+        $this->flash('success', PanelText::t('Indirizzo del cron cambiato: aggiornalo anche nel cron del tuo hosting.'));
         return $this->redirect('/admin/updates');
     }
 
@@ -103,7 +104,7 @@ final class UpdatesController extends BaseController
         if ($result['error'] !== '') {
             $this->flash('error', $result['error']);
         } else {
-            $this->flash('success', $result['newest'] !== null ? 'È disponibile la versione ' . $result['newest']['version'] . '.' : 'Questo sito ha la versione più recente.');
+            $this->flash('success', $result['newest'] !== null ? PanelText::t('È disponibile la versione {version}.', ['version' => $result['newest']['version']]) : PanelText::t('Questo sito ha la versione più recente.'));
         }
         return $this->redirect('/admin/updates');
     }
@@ -139,8 +140,8 @@ final class UpdatesController extends BaseController
     /** @param array<string,string> $params */
     public function rollback(Request $request, array $params): Response
     {
-        if ($request->postString('confirm') !== 'TORNA INDIETRO') {
-            $this->flash('error', 'Per tornare alla versione precedente scrivi TORNA INDIETRO.');
+        if (!PanelText::typed($request->postString('confirm'), 'TORNA INDIETRO')) {
+            $this->flash('error', PanelText::t('Per tornare alla versione precedente scrivi {word}.', ['word' => PanelText::t('TORNA INDIETRO')]));
             return $this->redirect('/admin/updates');
         }
         try {

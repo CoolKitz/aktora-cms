@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace Aktora\Import;
 
+use Aktora\I18n\PanelText;
+
 /**
  * Downloads a file of the site being imported, and nothing else: https only, only the host named in the export
  * (or its www./bare twin), never an address that resolves to a private, loopback or reserved IP. The connection
@@ -48,10 +50,10 @@ final class SafeFetcher
             return [null, $error];
         }
         if ($status !== 200) {
-            return [null, 'il sito ha risposto ' . $status];
+            return [null, PanelText::t('il sito ha risposto {status}', ['status' => $status])];
         }
         if ($body === '') {
-            return [null, 'file vuoto'];
+            return [null, PanelText::t('file vuoto')];
         }
         return [$body, null];
     }
@@ -70,15 +72,15 @@ final class SafeFetcher
             $timeout = $deadline === null ? self::TIMEOUT : (int)max(3, min(self::TIMEOUT, ceil($deadline - microtime(true))));
             [$host, $error] = $this->check($url);
             if ($error !== null || $host === null) {
-                return [0, '', $error ?? 'indirizzo non valido'];
+                return [0, '', $error ?? PanelText::t('indirizzo non valido')];
             }
             $ips = array_values(array_filter(($this->resolve)($host), static fn(string $ip): bool => filter_var($ip, FILTER_VALIDATE_IP) !== false));
             if ($ips === []) {
-                return [0, '', 'dominio non raggiungibile'];
+                return [0, '', PanelText::t('dominio non raggiungibile')];
             }
             foreach ($ips as $ip) {
                 if (!self::isPublicIp($ip)) {
-                    return [0, '', 'il dominio porta a un indirizzo interno o riservato'];
+                    return [0, '', PanelText::t('il dominio porta a un indirizzo interno o riservato')];
                 }
             }
             $sent = $host === $firstHost ? $headers : [];
@@ -92,25 +94,25 @@ final class SafeFetcher
             }
             return [$res['status'], $res['body'], null];
         }
-        return [0, '', 'troppi reindirizzamenti'];
+        return [0, '', PanelText::t('troppi reindirizzamenti')];
     }
 
     /** @return array{0: ?string, 1: ?string} host, error */
     private function check(string $url): array
     {
         if (strlen($url) > 2000 || preg_match('/[\x00-\x20\x7F]/', $url) === 1) {
-            return [null, 'indirizzo non valido'];
+            return [null, PanelText::t('indirizzo non valido')];
         }
         $p = parse_url($url);
         if (!is_array($p) || strtolower($p['scheme'] ?? '') !== 'https' || !isset($p['host'])) {
-            return [null, 'solo indirizzi https'];
+            return [null, PanelText::t('solo indirizzi https')];
         }
         if (isset($p['user']) || isset($p['pass']) || (isset($p['port']) && $p['port'] !== 443)) {
-            return [null, 'indirizzo non consentito'];
+            return [null, PanelText::t('indirizzo non consentito')];
         }
         $host = strtolower($p['host']);
         if ((string)preg_replace('/^www\./', '', $host) !== $this->allowedHost) {
-            return [null, 'l\'indirizzo porta a un altro dominio (' . $host . ')'];
+            return [null, PanelText::t('l\'indirizzo porta a un altro dominio ({host})', ['host' => $host])];
         }
         return [$host, null];
     }
@@ -181,12 +183,12 @@ final class SafeFetcher
     private static function curlGet(string $url, string $ip, int $maxBytes, int $timeout = self::TIMEOUT, array $headers = []): array
     {
         if (!function_exists('curl_init')) {
-            return ['status' => 0, 'body' => '', 'location' => null, 'error' => 'estensione cURL non disponibile sul server'];
+            return ['status' => 0, 'body' => '', 'location' => null, 'error' => PanelText::t('estensione cURL non disponibile sul server')];
         }
         $host = (string)parse_url($url, PHP_URL_HOST);
         $ch = curl_init($url);
         if ($ch === false) {
-            return ['status' => 0, 'body' => '', 'location' => null, 'error' => 'download non avviato'];
+            return ['status' => 0, 'body' => '', 'location' => null, 'error' => PanelText::t('download non avviato')];
         }
         $body = '';
         $tooBig = false;
@@ -219,10 +221,10 @@ final class SafeFetcher
         $error = curl_error($ch);
         unset($ch);
         if ($tooBig) {
-            return ['status' => 0, 'body' => '', 'location' => null, 'error' => 'file troppo grande (max ' . (int)round($maxBytes / 1048576) . ' MB)'];
+            return ['status' => 0, 'body' => '', 'location' => null, 'error' => PanelText::t('file troppo grande (max {n} MB)', ['n' => (int)round($maxBytes / 1048576)])];
         }
         if ($ok === false) {
-            return ['status' => 0, 'body' => '', 'location' => null, 'error' => 'download non riuscito' . ($error !== '' ? ' (' . $error . ')' : '')];
+            return ['status' => 0, 'body' => '', 'location' => null, 'error' => $error !== '' ? PanelText::t('download non riuscito ({error})', ['error' => $error]) : PanelText::t('download non riuscito')];
         }
         return ['status' => $status, 'body' => $body, 'location' => is_string($location) && $location !== '' ? $location : null, 'error' => null];
     }

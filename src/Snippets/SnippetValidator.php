@@ -34,18 +34,18 @@ final class SnippetValidator
         $name = mb_substr(trim($str('name')), 0, 100);
         $key = SnippetRepository::normalizeKey($str('key') ?: $name);
         if ($name === '') {
-            $errors[] = 'Inserisci un nome.';
+            $errors[] = \Aktora\I18n\PanelText::t('Inserisci un nome.');
         }
         if (!SnippetRepository::isValidKey($key)) {
-            $errors[] = 'Chiave non valida (usa lettere minuscole, numeri e trattini, es. "header" o "footer-cta").';
+            $errors[] = \Aktora\I18n\PanelText::t('Chiave non valida (usa lettere minuscole, numeri e trattini, es. "header" o "footer-cta").');
         } elseif ($this->snippets->keyExists($key, $exceptId)) {
-            $errors[] = 'Esiste già un frammento con questa chiave.';
+            $errors[] = \Aktora\I18n\PanelText::t('Esiste già un frammento con questa chiave.');
         }
         $fields = [];
         foreach (self::CODE_FIELDS as $f) {
             $val = $str($f);
             if (strlen($val) > self::MAX_FIELD) {
-                $errors[] = "Il campo $f supera la dimensione massima.";
+                $errors[] = \Aktora\I18n\PanelText::t('Il campo {field} supera la dimensione massima.', ['field' => $f]);
             }
             $fields[$f] = str_replace("\r\n", "\n", $val);
         }
@@ -56,13 +56,13 @@ final class SnippetValidator
             $placement = $str('placement', 'none');
             $position = $str('position', 'top');
             if (!in_array($placement, SnippetRepository::PLACEMENTS, true) || !in_array($position, SnippetRepository::POSITIONS, true)) {
-                $errors[] = 'Inserimento automatico non valido.';
+                $errors[] = \Aktora\I18n\PanelText::t('Inserimento automatico non valido.');
             }
             $data['placement'] = $placement;
             $data['position'] = $position;
             $only = $str('placement_lang', '');
             if ($only !== '' && preg_match('/^[a-z]{2,3}$/D', $only) !== 1) {
-                $errors[] = 'Lingua dell\'inserimento automatico non valida.';
+                $errors[] = \Aktora\I18n\PanelText::t('Lingua dell\'inserimento automatico non valida.');
                 $only = '';
             }
             $data['placement_lang'] = $only;

@@ -126,15 +126,16 @@ final class MediaService
         if ($error !== UPLOAD_ERR_OK) {
             $limit = self::serverUploadLimit();
             return ['error' => match ($error) {
-                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'File troppo grande per questo server'
-                    . ($limit !== null ? ' (PHP accetta al massimo ' . $limit['value'] . ', impostazione ' . $limit['setting'] . ')' : '') . '.',
-                UPLOAD_ERR_NO_FILE => 'Nessun file selezionato.',
-                default => 'Errore di caricamento.',
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => $limit !== null
+                    ? \Aktora\I18n\PanelText::t('File troppo grande per questo server (PHP accetta al massimo {value}, impostazione {setting}).', ['value' => $limit['value'], 'setting' => $limit['setting']])
+                    : \Aktora\I18n\PanelText::t('File troppo grande per questo server.'),
+                UPLOAD_ERR_NO_FILE => \Aktora\I18n\PanelText::t('Nessun file selezionato.'),
+                default => \Aktora\I18n\PanelText::t('Errore di caricamento.'),
             }];
         }
         $tmp = (string)($file['tmp_name'] ?? '');
         if ($tmp === '' || !is_file($tmp) || (PHP_SAPI !== 'cli' && !is_uploaded_file($tmp))) {
-            return ['error' => 'File non valido.'];
+            return ['error' => \Aktora\I18n\PanelText::t('File non valido.')];
         }
         return $this->storeFile($tmp, (string)($file['name'] ?? 'file'), true, $userId, $visibility, $originalSize);
     }
@@ -146,7 +147,7 @@ final class MediaService
     public function storeBytes(string $bytes, string $originalName, ?int $userId, string $visibility = 'public'): array
     {
         if ($bytes === '' || strlen($bytes) > $this->maxBytes) {
-            return ['error' => 'Dimensione non consentita (max ' . (int)round($this->maxBytes / 1048576) . ' MB).'];
+            return ['error' => \Aktora\I18n\PanelText::t('Dimensione non consentita (max {n} MB).', ['n' => (int)round($this->maxBytes / 1048576)])];
         }
         // Inside the media folder (never served: it does not match absolutePath()), not the system temp dir that
         // open_basedir often hides on shared hosting.
@@ -155,7 +156,7 @@ final class MediaService
         }
         $tmp = @tempnam($this->storageDir, 'up-');
         if ($tmp === false || file_put_contents($tmp, $bytes) === false) {
-            return ['error' => 'Salvataggio fallito.'];
+            return ['error' => \Aktora\I18n\PanelText::t('Salvataggio fallito.')];
         }
         try {
             return $this->storeFile($tmp, $originalName, false, $userId, $visibility);
@@ -173,26 +174,26 @@ final class MediaService
     {
         $size = (int)filesize($tmp);
         if ($size <= 0 || $size > $this->maxBytes) {
-            return ['error' => 'Dimensione non consentita (max ' . (int)round($this->maxBytes / 1048576) . ' MB).'];
+            return ['error' => \Aktora\I18n\PanelText::t('Dimensione non consentita (max {n} MB).', ['n' => (int)round($this->maxBytes / 1048576)])];
         }
 
         $original = mb_substr(preg_replace('/[\x00-\x1F\x7F]/u', '', $original) ?? 'file', 0, 255);
         $rawExt = strtolower(pathinfo($original, PATHINFO_EXTENSION));
         $ext = self::allowedExtension($rawExt);
         if ($ext === null) {
-            return ['error' => 'Tipo di file non consentito (' . ($rawExt !== '' ? $rawExt : 'nessuna estensione') . ').'];
+            return ['error' => $rawExt !== '' ? \Aktora\I18n\PanelText::t('Tipo di file non consentito ({ext}).', ['ext' => $rawExt]) : \Aktora\I18n\PanelText::t('Tipo di file non consentito (nessuna estensione).')];
         }
 
         $finfo = new \finfo(FILEINFO_MIME_TYPE);
         $sniffed = (string)$finfo->file($tmp);
         if (!in_array($sniffed, self::ALLOWED[$ext], true)) {
-            return ['error' => 'Il contenuto del file non corrisponde all\'estensione.'];
+            return ['error' => \Aktora\I18n\PanelText::t('Il contenuto del file non corrisponde all\'estensione.')];
         }
         if (in_array($ext, ['txt', 'csv', 'json'], true) && $this->looksLikeMarkup($tmp)) {
-            return ['error' => 'Il file di testo contiene markup non consentito.'];
+            return ['error' => \Aktora\I18n\PanelText::t('Il file di testo contiene markup non consentito.')];
         }
         if (($ext === 'woff' || $ext === 'woff2') && !$this->hasMagic($tmp, $ext === 'woff' ? 'wOFF' : 'wOF2')) {
-            return ['error' => 'Il file non è un font WOFF valido.'];
+            return ['error' => \Aktora\I18n\PanelText::t('Il file non è un font WOFF valido.')];
         }
 
         $width = null;
@@ -209,13 +210,13 @@ final class MediaService
         } elseif (str_starts_with($sniffed, 'image/')) {
             $info = @getimagesize($tmp);
             if ($info === false) {
-                return ['error' => 'Immagine non valida.'];
+                return ['error' => \Aktora\I18n\PanelText::t('Immagine non valida.')];
             }
             $width = $info[0];
             $height = $info[1];
             // Decompression bomb guard: GD allocates outside memory_limit, so a 1 MB PNG can claim gigabytes.
             if ($width * $height > self::MAX_PIXELS) {
-                return ['error' => 'Immagine troppo grande (max ' . intdiv(self::MAX_PIXELS, 1_000_000) . ' megapixel).'];
+                return ['error' => \Aktora\I18n\PanelText::t('Immagine troppo grande (max {n} megapixel).', ['n' => intdiv(self::MAX_PIXELS, 1_000_000)])];
             }
             // GIF and AVIF are stored as they are: never decoded, nothing to fit in memory.
             if ($ext !== 'gif' && $ext !== 'avif') {
@@ -223,12 +224,12 @@ final class MediaService
                 // A fatal "memory exhausted" would leave temp files behind: GD needs ~5 bytes per pixel for the
                 // decoded image, as much again only if it has to be rotated, plus the scaled copy, plus the file.
                 if (!self::fitsInMemory($this->memoryNeeded($width, $height, $orientation) + $size * 3)) {
-                    return ['error' => 'Immagine troppo grande per la memoria del server: riducine le dimensioni.'];
+                    return ['error' => \Aktora\I18n\PanelText::t('Immagine troppo grande per la memoria del server: riducine le dimensioni.')];
                 }
                 set_time_limit(60);
                 $encoded = $this->reencodeImage($tmp, $ext, $orientation);
                 if ($encoded === null) {
-                    return ['error' => 'Impossibile elaborare l\'immagine.'];
+                    return ['error' => \Aktora\I18n\PanelText::t('Impossibile elaborare l\'immagine.')];
                 }
                 [$content, $width, $height] = $encoded;
             }
@@ -237,17 +238,17 @@ final class MediaService
         $dir = gmdate('Y') . '/' . gmdate('m');
         $targetDir = $this->storageDir . '/' . $dir;
         if (!is_dir($targetDir) && !@mkdir($targetDir, 0750, true)) {
-            return ['error' => 'Cartella media non scrivibile.'];
+            return ['error' => \Aktora\I18n\PanelText::t('Cartella media non scrivibile.')];
         }
         $filename = $dir . '/' . bin2hex(random_bytes(16)) . '.' . $ext;
         $target = $this->storageDir . '/' . $filename;
 
         if ($content !== null) {
             if (@file_put_contents($target, $content, LOCK_EX) === false) {
-                return ['error' => 'Salvataggio fallito.'];
+                return ['error' => \Aktora\I18n\PanelText::t('Salvataggio fallito.')];
             }
         } elseif (!($uploaded && PHP_SAPI !== 'cli' ? @move_uploaded_file($tmp, $target) : @copy($tmp, $target))) {
-            return ['error' => 'Salvataggio fallito.'];
+            return ['error' => \Aktora\I18n\PanelText::t('Salvataggio fallito.')];
         }
         @chmod($target, 0640);
 
@@ -316,6 +317,18 @@ final class MediaService
         };
     }
 
+    /** family() in the language of the panel, for the media page (family() stays Italian: it is compared). */
+    public static function familyLabel(string $mime): string
+    {
+        return match (self::family($mime)) {
+            'immagine' => \Aktora\I18n\PanelText::t('immagine'),
+            'video o audio' => \Aktora\I18n\PanelText::t('video o audio'),
+            'PDF' => \Aktora\I18n\PanelText::t('PDF'),
+            'font' => \Aktora\I18n\PanelText::t('font'),
+            default => \Aktora\I18n\PanelText::t('documento'),
+        };
+    }
+
     /**
      * The version a replacement put aside, or null.
      * @param array<string,mixed> $m
@@ -345,7 +358,7 @@ final class MediaService
     {
         $m = $this->repo->find($id);
         if ($m === null) {
-            return ['error' => 'Questo file non esiste più.'];
+            return ['error' => \Aktora\I18n\PanelText::t('Questo file non esiste più.')];
         }
         $stored = $this->store($file, $userId, (string)$m['visibility'], $originalSize);
         if (isset($stored['error'])) {
@@ -353,11 +366,11 @@ final class MediaService
         }
         $new = $this->repo->find($stored['id']);
         if ($new === null) {
-            return ['error' => 'Salvataggio fallito.'];
+            return ['error' => \Aktora\I18n\PanelText::t('Salvataggio fallito.')];
         }
         if (self::family((string)$new['mime']) !== self::family((string)$m['mime'])) {
             $this->delete((int)$new['id']);
-            return ['error' => 'Serve un file dello stesso tipo: al posto di un file "' . self::family((string)$m['mime']) . '" non si può mettere un file "' . self::family((string)$new['mime']) . '".'];
+            return ['error' => \Aktora\I18n\PanelText::t('Serve un file dello stesso tipo: al posto di un file "{old}" non si può mettere un file "{new}".', ['old' => self::familyLabel((string)$m['mime']), 'new' => self::familyLabel((string)$new['mime'])])];
         }
         $older = self::previous($m);
         $this->repo->swapVersion($id, (int)$new['id'], self::versionOf($m) + ['replaced_at' => gmdate('c')]);
@@ -530,7 +543,7 @@ final class MediaService
     private function heicToJpeg(string $path): array
     {
         if (!self::heicSupported()) {
-            return ['error' => 'Questo server non sa leggere le foto HEIC. Caricale da Safari (le converte da solo), oppure su iPhone scegli Impostazioni → Fotocamera → Formati → "Più compatibile".'];
+            return ['error' => \Aktora\I18n\PanelText::t('Questo server non sa leggere le foto HEIC. Caricale da Safari (le converte da solo), oppure su iPhone scegli Impostazioni → Fotocamera → Formati → "Più compatibile".')];
         }
         set_time_limit(60);
         try {
@@ -550,7 +563,7 @@ final class MediaService
             $source = 'heic:' . $path . '[0]';
             $im->pingImage($source);
             if ($im->getImageWidth() * $im->getImageHeight() > self::MAX_PIXELS) {
-                return ['error' => 'Immagine troppo grande (max ' . intdiv(self::MAX_PIXELS, 1_000_000) . ' megapixel).'];
+                return ['error' => \Aktora\I18n\PanelText::t('Immagine troppo grande (max {n} megapixel).', ['n' => intdiv(self::MAX_PIXELS, 1_000_000)])];
             }
             $im->clear();
             $im->readImage($source);
@@ -570,21 +583,21 @@ final class MediaService
             $im->clear();
             unset($im);
             if (!self::fitsInMemory($this->memoryNeeded($w, $h, 1) + strlen($content) * 3)) {
-                return ['error' => 'Immagine troppo grande per la memoria del server: riducine le dimensioni.'];
+                return ['error' => \Aktora\I18n\PanelText::t('Immagine troppo grande per la memoria del server: riducine le dimensioni.')];
             }
             // Decoded once more by GD, like every stored JPEG: whatever Imagick wrote is plain pixels again.
             $tmp = @tempnam($this->storageDir, 'up-');
             if ($tmp === false || file_put_contents($tmp, $content) === false) {
-                return ['error' => 'Salvataggio fallito.'];
+                return ['error' => \Aktora\I18n\PanelText::t('Salvataggio fallito.')];
             }
             try {
                 $encoded = $this->reencodeImage($tmp, 'jpg');
             } finally {
                 @unlink($tmp);
             }
-            return $encoded === null ? ['error' => 'Impossibile elaborare la foto HEIC.'] : ['content' => $encoded[0], 'width' => $encoded[1], 'height' => $encoded[2]];
+            return $encoded === null ? ['error' => \Aktora\I18n\PanelText::t('Impossibile elaborare la foto HEIC.')] : ['content' => $encoded[0], 'width' => $encoded[1], 'height' => $encoded[2]];
         } catch (\Throwable) {
-            return ['error' => 'Impossibile leggere la foto HEIC.'];
+            return ['error' => \Aktora\I18n\PanelText::t('Impossibile leggere la foto HEIC.')];
         }
     }
 

@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace Aktora\Forms;
 
+use Aktora\I18n\PanelText;
+
 /**
  * Field definitions and submission validation.
  *
@@ -30,31 +32,31 @@ final class FormFields
         $errors = [];
         $decoded = json_decode($json, true);
         if (!is_array($decoded) || array_is_list($decoded) === false) {
-            return [[], ['La definizione dei campi deve essere una lista JSON di oggetti.']];
+            return [[], [PanelText::t('La definizione dei campi deve essere una lista JSON di oggetti.')]];
         }
         if (count($decoded) > self::MAX_FIELDS) {
-            return [[], ['Troppi campi (max ' . self::MAX_FIELDS . ').']];
+            return [[], [PanelText::t('Troppi campi (max {n}).', ['n' => self::MAX_FIELDS])]];
         }
         $fields = [];
         $names = [];
         foreach ($decoded as $i => $f) {
             if (!is_array($f)) {
-                $errors[] = "Campo #" . ($i + 1) . ": non è un oggetto.";
+                $errors[] = PanelText::t('Campo #{n}: non è un oggetto.', ['n' => $i + 1]);
                 continue;
             }
             $name = (string)($f['name'] ?? '');
             if (preg_match('/^[a-z][a-z0-9_-]{0,59}$/', $name) !== 1) {
-                $errors[] = "Campo #" . ($i + 1) . ": \"name\" non valido (minuscole, numeri, _ e -, inizia con una lettera).";
+                $errors[] = PanelText::t('Campo #{n}: "name" non valido (minuscole, numeri, _ e -, inizia con una lettera).', ['n' => $i + 1]);
                 continue;
             }
             if (in_array($name, self::RESERVED, true) || isset($names[$name])) {
-                $errors[] = "Campo \"$name\": nome riservato o duplicato.";
+                $errors[] = PanelText::t('Campo "{name}": nome riservato o duplicato.', ['name' => $name]);
                 continue;
             }
             $names[$name] = true;
             $type = (string)($f['type'] ?? 'text');
             if (!in_array($type, self::TYPES, true)) {
-                $errors[] = "Campo \"$name\": tipo \"$type\" non supportato (" . implode(', ', self::TYPES) . ').';
+                $errors[] = PanelText::t('Campo "{name}": tipo "{type}" non supportato ({types}).', ['name' => $name, 'type' => $type, 'types' => implode(', ', self::TYPES)]);
                 continue;
             }
             $max = (int)($f['max'] ?? ($type === 'textarea' ? self::MAX_LENGTH : 500));
@@ -65,11 +67,11 @@ final class FormFields
                     ? array_values(array_unique(array_filter(array_map(fn($o) => is_scalar($o) ? trim(mb_substr((string)$o, 0, 200)) : '', $raw), fn($o) => $o !== '')))
                     : [];
                 if ($options === []) {
-                    $errors[] = "Campo \"$name\": servono le opzioni tra cui scegliere.";
+                    $errors[] = PanelText::t('Campo "{name}": servono le opzioni tra cui scegliere.', ['name' => $name]);
                     continue;
                 }
                 if (count($options) > self::MAX_OPTIONS) {
-                    $errors[] = "Campo \"$name\": al massimo " . self::MAX_OPTIONS . ' opzioni.';
+                    $errors[] = PanelText::t('Campo "{name}": al massimo {n} opzioni.', ['name' => $name, 'n' => self::MAX_OPTIONS]);
                     continue;
                 }
             }
@@ -89,7 +91,7 @@ final class FormFields
             ];
         }
         if ($fields === [] && $errors === []) {
-            $errors[] = 'Definisci almeno un campo.';
+            $errors[] = PanelText::t('Definisci almeno un campo.');
         }
         return [$fields, $errors];
     }

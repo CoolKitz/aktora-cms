@@ -14,21 +14,21 @@ $line = static function (array $l) use ($e): string {
 };
 ?>
 <div class="toolbar">
-  <h1>Confronto · <?= $e($subject) ?></h1>
-  <a class="btn btn-ghost btn-sm" href="<?= $e($url($base . '/revisions')) ?>">Torna alle revisioni</a>
+  <h1><?= $e($t('Confronto · {subject}', ['subject' => $subject])) ?></h1>
+  <a class="btn btn-ghost btn-sm" href="<?= $e($url($base . '/revisions')) ?>"><?= $e($t('Torna alle revisioni')) ?></a>
 </div>
-<p class="lead">Versione attuale <span class="diff-arrow">→</span> <?= $pending ? '<strong>proposta AI #' . (int)$rev['id'] . '</strong> (non ancora applicata)' : 'revisione #' . (int)$rev['id'] . ' del ' . $e($time->format($rev['created_at'])) . ' (cosa cambierebbe ripristinandola)' ?>.
-  <span class="diff-legend"><span class="diff-del-chip">− tolto</span> <span class="diff-add-chip">+ aggiunto</span></span></p>
+<p class="lead"><?= $pending ? $th('Versione attuale {arrow} {b}proposta AI #{id}{/b} (non ancora applicata).', ['arrow' => '<span class="diff-arrow">→</span>', 'b' => '<strong>', '/b' => '</strong>', 'id' => (string)(int)$rev['id']]) : $th('Versione attuale {arrow} revisione #{id} del {date} (cosa cambierebbe ripristinandola).', ['arrow' => '<span class="diff-arrow">→</span>', 'id' => (string)(int)$rev['id'], 'date' => $e($time->format($rev['created_at']))]) ?>
+  <span class="diff-legend"><span class="diff-del-chip"><?= $e($t('− tolto')) ?></span> <span class="diff-add-chip"><?= $e($t('+ aggiunto')) ?></span></span></p>
 
 <?php if (!$changed): ?>
-<div class="card"><p class="muted">Nessuna differenza con la versione attuale.</p></div>
+<div class="card"><p class="muted"><?= $e($t('Nessuna differenza con la versione attuale.')) ?></p></div>
 <?php endif; ?>
 
 <?php foreach ($changed as $s): ?>
 <div class="card diff-card">
   <h2><?= $e($s['label']) ?></h2>
   <?php if ($s['hunks'] === null): ?>
-    <p class="muted">Le due versioni sono troppo diverse per un confronto riga per riga: usa l'anteprima.</p>
+    <p class="muted"><?= $e($t('Le due versioni sono troppo diverse per un confronto riga per riga: usa l\'anteprima.')) ?></p>
   <?php else: ?>
   <table class="diff">
     <?php foreach ($s['hunks'] as $h => $hunk): ?>
@@ -46,31 +46,31 @@ $line = static function (array $l) use ($e): string {
 </div>
 <?php endforeach; ?>
 
-<?php if ($same && $changed): ?><p class="help">Invariati: <?= $e(implode(', ', $same)) ?>.</p><?php endif; ?>
-<?php if (in_array('HTML', array_column($changed, 'label'), true)): ?><p class="help">Per rendere leggibile il confronto, le righe di codice molto lunghe sono mostrate andando a capo tra un tag e l'altro: il contenuto salvato non cambia.</p><?php endif; ?>
+<?php if ($same && $changed): ?><p class="help"><?= $e($t('Invariati: {names}.', ['names' => implode(', ', $same)])) ?></p><?php endif; ?>
+<?php if (in_array('HTML', array_column($changed, 'label'), true)): ?><p class="help"><?= $e($t('Per rendere leggibile il confronto, le righe di codice molto lunghe sono mostrate andando a capo tra un tag e l\'altro: il contenuto salvato non cambia.')) ?></p><?php endif; ?>
 
-<?php if (!empty($snippetsChanged)): ?><div class="flash flash-warn">Cambiati dopo questa proposta: <?= $e(implode(', ', $snippetsChanged)) ?> (frammenti che richiama). Il confronto qui sopra non li comprende: guarda l'anteprima, che li mostra come sono ora.</div><?php endif; ?>
+<?php if (!empty($snippetsChanged)): ?><div class="flash flash-warn"><?= $e($t('Cambiati dopo questa proposta: {names} (frammenti che richiama). Il confronto qui sopra non li comprende: guarda l\'anteprima, che li mostra come sono ora.', ['names' => implode(', ', $snippetsChanged)])) ?></div><?php endif; ?>
 <?php if ($changed): ?>
 <div class="actions">
-  <a class="btn btn-ghost" href="<?= $e($url($previewUrl)) ?>" target="_blank" rel="noopener">Anteprima</a>
+  <a class="btn btn-ghost" href="<?= $e($url($previewUrl)) ?>" target="_blank" rel="noopener"><?= $e($t('Anteprima')) ?></a>
   <?php if ($pending): ?>
   <?php if ($canDecide ?? true): ?>
   <form method="post" action="<?= $e($url($base . '/revisions/' . (int)$rev['id'] . '/restore')) ?>">
     <input type="hidden" name="_token" value="<?= $e($csrf) ?>">
     <input type="hidden" name="snippets_seen" value="<?= $e($snippetsSeen ?? '') ?>">
-    <button class="btn" type="submit" data-confirm="<?= $live ? 'Va online. Applicare?' : 'Applicare?' ?>">Applica la proposta</button>
+    <button class="btn" type="submit" data-confirm="<?= $e($live ? $t('Va online. Applicare?') : $t('Applicare?')) ?>"><?= $e($t('Applica la proposta')) ?></button>
   </form>
   <?php endif; ?>
   <?php if ($canDiscard ?? true): ?>
   <form method="post" action="<?= $e($url($base . '/revisions/' . (int)$rev['id'] . '/discard')) ?>">
     <input type="hidden" name="_token" value="<?= $e($csrf) ?>">
-    <button class="btn btn-ghost" type="submit" data-confirm="<?= ($canDecide ?? true) ? 'Scartare?' : 'Ritirare?' ?>"><?= ($canDecide ?? true) ? 'Scarta' : 'Ritira la proposta' ?></button>
+    <button class="btn btn-ghost" type="submit" data-confirm="<?= $e(($canDecide ?? true) ? $t('Scartare?') : $t('Ritirare?')) ?>"><?= $e(($canDecide ?? true) ? $t('Scarta') : $t('Ritira la proposta')) ?></button>
   </form>
   <?php endif; ?>
   <?php elseif ($canDecide ?? true): ?>
   <form method="post" action="<?= $e($url($base . '/revisions/' . (int)$rev['id'] . '/restore')) ?>">
     <input type="hidden" name="_token" value="<?= $e($csrf) ?>">
-    <button class="btn btn-ghost" type="submit" data-confirm="Ripristinare?">Ripristina questa revisione</button>
+    <button class="btn btn-ghost" type="submit" data-confirm="<?= $e($t('Ripristinare?')) ?>"><?= $e($t('Ripristina questa revisione')) ?></button>
   </form>
   <?php endif; ?>
 </div>

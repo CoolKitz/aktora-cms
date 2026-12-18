@@ -54,12 +54,12 @@ final class LivePreview
     {
         foreach ($fields as $f) {
             if (strlen($request->postString($f)) > self::MAX_FIELD) {
-                return self::notice('Il campo ' . $f . ' è troppo grande per l\'anteprima (come per il salvataggio, al massimo 2 MB).', 413);
+                return self::notice(\Aktora\I18n\PanelText::t('Il campo {field} è troppo grande per l\'anteprima (come per il salvataggio, al massimo 2 MB).', ['field' => $f]), 413);
             }
         }
         $who = (string)($app->auth()->user()['id'] ?? $request->ip);
         if ($app->limiter()->used('live-preview', $who, 60) >= self::PER_MINUTE) {
-            return self::notice('Troppe anteprime in un minuto: aspetta qualche secondo e premi "Aggiorna".', 429);
+            return self::notice(\Aktora\I18n\PanelText::t('Troppe anteprime in un minuto: aspetta qualche secondo e premi "Aggiorna".'), 429);
         }
         $app->limiter()->hit('live-preview', $who, 60);
         return null;
@@ -88,7 +88,7 @@ final class LivePreview
      */
     public static function notice(string $message, int $status = 200): Response
     {
-        $html = '<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Anteprima</title>'
+        $html = '<!DOCTYPE html><html lang="' . \Aktora\I18n\PanelText::lang() . '"><head><meta charset="utf-8"><title>' . htmlspecialchars(\Aktora\I18n\PanelText::t('Anteprima'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</title>'
             . '<style>body{font:15px/1.5 system-ui,sans-serif;color:#3b3355;background:#f7f5fc;margin:0;display:grid;place-items:center;min-height:100vh}p{max-width:30rem;padding:1.25rem 1.5rem;margin:1rem;background:#fff;border:1px solid #ddd6f3;border-radius:12px}</style>'
             . '</head><body><p>' . htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p></body></html>';
         return Response::html($html, $status)

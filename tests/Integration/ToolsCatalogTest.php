@@ -36,6 +36,11 @@ final class ToolsCatalogTest extends AppTestCase
         foreach (\Aktora\Tools\Catalog::GROUPS as $group) {
             $this->assertStringContainsString('data-group="' . $group . '"', $body);
         }
+        // The translatable names and descriptions repeat the Italian of Tools::LIST: they must not drift apart.
+        foreach (Tools::LIST as $key => [$name, $description]) {
+            $this->assertSame($name, \Aktora\Tools\Catalog::name($key));
+            $this->assertSame($description, \Aktora\Tools\Catalog::description($key));
+        }
     }
 
     public function testToolPage(): void

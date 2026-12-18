@@ -1,6 +1,18 @@
 (function () {
   'use strict';
 
+  // Texts in the panel's language: T(italian) looks the Italian up in #aktora-text (lang/<lang>/js.php), sent
+  // by the page when the panel is not in Italian; {name} placeholders take vars.name.
+  var TEXTS = (function () {
+    var el = document.getElementById('aktora-text');
+    try { return el ? JSON.parse(el.textContent || '{}') || {} : {}; } catch (e) { return {}; }
+  })();
+  function T(it, vars) {
+    var s = Object.prototype.hasOwnProperty.call(TEXTS, it) ? TEXTS[it] : it;
+    if (vars) { Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(String(vars[k])); }); }
+    return s;
+  }
+
   // A form refused for lack of a password confirmation: put back what the user had written (runs before the code
   // editors and the form builder read their textareas). Every element of that form is set from the sent data, so
   // a checkbox that was not sent is unchecked; files, passwords and the CSRF token are left alone.
@@ -71,7 +83,7 @@
       if (btn.classList.contains('armed')) { return; }
       ev.preventDefault();
       btn.classList.add('armed');
-      btn.textContent = btn.getAttribute('data-confirm') || 'Conferma?';
+      btn.textContent = btn.getAttribute('data-confirm') || T('Conferma?');
       timer = setTimeout(function () { btn.classList.remove('armed'); btn.textContent = label; }, 4000);
     });
   });
@@ -94,8 +106,8 @@
     var tokenInput = manual ? manual.querySelector('input[name="_token"]') : null;
     if (!manual || !tokenInput) { return; }
     manual.hidden = true;
-    var phases = { media: 'Download dei file', pages: 'Creazione delle pagine', code: 'Frammenti dal vecchio sito', redirects: 'Redirect dai vecchi indirizzi', finish: 'Conclusione' };
-    var reading = { pages: 'Lettura delle pagine', posts: 'Lettura degli articoli', blocks: 'Lettura dei blocchi riutilizzabili', thumbs: 'Lettura delle immagini in evidenza', plugins: 'Lettura dei plugin', snippets: 'Lettura degli snippet di codice', redirection: 'Lettura dei redirect', sample: 'Analisi delle pagine pubbliche', prepare: 'Preparazione del riepilogo' };
+    var phases = { media: T('Download dei file'), pages: T('Creazione delle pagine'), code: T('Frammenti dal vecchio sito'), redirects: T('Redirect dai vecchi indirizzi'), finish: T('Conclusione') };
+    var reading = { pages: T('Lettura delle pagine'), posts: T('Lettura degli articoli'), blocks: T('Lettura dei blocchi riutilizzabili'), thumbs: T('Lettura delle immagini in evidenza'), plugins: T('Lettura dei plugin'), snippets: T('Lettura degli snippet di codice'), redirection: T('Lettura dei redirect'), sample: T('Analisi delle pagine pubbliche'), prepare: T('Preparazione del riepilogo') };
     var phaseEl = box.querySelector('[data-import-phase]');
     var textEl = box.querySelector('[data-import-progress]');
     var bar = box.querySelector('progress');
@@ -112,15 +124,15 @@
           if (res === null) { return; }
           failures = 0;
           if (res.status === 'reading') {
-            if (phaseEl) { phaseEl.textContent = reading[res.phase] || 'Lettura in corso'; }
+            if (phaseEl) { phaseEl.textContent = reading[res.phase] || T('Lettura in corso'); }
             if (textEl && res.detail) { textEl.textContent = res.detail; }
             setTimeout(run, res.busy ? 3000 : 300);
             return;
           }
           if (res.status !== 'running') { location.reload(); return; }
           var p = res.progress || {};
-          if (phaseEl) { phaseEl.textContent = phases[res.phase] || 'In corso'; }
-          if (textEl) { textEl.textContent = 'File scaricati: ' + (p.media_done || 0) + ' di ' + (p.media || 0) + ' · Pagine create: ' + (p.content_done || 0) + ' di ' + (p.content || 0); }
+          if (phaseEl) { phaseEl.textContent = phases[res.phase] || T('In corso'); }
+          if (textEl) { textEl.textContent = T('File scaricati: {media_done} di {media} · Pagine create: {content_done} di {content}', { media_done: p.media_done || 0, media: p.media || 0, content_done: p.content_done || 0, content: p.content || 0 }); }
           if (bar) { bar.max = Math.max(1, (p.media || 0) + (p.content || 0)); bar.value = (p.media_done || 0) + (p.content_done || 0); }
           setTimeout(run, res.busy ? 3000 : 300);
         })
@@ -128,7 +140,7 @@
           failures++;
           if (failures < 4) { setTimeout(run, 5000); return; }
           manual.hidden = false;
-          if (textEl) { textEl.textContent = 'Il server non risponde: premi "Continua" per riprovare.'; }
+          if (textEl) { textEl.textContent = T('Il server non risponde: premi "Continua" per riprovare.'); }
         });
     };
     run();
@@ -164,14 +176,14 @@
           failures = 0;
           if (!res.running) { location.reload(); return; }
           if (bar) { bar.max = Math.max(1, res.total || 0); bar.value = res.done || 0; }
-          if (text) { text.textContent = (res.done || 0) + ' link controllati su ' + (res.total || 0) + '.'; }
+          if (text) { text.textContent = T('{done} link controllati su {total}.', { done: res.done || 0, total: res.total || 0 }); }
           setTimeout(run, res.busy ? 3000 : 200);
         })
         .catch(function () {
           failures++;
           if (failures < 4) { setTimeout(run, 5000); return; }
           manual.hidden = false;
-          if (text) { text.textContent = 'Il server non risponde: premi "Continua" per riprovare.'; }
+          if (text) { text.textContent = T('Il server non risponde: premi "Continua" per riprovare.'); }
         });
     };
     run();
@@ -187,7 +199,7 @@
     var maxSide = parseInt(form.getAttribute('data-max-dimension') || '0', 10);
     var maxBytes = parseInt(form.getAttribute('data-max-bytes') || '0', 10);
     if (!input || !list || !window.fetch || !window.FormData) { return; }
-    var mb = function (b) { return (b / 1048576).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + ' MB'; };
+    var mb = function (b) { return (b / 1048576).toLocaleString(document.documentElement.lang || 'it', { maximumFractionDigits: 1 }) + ' MB'; };
 
     // A photo heavier than the server takes (often PHP's own limit on shared hosting, far below Aktora' one) is
     // scaled in the browser to the site's longest side, then made lighter step by step, before it is sent: the
@@ -204,7 +216,7 @@
     var shrink = function (file) {
       if (!maxBytes || file.size <= maxBytes) { return Promise.resolve(file); }
       if (!/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap) {
-        return Promise.reject(new Error('Pesa ' + mb(file.size) + ': il server accetta al massimo ' + mb(maxBytes) + ' per file.'));
+        return Promise.reject(new Error(T('Pesa {size}: il server accetta al massimo {max} per file.', { size: mb(file.size), max: mb(maxBytes) })));
       }
       return createImageBitmap(file).then(function (bmp) {
         var scale = maxSide > 0 ? Math.min(1, maxSide / Math.max(bmp.width, bmp.height)) : 1;
@@ -219,7 +231,7 @@
               return new File([blob], file.name.replace(/\.[^.]+$/, '') + ext, { type: t[0] });
             }
             if (i + 1 < tries.length) { return attempt(i + 1); }
-            throw new Error('Anche ridotta pesa troppo: il server accetta al massimo ' + mb(maxBytes) + ' per file.');
+            throw new Error(T('Anche ridotta pesa troppo: il server accetta al massimo {max} per file.', { max: mb(maxBytes) }));
           });
         };
         return attempt(0);
@@ -232,7 +244,7 @@
 
     var toJpeg = function (file) {
       return new Promise(function (resolve, reject) {
-        if (!window.createImageBitmap) { reject(new Error('Questo browser non sa convertire le foto HEIC: usa Safari oppure esportale in JPEG.')); return; }
+        if (!window.createImageBitmap) { reject(new Error(T('Questo browser non sa convertire le foto HEIC: usa Safari oppure esportale in JPEG.'))); return; }
         createImageBitmap(file).then(function (bmp) {
           var scale = maxSide > 0 ? Math.min(1, maxSide / Math.max(bmp.width, bmp.height)) : 1;
           var canvas = document.createElement('canvas');
@@ -240,11 +252,11 @@
           canvas.height = Math.max(1, Math.round(bmp.height * scale));
           canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
           canvas.toBlob(function (blob) {
-            if (!blob) { reject(new Error('Conversione non riuscita: esporta la foto in JPEG.')); return; }
+            if (!blob) { reject(new Error(T('Conversione non riuscita: esporta la foto in JPEG.'))); return; }
             resolve(new File([blob], file.name.replace(/\.(heic|heif)$/i, '.jpg'), { type: 'image/jpeg' }));
           }, 'image/jpeg', 0.92);
         }).catch(function () {
-          reject(new Error('Questo browser non sa leggere le foto HEIC: usa Safari, oppure su iPhone scegli Impostazioni → Fotocamera → Formati → "Più compatibile".'));
+          reject(new Error(T('Questo browser non sa leggere le foto HEIC: usa Safari, oppure su iPhone scegli Impostazioni → Fotocamera → Formati → "Più compatibile".')));
         });
       });
     };
@@ -256,7 +268,7 @@
       label.textContent = name;
       var state = document.createElement('span');
       state.className = 'upload-state';
-      state.textContent = 'In attesa';
+      state.textContent = T('In attesa');
       li.appendChild(label);
       li.appendChild(state);
       list.appendChild(li);
@@ -267,12 +279,12 @@
     var send = function (item) {
       var file = item.file;
       var heic = /\.(heic|heif)$/i.test(file.name);
-      var prepare = heic && convert ? (item.ui.set('Conversione in JPEG…', 'busy'), toJpeg(file)) : Promise.resolve(file);
+      var prepare = heic && convert ? (item.ui.set(T('Conversione in JPEG…'), 'busy'), toJpeg(file)) : Promise.resolve(file);
       return prepare.then(function (ready) {
-        if (maxBytes && ready.size > maxBytes) { item.ui.set('Riduzione della foto (' + mb(ready.size) + ')…', 'busy'); }
+        if (maxBytes && ready.size > maxBytes) { item.ui.set(T('Riduzione della foto ({size})…', { size: mb(ready.size) }), 'busy'); }
         return shrink(ready);
       }).then(function (ready) {
-        item.ui.set('Caricamento…', 'busy');
+        item.ui.set(T('Caricamento…'), 'busy');
         var data = new FormData();
         ['_token', 'visibility', 'folder_id', 'from'].forEach(function (n) {
           var field = form.querySelector('[name="' + n + '"]');
@@ -287,17 +299,17 @@
       }).then(function (res) {
         if (!res) { return; }
         return res.json().catch(function () { return null; }).then(function (json) {
-          if (json && json.ok) { done++; item.ui.set(json.message || 'Caricato', 'ok'); return; }
+          if (json && json.ok) { done++; item.ui.set(json.message || T('Caricato'), 'ok'); return; }
           failed++;
           var why = json && json.error ? json.error
-            : res.status === 419 ? 'La sessione è scaduta: ricarica la pagina e riprova.'
-            : res.status === 413 ? 'File troppo grande per il server.'
-            : 'Il server si è fermato su questo file senza dire perché (codice ' + res.status + '): di solito è una foto troppo pesante per la memoria o per il tempo concessi dall\'hosting. Il dettaglio è nel registro di Aktora (storage/logs) o in quello dell\'hosting.';
+            : res.status === 419 ? T('La sessione è scaduta: ricarica la pagina e riprova.')
+            : res.status === 413 ? T('File troppo grande per il server.')
+            : T('Il server si è fermato su questo file senza dire perché (codice {code}): di solito è una foto troppo pesante per la memoria o per il tempo concessi dall\'hosting. Il dettaglio è nel registro di Aktora (storage/logs) o in quello dell\'hosting.', { code: res.status });
           item.ui.set(why, 'err');
         });
       }).catch(function (err) {
         failed++;
-        item.ui.set(err && err.message ? err.message : 'Invio non riuscito: controlla la connessione.', 'err');
+        item.ui.set(err && err.message ? err.message : T('Invio non riuscito: controlla la connessione.'), 'err');
       });
     };
 
@@ -311,7 +323,7 @@
           again.className = 'upload-again';
           var link = document.createElement('a');
           link.href = window.location.href;
-          link.textContent = 'Aggiorna l\'elenco dei file';
+          link.textContent = T('Aggiorna l\'elenco dei file');
           again.appendChild(link);
           list.appendChild(again);
         }
@@ -413,7 +425,7 @@
       var text = btn.getAttribute('data-copy') || '';
       // A path ("/media/…") becomes a full address on this site.
       if (text.charAt(0) === '/') { try { text = new URL(text, location.href).href; } catch (e) { /* keep as is */ } }
-      var done = function () { var t = btn.textContent; btn.textContent = 'Copiato'; setTimeout(function () { btn.textContent = t; }, 1500); };
+      var done = function () { var t = btn.textContent; btn.textContent = T('Copiato'); setTimeout(function () { btn.textContent = t; }, 1500); };
       if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done); }
       // A textarea keeps line breaks (an input would put a whole Markdown guide on one line).
       else { var i = document.createElement('textarea'); i.value = text; document.body.appendChild(i); i.select(); document.execCommand('copy'); i.remove(); done(); }
@@ -440,7 +452,7 @@
     var hint = card.querySelector('.placement-hint');
     if (!hint) { return; }
     card.querySelectorAll('input[name="placement"]').forEach(function (radio) {
-      radio.addEventListener('change', function () { hint.textContent = '— ' + (radio.value === 'all' ? 'escluse' : 'dove compare'); });
+      radio.addEventListener('change', function () { hint.textContent = '— ' + (radio.value === 'all' ? T('escluse') : T('dove compare')); });
     });
   });
 
@@ -463,7 +475,7 @@
     var update = function () {
       var title = field('og_title').value.trim() || (field('meta_title') && field('meta_title').value.trim()) || (field('title') && field('title').value.trim()) || preview.getAttribute('data-fallback-title');
       var desc = field('og_description').value.trim() || (field('meta_description') && field('meta_description').value.trim()) || preview.getAttribute('data-fallback-desc');
-      preview.querySelector('.share-title').textContent = title || 'Titolo della pagina';
+      preview.querySelector('.share-title').textContent = title || T('Titolo della pagina');
       preview.querySelector('.share-desc').textContent = desc || '';
       var opt = field('og_image_id').selectedOptions[0];
       var src = opt ? opt.getAttribute('data-src') : '';
@@ -473,7 +485,7 @@
       var h = opt ? parseInt(opt.getAttribute('data-h') || '0', 10) : 0;
       if (hint) {
         var small = src && w > 0 && (w < 600 || h < 315);
-        hint.textContent = small ? 'Immagine piccola (' + w + '×' + h + '): i social potrebbero mostrarla in miniatura. Meglio almeno 1200×630.' : hintText;
+        hint.textContent = small ? T('Immagine piccola ({w}×{h}): i social potrebbero mostrarla in miniatura. Meglio almeno 1200×630.', { w: w, h: h }) : hintText;
         hint.classList.toggle('warn', !!small);
       }
     };
@@ -493,7 +505,7 @@
       if (!ta) { return; }
       if (ta.value.trim() !== '' && !btn.classList.contains('armed')) {
         btn.classList.add('armed');
-        btn.textContent = 'Sostituire?';
+        btn.textContent = T('Sostituire?');
         timer = setTimeout(function () { btn.classList.remove('armed'); btn.textContent = label; }, 4000);
         return;
       }
@@ -579,7 +591,7 @@
       var bar = document.createElement('div');
       bar.className = 'tabs tool-tabs';
       bar.setAttribute('role', 'tablist');
-      bar.setAttribute('aria-label', 'Sezioni dello strumento');
+      bar.setAttribute('aria-label', T('Sezioni dello strumento'));
       panes.forEach(function (p, i) {
         p.id = p.id || ('pane-' + i);
         p.setAttribute('role', 'tabpanel');
@@ -587,7 +599,7 @@
         b.type = 'button';
         b.setAttribute('role', 'tab');
         b.setAttribute('aria-controls', p.id);
-        b.textContent = p.getAttribute('data-tab-label') || ('Sezione ' + (i + 1));
+        b.textContent = p.getAttribute('data-tab-label') || T('Sezione {n}', { n: i + 1 });
         b.addEventListener('click', function () { showPane(i); });
         b.addEventListener('keydown', function (ev) {
           var d = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
@@ -700,7 +712,7 @@
       var doc = holder.ownerDocument;
       var f = doc.createElement('iframe');
       f.name = frameName;
-      f.title = 'Anteprima con le modifiche non salvate';
+      f.title = T('Anteprima con le modifiche non salvate');
       f.setAttribute('sandbox', 'allow-scripts');
       if (old && old.parentNode === holder) { holder.replaceChild(f, old); } else { holder.appendChild(f); }
       return f;
@@ -783,7 +795,7 @@
     var showOpen = function () {
       pv.classList.toggle('is-open', open);
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      toggle.textContent = open ? 'Nascondi l\'anteprima' : 'Mostra l\'anteprima';
+      toggle.textContent = open ? T('Nascondi l\'anteprima') : T('Mostra l\'anteprima');
     };
     toggle.addEventListener('click', function () {
       open = !open;
@@ -869,24 +881,24 @@
       if (el) { el.textContent = text; el.className = isError ? 'flash flash-error' : 'help'; }
     }
     function rescue(box, r) {
-      say(box, 'Ritorno alla versione precedente: rimetto il codice…');
+      say(box, T('Ritorno alla versione precedente: rimetto il codice…'));
       var post = function (phase) {
         var body = new FormData();
         body.append('secret', r.secret);
         body.append('phase', phase);
         return fetch(r.url, { method: 'POST', body: body, credentials: 'same-origin' }).then(function (res) {
-          return res.json().catch(function () { return { ok: false, message: 'Risposta non valida.' }; });
+          return res.json().catch(function () { return { ok: false, message: T('Risposta non valida.') }; });
         });
       };
       post('code').then(function (a) {
-        if (!a.ok) { throw new Error(a.message || 'Non è stato possibile rimettere il codice precedente.'); }
-        say(box, 'Ritorno alla versione precedente: rimetto il database…');
+        if (!a.ok) { throw new Error(a.message || T('Non è stato possibile rimettere il codice precedente.')); }
+        say(box, T('Ritorno alla versione precedente: rimetto il database…'));
         return post('db');
       }).then(function (b) {
-        say(box, b.message || 'Fatto.', !b.ok);
+        say(box, b.message || T('Fatto.'), !b.ok);
         setTimeout(function () { location.href = box.getAttribute('data-update-page') || location.href; }, 2500);
       }).catch(function (err) {
-        say(box, err.message + ' Ricarica la pagina e usa "Torna alla versione precedente", oppure ricarica la versione precedente via FTP.', true);
+        say(box, T('{error} Ricarica la pagina e usa "Torna alla versione precedente", oppure ricarica la versione precedente via FTP.', { error: err.message }), true);
       });
     }
 
@@ -910,7 +922,7 @@
     }
     function serverError() {
       if (++failures < 3) { setTimeout(next, 3000); return; }
-      if (rescueInfo) { rescue(box, rescueInfo); } else { say(box, 'Il server non risponde: ricarica la pagina.', true); }
+      if (rescueInfo) { rescue(box, rescueInfo); } else { say(box, T('Il server non risponde: ricarica la pagina.'), true); }
     }
     function next() {
       var body = new FormData();
@@ -1003,7 +1015,7 @@
       body.append('_token', token);
       Object.keys(fields || {}).forEach(function (k) { body.append(k, fields[k]); });
       return fetch(url, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-Aktora-Step': '1' } }).then(function (res) {
-        return res.json().catch(function () { return { error: 'Risposta non valida del server.' }; });
+        return res.json().catch(function () { return { error: T('Risposta non valida del server.') }; });
       });
     };
     var say = function (box, text) {
@@ -1011,14 +1023,14 @@
       if (el) { el.textContent = text; el.hidden = !text; }
     };
     var why = function (err) {
-      if (err && err.name === 'InvalidStateError') { return 'Su questo dispositivo c\'è già una passkey per il tuo account.'; }
-      if (err && err.name === 'NotAllowedError') { return 'Operazione annullata o scaduta.'; }
+      if (err && err.name === 'InvalidStateError') { return T('Su questo dispositivo c\'è già una passkey per il tuo account.'); }
+      if (err && err.name === 'NotAllowedError') { return T('Operazione annullata o scaduta.'); }
       if (err && err.name === 'AbortError') { return ''; }
-      return (err && err.message) || 'Operazione non riuscita.';
+      return (err && err.message) || T('Operazione non riuscita.');
     };
     var serverError = function (data) {
-      if (data && data.status === 'reauth') { return 'Per aggiungere una passkey conferma prima la password: ricarica la pagina.'; }
-      return (data && (data.error || data.message)) || 'Operazione non riuscita.';
+      if (data && data.status === 'reauth') { return T('Per aggiungere una passkey conferma prima la password: ricarica la pagina.'); }
+      return (data && (data.error || data.message)) || T('Operazione non riuscita.');
     };
     var requestOptions = function (o) {
       return {
@@ -1101,7 +1113,7 @@
         PublicKeyCredential.isConditionalMediationAvailable().then(function (ok) {
           if (!ok) { return; }
           waiting = new AbortController();
-          getFlow(button, waiting).catch(function (err) { var t = why(err); if (t && t !== 'Operazione annullata o scaduta.') { say(button, t); } });
+          getFlow(button, waiting).catch(function (err) { var t = why(err); if (t && t !== T('Operazione annullata o scaduta.')) { say(button, t); } });
         });
       }
     });

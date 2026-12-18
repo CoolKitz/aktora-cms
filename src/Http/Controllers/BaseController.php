@@ -8,6 +8,7 @@ namespace Aktora\Http\Controllers;
 use Aktora\Core\App;
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 
 abstract class BaseController
 {
@@ -22,10 +23,11 @@ abstract class BaseController
         $request = $this->app->request();
         $restore = $installed && $request !== null && $this->app->auth()->user() !== null ? $this->app->takePendingForm($request) : null;
         if ($restore !== null && $restore['auto']) {
-            $this->flash('success', 'Password confermata: completo l\'operazione che avevi avviato…');
+            $this->flash('success', PanelText::t('Password confermata: completo l\'operazione che avevi avviato…'));
         } elseif ($restore !== null) {
-            $this->flash('warn', 'Abbiamo rimesso nel modulo i dati che avevi scritto: controllali e premi di nuovo il pulsante per salvare.'
-                . ($restore['files'] ? ' I file scelti vanno selezionati di nuovo.' : ''));
+            $this->flash('warn', $restore['files']
+                ? PanelText::t('Abbiamo rimesso nel modulo i dati che avevi scritto: controllali e premi di nuovo il pulsante per salvare. I file scelti vanno selezionati di nuovo.')
+                : PanelText::t('Abbiamo rimesso nel modulo i dati che avevi scritto: controllali e premi di nuovo il pulsante per salvare.'));
         }
         $base = [
             'nonce' => $this->app->nonce(),
@@ -48,6 +50,8 @@ abstract class BaseController
             'toolsOn' => $installed ? array_merge(array_values(array_filter(['stats', 'links'], fn(string $t): bool => $this->app->tools()->enabled($t))), $this->app->hub()->enabled() ? ['hub'] : []) : [],
             // Whether "Accedi con Google" and its relatives can be offered (login, profile, confirmation, invitation).
             // Look of the panel: the user's choice or the site default (\Aktora\Core\PanelTheme).
+            // The site's language of the panel (Impostazioni), for those who did not choose one.
+            'panelLang' => $installed ? $this->app->settings()->get('panel_lang', \Aktora\I18n\PanelText::DEFAULT) : \Aktora\I18n\PanelText::lang(),
             'panel' => $installed ? \Aktora\Core\PanelTheme::resolve($this->app->settings(), $this->app->auth()->user()) : ['theme' => \Aktora\Core\PanelTheme::DEFAULT_THEME, 'appearance' => 'auto'],
             // A role that requires a passkey, without one, where none can be made: said at the top of every page.
             'passkeyWarning' => $installed ? $this->passkeyWarning() : null,
@@ -66,11 +70,12 @@ abstract class BaseController
             return null;
         }
         if ($this->app->passkeyGrace()) {
-            return 'Il sito ha cambiato dominio: le passkey valgono solo sul vecchio. Aggiungine una per questo indirizzo (Profilo → Passkey) entro il '
-                . $this->app->time()->format(gmdate('Y-m-d H:i:s', $this->app->domainChange()->graceUntil())) . '.';
+            return PanelText::t('Il sito ha cambiato dominio: le passkey valgono solo sul vecchio. Aggiungine una per questo indirizzo (Profilo → Passkey) entro il {date}.', [
+                'date' => $this->app->time()->format(gmdate('Y-m-d H:i:s', $this->app->domainChange()->graceUntil())),
+            ]);
         }
         $why = $this->app->passkeys()->unavailable($request);
-        return $why === null ? null : 'Il tuo ruolo richiede una passkey, ma da qui non si può creare. ' . $why . ' Se l\'indirizzo pubblico del sito è sbagliato, correggilo in Impostazioni.';
+        return $why === null ? null : PanelText::t('Il tuo ruolo richiede una passkey, ma da qui non si può creare. {why} Se l\'indirizzo pubblico del sito è sbagliato, correggilo in Impostazioni.', ['why' => $why]);
     }
 
     /**
@@ -83,10 +88,11 @@ abstract class BaseController
     {
         $e = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $to = $this->app->url($path);
-        return Response::html('<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="robots" content="noindex">'
-            . '<meta http-equiv="refresh" content="0;url=' . $e($to) . '"><title>Un momento…</title></head>'
+        $wait = $e(PanelText::t('Un momento…'));
+        return Response::html('<!DOCTYPE html><html lang="' . $e(PanelText::lang()) . '"><head><meta charset="utf-8"><meta name="robots" content="noindex">'
+            . '<meta http-equiv="refresh" content="0;url=' . $e($to) . '"><title>' . $wait . '</title></head>'
             . '<body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;color:#333">'
-            . '<p>Un momento… <a href="' . $e($to) . '">Continua</a></p></body></html>')
+            . '<p>' . $wait . ' <a href="' . $e($to) . '">' . $e(PanelText::t('Continua')) . '</a></p></body></html>')
             ->withHeader('Referrer-Policy', 'no-referrer');
     }
 
@@ -143,6 +149,6 @@ abstract class BaseController
 
     protected function notFound(): Response
     {
-        return $this->app->errorResponse(404, 'Pagina non trovata.');
+        return $this->app->errorResponse(404, PanelText::t('Pagina non trovata.'));
     }
 }

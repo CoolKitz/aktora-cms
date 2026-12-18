@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace Aktora\Wp;
 
+use Aktora\I18n\PanelText;
+
 /**
  * Token-level analysis + rewriting of plugin source. Default deny:
  *  - direct calls to internal functions not allowed by Policy are rewritten to aktora_blocked() (HARD ones also block activation);
@@ -53,7 +55,7 @@ final class PluginScanner
             if (strlen($code) > 2_000_000) {
                 if ($php) {
                     $result['files']++;
-                    $result['blocked'][] = ['file' => $rel, 'line' => 0, 'type' => 'size', 'message' => 'File troppo grande.'];
+                    $result['blocked'][] = ['file' => $rel, 'line' => 0, 'type' => 'size', 'message' => PanelText::t('File troppo grande.')];
                 }
                 continue;
             }
@@ -79,7 +81,7 @@ final class PluginScanner
             foreach (self::WARN_PATTERNS as $re => [$type, $msg]) {
                 if (preg_match_all($re, $code, $m, PREG_OFFSET_CAPTURE) > 0) {
                     foreach (array_slice($m[0], 0, 3) as [, $offset]) {
-                        $result['warnings'][] = ['file' => $rel, 'line' => substr_count($code, "\n", 0, $offset) + 1, 'type' => $type, 'message' => $msg];
+                        $result['warnings'][] = ['file' => $rel, 'line' => substr_count($code, "\n", 0, $offset) + 1, 'type' => $type, 'message' => self::patternMessage($type, $msg)];
                     }
                 }
             }
@@ -99,7 +101,7 @@ final class PluginScanner
         $a = $this->analyze($code, $sourcePath);
         if ($a['blocked'] !== []) {
             $first = $a['blocked'][0];
-            throw new BlockedCall('Codice non consentito (riga ' . $first['line'] . '): ' . $first['message']);
+            throw new BlockedCall(PanelText::t('Codice non consentito (riga {line}): {message}', ['line' => $first['line'], 'message' => $first['message']]));
         }
         return $a['code'];
     }
@@ -115,7 +117,7 @@ final class PluginScanner
         try {
             $tokens = token_get_all($code, TOKEN_PARSE);
         } catch (\ParseError $e) {
-            return ['code' => $code, 'blocked' => [['line' => $e->getLine(), 'type' => 'parse', 'message' => 'Errore di sintassi: ' . $e->getMessage()]], 'warnings' => [], 'replaced' => []];
+            return ['code' => $code, 'blocked' => [['line' => $e->getLine(), 'type' => 'parse', 'message' => PanelText::t('Errore di sintassi: {error}', ['error' => $e->getMessage()])]], 'warnings' => [], 'replaced' => []];
         }
         $n = count($tokens);
         $pairs = self::pairs($tokens);
@@ -143,7 +145,7 @@ final class PluginScanner
                 $kind = array_pop($braceKinds);
                 $nx = self::next($tokens, $i);
                 if ($kind === 'dynamic' && $nx !== null && $tokens[$nx] === '(') {
-                    $this->block($line, 'dynamic-call', 'Chiamata tramite nome calcolato (${...}() o ->{...}()) non supportata.');
+                    $this->block($line, 'dynamic-call', PanelText::t('Chiamata tramite nome calcolato (${...}() o ->{...}()) non supportata.'));
                 }
             }
 
@@ -155,11 +157,11 @@ final class PluginScanner
                 continue;
             }
             if ($id === T_EVAL) {
-                $this->block($line, 'eval', 'eval() non è consentito.');
+                $this->block($line, 'eval', PanelText::t('eval() non è consentito.'));
                 continue;
             }
             if ($text === '`') {
-                $this->block($line, 'backticks', 'Operatore backtick (esecuzione di comandi) non consentito.');
+                $this->block($line, 'backticks', PanelText::t('Operatore backtick (esecuzione di comandi) non consentito.'));
                 continue;
             }
             if ($id === T_DIR && $sourcePath !== null) {
@@ -179,7 +181,7 @@ final class PluginScanner
                 if ($nx !== null && is_array($tokens[$nx]) && in_array($tokens[$nx][0], [T_STRING, T_NAME_QUALIFIED], true)) {
                     $namespace = $tokens[$nx][1];
                     if (self::isAktoraName($namespace)) {
-                        $this->block($line, 'aktora-internal', ('Il namespace ' . \Aktora\Core\Brand::NAME . ' è riservato.'));
+                        $this->block($line, 'aktora-internal', PanelText::t('Il namespace {brand} è riservato.', ['brand' => \Aktora\Core\Brand::NAME]));
                     }
                 }
                 continue;
@@ -201,7 +203,7 @@ final class PluginScanner
                 if ($nx !== null && $tokens[$nx] === '(') {
                     $before[$i] .= '\\aktora_callable(';
                     $after[$i] .= ')';
-                    $this->warn($line, 'dynamic-call', 'Chiamata tramite stringa: verrà controllata a runtime.');
+                    $this->warn($line, 'dynamic-call', PanelText::t('Chiamata tramite stringa: verrà controllata a runtime.'));
                 }
                 continue;
             }
@@ -242,7 +244,7 @@ final class PluginScanner
 
         if (in_array($prevId, [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON], true)) {
             if ($isCall && in_array($lower, Policy::FORBIDDEN_METHODS, true)) {
-                $this->block($line, 'closure-rebind', "Il metodo $name() (ricollegamento di closure) non è consentito.");
+                $this->block($line, 'closure-rebind', PanelText::t('Il metodo {name}() (ricollegamento di closure) non è consentito.', ['name' => $name]));
             }
             return null;
         }
@@ -252,7 +254,7 @@ final class PluginScanner
         }
         if (in_array($prevId, [T_FUNCTION, T_CONST, T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM, T_GOTO, T_FN], true)) {
             if ($prevId === T_FUNCTION && str_starts_with($lower, 'aktora_')) {
-                $this->block($line, 'aktora-internal', 'Le funzioni aktora_* sono riservate.');
+                $this->block($line, 'aktora-internal', PanelText::t('Le funzioni aktora_* sono riservate.'));
             }
             return null;
         }
@@ -260,7 +262,7 @@ final class PluginScanner
             return null;
         }
         if (self::isAktoraName($name)) {
-            $this->block($line, 'aktora-internal', ('Accesso alle classi interne di ' . \Aktora\Core\Brand::NAME . ' non consentito.'));
+            $this->block($line, 'aktora-internal', PanelText::t('Accesso alle classi interne di {brand} non consentito.', ['brand' => \Aktora\Core\Brand::NAME]));
             return null;
         }
 
@@ -279,7 +281,7 @@ final class PluginScanner
                 return null;
             }
             if (str_starts_with($global, 'aktora_')) {
-                $this->block($line, 'aktora-internal', 'Le funzioni aktora_* sono riservate.');
+                $this->block($line, 'aktora-internal', PanelText::t('Le funzioni aktora_* sono riservate.'));
                 return null;
             }
             if (isset(Policy::REPLACED[$global])) {
@@ -296,7 +298,7 @@ final class PluginScanner
         // (new, extends, static calls, use imports, catch, type hints...).
         $short = substr(strrchr('\\' . $name, '\\') ?: $name, 1);
         if (Policy::classForbidden($name) || ($t[0] === T_STRING && Policy::classForbidden($short))) {
-            $this->block($line, 'internal-class', "La classe interna $name non è disponibile ai plugin.");
+            $this->block($line, 'internal-class', PanelText::t('La classe interna {name} non è disponibile ai plugin.', ['name' => $name]));
         }
         return null;
     }
@@ -309,9 +311,9 @@ final class PluginScanner
     private function blockedCall(array $tokens, int $i, array $pairs, string $fn, int $line): array
     {
         if (in_array($fn, Policy::HARD, true)) {
-            $this->block($line, 'blocked-function', "Chiamata a $fn() non consentita.");
+            $this->block($line, 'blocked-function', PanelText::t('Chiamata a {fn}() non consentita.', ['fn' => $fn]));
         } else {
-            $this->warn($line, 'unavailable-function', "$fn() non è disponibile nella sandbox: la chiamata genererà un errore.");
+            $this->warn($line, 'unavailable-function', PanelText::t('{fn}() non è disponibile nella sandbox: la chiamata genererà un errore.', ['fn' => $fn]));
         }
         // `\aktora_blocked('fn')(args)`: the outer call throws before its arguments are evaluated.
         return ['\\aktora_blocked(' . var_export($fn, true) . ')', null];
@@ -335,26 +337,26 @@ final class PluginScanner
                 // $o->$m(...): the method name is vetted at runtime (no call/bind/bindTo on closures, etc.).
                 $before[$i] .= '{\\aktora_method_name(';
                 $after[$i] .= ')}';
-                $this->warn((int)$tokens[$i][2], 'dynamic-call', 'Metodo con nome calcolato: verrà controllato a runtime.');
+                $this->warn((int)$tokens[$i][2], 'dynamic-call', PanelText::t('Metodo con nome calcolato: verrà controllato a runtime.'));
             }
             return;
         }
         if ($prevId === T_DOUBLE_COLON) {
             if ($tokens[$nx] === '(') {
-                $this->block((int)$tokens[$i][2], 'dynamic-call', 'Metodo statico con nome calcolato (X::$m()) non supportato: usa call_user_func([X::class, $m]).');
+                $this->block((int)$tokens[$i][2], 'dynamic-call', PanelText::t('Metodo statico con nome calcolato (X::$m()) non supportato: usa call_user_func([X::class, $m]).'));
             }
             return;
         }
         $wraps = $tokens[$nx] === '(' || (is_array($tokens[$nx]) && $tokens[$nx][0] === T_DOUBLE_COLON);
         if ($wraps && $prevId === T_CURLY_OPEN) {
             // "{$f()}" cannot be rewritten inside string interpolation.
-            $this->block((int)$tokens[$i][2], 'interpolated-call', 'Chiamata dinamica dentro una stringa interpolata non supportata.');
+            $this->block((int)$tokens[$i][2], 'interpolated-call', PanelText::t('Chiamata dinamica dentro una stringa interpolata non supportata.'));
             return;
         }
         if ($tokens[$nx] === '(') {
             $before[$i] .= '\\aktora_callable(';
             $after[$i] .= ')';
-            $this->warn((int)$tokens[$i][2], 'dynamic-call', 'Chiamata tramite variabile: il bersaglio verrà controllato a runtime.');
+            $this->warn((int)$tokens[$i][2], 'dynamic-call', PanelText::t('Chiamata tramite variabile: il bersaglio verrà controllato a runtime.'));
         } elseif (is_array($tokens[$nx]) && $tokens[$nx][0] === T_DOUBLE_COLON) {
             $before[$i] .= '\\aktora_class(';
             $after[$i] .= ')';
@@ -385,7 +387,7 @@ final class PluginScanner
         if (is_array($tk) && $tk[0] === T_VARIABLE) {
             $nn = self::next($tokens, $nx);
             if ($nn !== null && (is_array($tokens[$nn]) && in_array($tokens[$nn][0], [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON], true) || $tokens[$nn] === '[' || $tokens[$nn] === '{')) {
-                $this->block($line, 'dynamic-new', 'Istanza di classe con nome calcolato complesso non supportata: usa una variabile semplice.');
+                $this->block($line, 'dynamic-new', PanelText::t('Istanza di classe con nome calcolato complesso non supportata: usa una variabile semplice.'));
                 return;
             }
             $before[$nx] .= '(\\aktora_class(';
@@ -421,26 +423,26 @@ final class PluginScanner
                 if ($qid === T_CLASS) {
                     return; // new class(...) {...}
                 }
-                $this->block($line, 'chained-call', 'Chiamata sul risultato di un\'altra chiamata (f()()) non supportata: assegnalo prima a una variabile.');
+                $this->block($line, 'chained-call', PanelText::t('Chiamata sul risultato di un\'altra chiamata (f()()) non supportata: assegnalo prima a una variabile.'));
                 return;
             }
             $before[$open] .= '\\aktora_callable';
-            $this->warn($line, 'dynamic-call', 'Chiamata su espressione calcolata: verrà controllata a runtime.');
+            $this->warn($line, 'dynamic-call', PanelText::t('Chiamata su espressione calcolata: verrà controllata a runtime.'));
             return;
         }
         if ($pid === ']') {
             $start = $this->chainStart($tokens, $p, $pairs);
             if ($start === null) {
-                $this->block($line, 'chained-call', 'Chiamata su elemento di array/proprietà calcolata non supportata: assegnalo prima a una variabile.');
+                $this->block($line, 'chained-call', PanelText::t('Chiamata su elemento di array/proprietà calcolata non supportata: assegnalo prima a una variabile.'));
                 return;
             }
             $before[$start] = '\\aktora_callable(' . $before[$start];
             $before[$i] = ')' . $before[$i];
-            $this->warn($line, 'dynamic-call', 'Chiamata su elemento di array: verrà controllata a runtime.');
+            $this->warn($line, 'dynamic-call', PanelText::t('Chiamata su elemento di array: verrà controllata a runtime.'));
             return;
         }
         if ($pid === '"' || $pid === T_END_HEREDOC) {
-            $this->block($line, 'chained-call', 'Chiamata su stringa interpolata non supportata.');
+            $this->block($line, 'chained-call', PanelText::t('Chiamata su stringa interpolata non supportata.'));
         }
     }
 
@@ -507,7 +509,7 @@ final class PluginScanner
                 }
                 $fn = strtolower(ltrim($tokens[$k][1], '\\'));
                 if (str_starts_with($fn, 'aktora_') || (Policy::isInternalFunction($fn) && (!Policy::functionAllowed($fn) || isset(Policy::REPLACED[$fn])))) {
-                    $this->block($line, 'use-function', "Importazione della funzione interna $fn non consentita.");
+                    $this->block($line, 'use-function', PanelText::t('Importazione della funzione interna {fn} non consentita.', ['fn' => $fn]));
                 }
             }
         }
@@ -577,6 +579,19 @@ final class PluginScanner
             $n = substr($n, 10);
         }
         return $n === 'aktora' || str_starts_with($n, 'aktora\\');
+    }
+
+    /** The message of a WARN_PATTERNS entry in the language of the panel. */
+    private static function patternMessage(string $type, string $message): string
+    {
+        return match ($type) {
+            'variable-variables' => PanelText::t('Variabili variabili ($$x): comportamento non analizzabile staticamente.'),
+            'base64' => PanelText::t('Uso di base64_decode: spesso usato per offuscare codice.'),
+            'obfuscation' => PanelText::t('Funzioni tipiche di codice offuscato.'),
+            'superglobals' => PanelText::t('Accesso diretto alle superglobali: verificare la sanitizzazione.'),
+            'table-prefix' => PanelText::t('Nome di tabella scritto a mano con "wp_" o "aeg_": in {brand} le tabelle dei plugin hanno il prefisso $wpdb->prefix (aktora_wp_ in un\'installazione normale) e questa query verrà rifiutata.', ['brand' => \Aktora\Core\Brand::NAME]),
+            default => $message,
+        };
     }
 
     private function block(int $line, string $type, string $message): void

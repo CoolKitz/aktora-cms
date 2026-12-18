@@ -8,6 +8,7 @@ namespace Aktora\Update;
 use Aktora\Backup\BackupException;
 use Aktora\Core\App;
 use Aktora\Core\Migrator;
+use Aktora\I18n\PanelText;
 
 /**
  * Updates this installation from the update server, one step per request (shared hosting time limits):
@@ -29,6 +30,30 @@ final class Updater
     ];
     public const CHANNELS = ['stable' => 'Stabile', 'preview' => 'Anteprima'];
     private const RESCUE_TTL = 7200;
+
+    /** The name of a step (STEPS) in the language of the panel. */
+    public static function stepLabel(string $step): string
+    {
+        return match ($step) {
+            'download' => \Aktora\I18n\PanelText::t('Scaricamento del pacchetto'),
+            'extract' => \Aktora\I18n\PanelText::t('Controllo del pacchetto'),
+            'backup' => \Aktora\I18n\PanelText::t('Backup di database e file'),
+            'swap' => \Aktora\I18n\PanelText::t('Preparazione e sostituzione del codice'),
+            'verify' => \Aktora\I18n\PanelText::t('Verifica della nuova versione'),
+            'finish' => \Aktora\I18n\PanelText::t('Pulizia'),
+            default => self::STEPS[$step] ?? $step,
+        };
+    }
+
+    /** The name of a channel (CHANNELS) in the language of the panel. */
+    public static function channelLabel(string $channel): string
+    {
+        return match ($channel) {
+            'stable' => \Aktora\I18n\PanelText::t('Stabile'),
+            'preview' => \Aktora\I18n\PanelText::t('Anteprima'),
+            default => self::CHANNELS[$channel] ?? $channel,
+        };
+    }
 
     private string $root;
     private string $dir;
@@ -259,18 +284,18 @@ final class Updater
         foreach (array_unique(array_merge(['', 'public'], Package::ITEMS)) as $item) {
             $path = $this->root . ($item === '' ? '' : '/' . $item);
             if (file_exists($path) && !is_writable($path)) {
-                $writable[] = $item === '' ? 'cartella principale' : $item;
+                $writable[] = $item === '' ? PanelText::t('cartella principale') : $item;
             }
         }
         $space = @disk_free_space($this->app->storageDir());
         $free = $space === false ? null : (int)$space;
         $need = max(80 * 1048576, $size * 6);
         $out = [
-            ['label' => 'PHP ' . ($phpMin ?? '8.2') . ' o successivo', 'ok' => version_compare(PHP_VERSION, $phpMin ?? '8.2', '>='), 'detail' => 'Questo server: PHP ' . PHP_VERSION],
-            ['label' => 'Estensioni zip, curl e sodium', 'ok' => class_exists(\ZipArchive::class) && function_exists('curl_init') && function_exists('sodium_crypto_sign_verify_detached'), 'detail' => ''],
-            ['label' => 'Cartelle del codice scrivibili da PHP', 'ok' => $writable === [], 'detail' => $writable === [] ? '' : 'Non scrivibili: ' . implode(', ', $writable)],
-            ['label' => 'Spazio libero', 'ok' => $free === null || $free >= $need, 'detail' => $free === null ? 'Non misurabile su questo server' : sprintf('Liberi %d MB, servono circa %d MB', intdiv($free, 1048576), intdiv($need, 1048576))],
-            ['label' => 'Chiave di aggiornamento del sito', 'ok' => $this->hasKey(), 'detail' => ''],
+            ['label' => PanelText::t('PHP {version} o successivo', ['version' => $phpMin ?? '8.2']), 'ok' => version_compare(PHP_VERSION, $phpMin ?? '8.2', '>='), 'detail' => PanelText::t('Questo server: PHP {version}', ['version' => PHP_VERSION])],
+            ['label' => PanelText::t('Estensioni zip, curl e sodium'), 'ok' => class_exists(\ZipArchive::class) && function_exists('curl_init') && function_exists('sodium_crypto_sign_verify_detached'), 'detail' => ''],
+            ['label' => PanelText::t('Cartelle del codice scrivibili da PHP'), 'ok' => $writable === [], 'detail' => $writable === [] ? '' : PanelText::t('Non scrivibili: {list}', ['list' => implode(', ', $writable)])],
+            ['label' => PanelText::t('Spazio libero'), 'ok' => $free === null || $free >= $need, 'detail' => $free === null ? PanelText::t('Non misurabile su questo server') : PanelText::t('Liberi {free} MB, servono circa {need} MB', ['free' => intdiv($free, 1048576), 'need' => intdiv($need, 1048576)])],
+            ['label' => PanelText::t('Chiave di aggiornamento del sito'), 'ok' => $this->hasKey(), 'detail' => ''],
         ];
         return $out;
     }
@@ -331,41 +356,41 @@ final class Updater
     private function startLocked(?int $userId, string $expected, bool $auto, int $now, bool $command = false): string
     {
         if ($this->held()) {
-            throw new UpdateException('Gli aggiornamenti di questo sito sono sospesi da chi gestisce gli aggiornamenti.');
+            throw new UpdateException(PanelText::t('Gli aggiornamenti di questo sito sono sospesi da chi gestisce gli aggiornamenti.'));
         }
         if ($this->busy()) {
-            throw new UpdateException('C\'è già un aggiornamento in corso.');
+            throw new UpdateException(PanelText::t('C\'è già un aggiornamento in corso.'));
         }
         $current = ($this->runningVersion)();
         // A process still holding the code of before an update (the files on disk are another version) must not
         // start anything: it would update from a version that is no longer there.
         $onDisk = self::versionIn($this->root);
         if ($onDisk !== '' && $onDisk !== $current) {
-            throw new UpdateException('Il codice è appena cambiato (ora è la ' . $onDisk . '): riprova.');
+            throw new UpdateException(PanelText::t('Il codice è appena cambiato (ora è la {version}): riprova.', ['version' => $onDisk]));
         }
         $manifest = $this->manifest();
         $target = $auto ? $manifest->find($expected) : $manifest->newest($current);
         if ($command) {
             if ($target === null || !version_compare($target['version'], $current, '>')) {
-                throw new UpdateException('La versione ' . $expected . ' chiesta da chi gestisce gli aggiornamenti non è più nuova di quella installata o non è nell\'elenco.');
+                throw new UpdateException(PanelText::t('La versione {version} chiesta da chi gestisce gli aggiornamenti non è più nuova di quella installata o non è nell\'elenco.', ['version' => $expected]));
             }
         } elseif ($auto) {
             if ($target === null || !Manifest::isPatch($current, $target['version'])) {
-                throw new UpdateException('La versione ' . $expected . ' non è una correzione installabile da sola.');
+                throw new UpdateException(PanelText::t('La versione {version} non è una correzione installabile da sola.', ['version' => $expected]));
             }
             if ($this->channel() === 'stable' && ($target['listed'] <= 0 || $target['listed'] + AutoUpdater::STABLE_DELAY > $now)) {
-                throw new UpdateException('La versione ' . $expected . ' non è ancora installabile da sola sul canale stabile.');
+                throw new UpdateException(PanelText::t('La versione {version} non è ancora installabile da sola sul canale stabile.', ['version' => $expected]));
             }
         }
         if ($target === null) {
-            throw new UpdateException('Questo sito ha già la versione più recente.');
+            throw new UpdateException(PanelText::t('Questo sito ha già la versione più recente.'));
         }
         if ($expected !== '' && $expected !== $target['version']) {
-            throw new UpdateException('La versione disponibile è cambiata (ora è la ' . $target['version'] . '): controlla le novità e riprova.');
+            throw new UpdateException(PanelText::t('La versione disponibile è cambiata (ora è la {version}): controlla le novità e riprova.', ['version' => $target['version']]));
         }
         foreach ($this->requirements($target['php_min'], $target['size']) as $r) {
             if (!$r['ok']) {
-                throw new UpdateException('Requisito mancante: ' . $r['label'] . ($r['detail'] !== '' ? ' (' . $r['detail'] . ')' : '') . '.');
+                throw new UpdateException($r['detail'] !== '' ? PanelText::t('Requisito mancante: {label} ({detail}).', ['label' => $r['label'], 'detail' => $r['detail']]) : PanelText::t('Requisito mancante: {label}.', ['label' => $r['label']]));
             }
         }
         $this->cleanWork();
@@ -393,7 +418,7 @@ final class Updater
         } catch (Busy) {
             $s = $this->state();
             $step = (string)($s['step'] ?? '');
-            return ['status' => 'wait', 'step' => $step, 'label' => self::STEPS[$step] ?? '', 'message' => ''];
+            return ['status' => 'wait', 'step' => $step, 'label' => isset(self::STEPS[$step]) ? self::stepLabel($step) : '', 'message' => ''];
         }
     }
 
@@ -407,7 +432,7 @@ final class Updater
         $step = (string)$s['step'];
         // The new code is on disk but this process still holds another one: not its job, nothing failed.
         if ($step === 'verify' && ($this->runningVersion)() !== $s['to'] && self::versionIn($this->root) === $s['to']) {
-            return ['status' => 'wait', 'step' => $step, 'label' => self::STEPS[$step], 'message' => ''];
+            return ['status' => 'wait', 'step' => $step, 'label' => self::stepLabel($step), 'message' => ''];
         }
         @set_time_limit(300);
         try {
@@ -420,7 +445,7 @@ final class Updater
                 default => $this->doFinish($s),
             };
         } catch (\Throwable $e) {
-            $message = $e instanceof UpdateException || $e instanceof BackupException ? $e->getMessage() : 'Errore imprevisto (i dettagli sono nel registro del sito).';
+            $message = $e instanceof UpdateException || $e instanceof BackupException ? $e->getMessage() : PanelText::t('Errore imprevisto (i dettagli sono nel registro del sito).');
             $this->app->logger()->error('Update ' . $step . ' failed: ' . $e->getMessage());
             if (in_array($step, ['verify', 'finish'], true)) {
                 // The new code is in place: the rescue script puts the old one back. Until then the site stays
@@ -429,15 +454,15 @@ final class Updater
                 $s['message'] = $message;
                 $this->save($s);
                 $this->lock(true, empty($s['auto']) ? 'hold' : 'auto');
-                return ['status' => 'rescue', 'step' => $step, 'label' => self::STEPS[$step], 'message' => $message];
+                return ['status' => 'rescue', 'step' => $step, 'label' => self::stepLabel($step), 'message' => $message];
             }
             $this->fail($s, $message);
-            return ['status' => 'failed', 'step' => $step, 'label' => self::STEPS[$step], 'message' => $message];
+            return ['status' => 'failed', 'step' => $step, 'label' => self::stepLabel($step), 'message' => $message];
         }
         if ($next === 'done') {
-            return ['status' => 'done', 'step' => $step, 'label' => self::STEPS[$step], 'message' => (\Aktora\Core\Brand::NAME . ' è aggiornato alla versione ') . $s['to'] . '.'];
+            return ['status' => 'done', 'step' => $step, 'label' => self::stepLabel($step), 'message' => PanelText::t('{brand} è aggiornato alla versione {version}.', ['brand' => \Aktora\Core\Brand::NAME, 'version' => (string)$s['to']])];
         }
-        $out = ['status' => 'running', 'step' => $next, 'label' => self::STEPS[$next], 'message' => ''];
+        $out = ['status' => 'running', 'step' => $next, 'label' => self::stepLabel($next), 'message' => ''];
         if ($step === 'swap') {
             $out['rescue'] = $this->lastRescue;
         }
@@ -451,7 +476,7 @@ final class Updater
         $this->client()->download((string)$s['to'], $zip, (int)$s['size']);
         if (!is_file($zip) || filesize($zip) !== (int)$s['size'] || !hash_equals((string)$s['sha256'], (string)hash_file('sha256', $zip))) {
             @unlink($zip);
-            throw new UpdateException('Il pacchetto scaricato non corrisponde a quello firmato: aggiornamento bloccato.');
+            throw new UpdateException(PanelText::t('Il pacchetto scaricato non corrisponde a quello firmato: aggiornamento bloccato.'));
         }
         return $this->advance($s, 'extract');
     }
@@ -474,7 +499,7 @@ final class Updater
     {
         $zip = $this->dir . '/package.zip';
         if (!is_file($zip) || !hash_equals((string)$s['sha256'], (string)hash_file('sha256', $zip))) {
-            throw new UpdateException('Il pacchetto è cambiato dopo lo scaricamento: aggiornamento bloccato.');
+            throw new UpdateException(PanelText::t('Il pacchetto è cambiato dopo lo scaricamento: aggiornamento bloccato.'));
         }
         Package::check($zip, (string)$s['to']);
         return $zip;
@@ -494,7 +519,7 @@ final class Updater
     private function doSwap(array $s): string
     {
         if (!is_file($this->dir . '/schema.json') || $this->app->backups()->path((string)$s['backup']) === null) {
-            throw new UpdateException('Preparazione incompleta: aggiornamento interrotto prima di toccare il codice.');
+            throw new UpdateException(PanelText::t('Preparazione incompleta: aggiornamento interrotto prima di toccare il codice.'));
         }
         // A swap that stopped half way (time limit, memory, a restart of the server): put back what it moved, then
         // start again. The copy of the old code in previous/ is never thrown away while the swap is not finished.
@@ -502,7 +527,7 @@ final class Updater
         if (is_file($this->dir . '/swap-started') || ($ours && self::versionIn($this->root) !== (string)$s['to'])) {
             $problems = CodeSwap::restore($this->root, $this->dir . '/previous', Package::ITEMS, $this->dir . '/trash-' . bin2hex(random_bytes(4)));
             if ($problems !== []) {
-                throw new UpdateException('Una sostituzione interrotta non si è potuta annullare (' . implode(', ', $problems) . '): ricarica la versione precedente via FTP.');
+                throw new UpdateException(PanelText::t('Una sostituzione interrotta non si è potuta annullare ({items}): ricarica la versione precedente via FTP.', ['items' => implode(', ', $problems)]));
             }
             @unlink($this->dir . '/swap-started');
         } elseif (is_dir($this->dir . '/previous/src') && self::versionIn($this->root) === (string)$s['to']) {
@@ -529,7 +554,7 @@ final class Updater
             $this->lock(false);
             $this->removeRescue($s);
             CodeSwap::rrmdir($this->dir . '/staging');
-            throw new UpdateException($e->getMessage());
+            throw new UpdateException(self::swapMessage($e->getMessage()));
         }
         $next = $this->advance($s, 'verify');
         @unlink($this->dir . '/swap-started');
@@ -545,11 +570,11 @@ final class Updater
     private function doVerify(array $s): string
     {
         if (($this->runningVersion)() !== $s['to']) {
-            throw new UpdateException('Dopo la sostituzione risulta ancora la versione ' . ($this->runningVersion)() . '.');
+            throw new UpdateException(PanelText::t('Dopo la sostituzione risulta ancora la versione {version}.', ['version' => ($this->runningVersion)()]));
         }
         $this->app->migrator()->migrate();
         if (is_file($this->app->storageDir() . '/cache/schema.failed')) {
-            throw new UpdateException('Le modifiche al database della nuova versione non sono andate a buon fine.');
+            throw new UpdateException(PanelText::t('Le modifiche al database della nuova versione non sono andate a buon fine.'));
         }
         $this->app->db()->fetchAll('SELECT name FROM {migrations}');
         $this->app->view()->render('admin/error', ['status' => 503, 'message' => 'verifica', 'nonce' => 'verifica', 'url' => fn(string $p): string => $this->app->url($p)]);
@@ -591,7 +616,7 @@ final class Updater
     {
         $s = $this->state();
         if (!$this->canRollback()) {
-            throw new UpdateException('Non c\'è una versione precedente da rimettere.');
+            throw new UpdateException(PanelText::t('Non c\'è una versione precedente da rimettere.'));
         }
         /** @var array<string,mixed> $s */
         $this->removeRescue($s);
@@ -629,7 +654,7 @@ final class Updater
         $this->exclusive(function (): void {
             $s = $this->state();
             if ($s !== null && !in_array($s['step'] ?? '', ['failed', 'rolledback', 'download', 'extract', 'backup'], true)) {
-                throw new UpdateException('Il codice potrebbe essere già stato sostituito: usa "Torna alla versione precedente".');
+                throw new UpdateException(PanelText::t('Il codice potrebbe essere già stato sostituito: usa "Torna alla versione precedente".'));
             }
             if ($s !== null) {
                 $this->removeRescue($s);
@@ -730,7 +755,7 @@ final class Updater
             if ($s === null || ($s['step'] ?? '') !== 'rescue-db' || !is_file($this->dir . '/rescue/code-done')) {
                 return false;
             }
-            $message = 'Versione ' . ($s['from'] ?? '') . ' rimessa da sola, con il database com\'era prima dell\'aggiornamento.';
+            $message = PanelText::t('Versione {version} rimessa da sola, con il database com\'era prima dell\'aggiornamento.', ['version' => (string)($s['from'] ?? '')]);
             try {
                 $schema = SchemaSnapshot::open((string)@file_get_contents($this->dir . '/schema.json'), $this->sealKey());
                 if ($schema === null) {
@@ -740,7 +765,7 @@ final class Updater
                 $this->app->backups()->restore((string)$s['backup'], null, true);
             } catch (\Throwable $e) {
                 $this->app->logger()->error('Automatic update, way back of the database: ' . $e->getMessage());
-                $message = 'Il codice precedente è a posto, ma il database non è stato ripristinato: ripristina il backup ' . $s['backup'] . ' dalla pagina Backup.';
+                $message = PanelText::t('Il codice precedente è a posto, ma il database non è stato ripristinato: ripristina il backup {backup} dalla pagina Backup.', ['backup' => (string)$s['backup']]);
             }
             // After the database came back (with the settings of before the update): this version is not tried again.
             $this->app->settings()->set('update_auto_skip', (string)($s['to'] ?? ''));
@@ -770,14 +795,14 @@ final class Updater
         @mkdir($this->dir, 0750, true);
         $fh = @fopen($this->dir . '/step.lock', 'c');
         if ($fh === false) {
-            throw new UpdateException('Impossibile bloccare l\'aggiornamento: la cartella storage non è scrivibile.');
+            throw new UpdateException(PanelText::t('Impossibile bloccare l\'aggiornamento: la cartella storage non è scrivibile.'));
         }
         try {
             // Never an endless wait: a step may hold the lock for minutes (download, backup).
             $tries = $wait ? 50 : 0;
             while (!flock($fh, LOCK_EX | LOCK_NB)) {
                 if ($tries-- <= 0) {
-                    throw $wait ? new UpdateException('Un altro passo dell\'aggiornamento è in corso: riprova tra qualche secondo.') : new Busy();
+                    throw $wait ? new UpdateException(PanelText::t('Un altro passo dell\'aggiornamento è in corso: riprova tra qualche secondo.')) : new Busy();
                 }
                 usleep(200000);
             }
@@ -786,6 +811,21 @@ final class Updater
             flock($fh, LOCK_UN);
             fclose($fh);
         }
+    }
+
+    /**
+     * CodeSwap's message in the language of the panel (CodeSwap itself stays plain: the rescue script runs a copy
+     * of it without the rest of the code).
+     */
+    private static function swapMessage(string $message): string
+    {
+        if ($message === 'Impossibile preparare la copia della versione attuale.') {
+            return PanelText::t('Impossibile preparare la copia della versione attuale.');
+        }
+        if (preg_match('/^Impossibile sostituire (.+): il codice precedente è stato rimesso a posto\.\z/su', $message, $m) === 1) {
+            return PanelText::t('Impossibile sostituire {item}: il codice precedente è stato rimesso a posto.', ['item' => $m[1]]);
+        }
+        return $message;
     }
 
     /** The version written in the code at $root (src/Core/App.php), or '' if unreadable. */
@@ -808,7 +848,7 @@ final class Updater
         @unlink($this->dir . '/rescue/code-done');
         if (!copy(__DIR__ . '/CodeSwap.php', $this->dir . '/rescue/CodeSwap.php') || !copy(__DIR__ . '/SchemaSnapshot.php', $this->dir . '/rescue/SchemaSnapshot.php')
             || @file_put_contents($this->dir . '/rescue/items.json', (string)json_encode(Package::ITEMS)) === false) {
-            throw new UpdateException('Impossibile preparare il ritorno alla versione precedente.');
+            throw new UpdateException(PanelText::t('Impossibile preparare il ritorno alla versione precedente.'));
         }
     }
 
@@ -832,7 +872,7 @@ final class Updater
             "'__ITEMS__'" => var_export(Package::ITEMS, true),
         ]);
         if (@file_put_contents($this->root . '/public/' . $file, $code) === false) {
-            throw new UpdateException('Impossibile preparare il ritorno alla versione precedente.');
+            throw new UpdateException(PanelText::t('Impossibile preparare il ritorno alla versione precedente.'));
         }
         $s['rescue'] = $file;
         $this->save($s);

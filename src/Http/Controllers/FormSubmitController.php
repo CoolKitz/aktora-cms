@@ -5,9 +5,11 @@ declare(strict_types=1);
 
 namespace Aktora\Http\Controllers;
 
+use Aktora\Core\App;
 use Aktora\Core\Request;
 use Aktora\Core\Response;
 use Aktora\Forms\FormFields;
+use Aktora\I18n\PanelText;
 use Aktora\Notify\Email;
 use Aktora\Security\Privacy;
 
@@ -79,7 +81,6 @@ final class FormSubmitController extends BaseController
         if ($recipients === []) {
             return;
         }
-        $subject = (string)($form['subject'] ?: 'Nuovo messaggio da ' . $form['name']);
         $replyTo = null;
         $rows = [];
         foreach ($fields as $f) {
@@ -90,14 +91,19 @@ final class FormSubmitController extends BaseController
             }
         }
         $ip = $this->visitor($request)[0];
-        $body = (new Email('Modulo di contatto', 'Nuovo messaggio dal modulo "' . $form['name'] . '"'))
-            ->status('info', 'Nuovo messaggio')
-            ->rows($rows)
-            ->facts([['Ricevuto', $this->app->time()->format(gmdate('Y-m-d H:i:s'))], ['IP', $ip]]);
-        if ($replyTo !== null) {
-            $body->button('Rispondi', 'mailto:' . $replyTo)->note('Rispondendo a questa email scrivi direttamente a ' . $replyTo . '.', false);
-        }
-        $body->footer((int)$form['store'] === 1 ? 'Il messaggio è salvato anche nel pannello, in Contenuti → Moduli.' : '');
+        // For the site's managers (addresses, not users): in the site's language, whoever sent the form.
+        [$subject, $body] = PanelText::inLanguage(App::panelLanguageOf(null, $this->app->settings()), function () use ($form, $rows, $ip, $replyTo): array {
+            $subject = (string)($form['subject'] ?: PanelText::t('Nuovo messaggio da {form}', ['form' => (string)$form['name']]));
+            $body = (new Email(PanelText::t('Modulo di contatto'), PanelText::t('Nuovo messaggio dal modulo "{form}"', ['form' => (string)$form['name']])))
+                ->status('info', PanelText::t('Nuovo messaggio'))
+                ->rows($rows)
+                ->facts([[PanelText::t('Ricevuto'), $this->app->time()->format(gmdate('Y-m-d H:i:s'))], ['IP', $ip]]);
+            if ($replyTo !== null) {
+                $body->button(PanelText::t('Rispondi'), 'mailto:' . $replyTo)->note(PanelText::t('Rispondendo a questa email scrivi direttamente a {email}.', ['email' => $replyTo]), false);
+            }
+            $body->footer((int)$form['store'] === 1 ? PanelText::t('Il messaggio è salvato anche nel pannello, in Contenuti → Moduli.') : '');
+            return [$subject, $body];
+        });
         if (!$this->app->mailer()->send(array_values($recipients), $subject, $body, $replyTo)) {
             $this->app->logger()->warning('Form notification email failed', ['form' => $form['slug']]);
         }

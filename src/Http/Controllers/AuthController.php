@@ -8,6 +8,7 @@ namespace Aktora\Http\Controllers;
 use Aktora\Core\App;
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 
 final class AuthController extends BaseController
 {
@@ -85,7 +86,7 @@ final class AuthController extends BaseController
             return $this->render('admin/reset', ['valid' => false], 410);
         }
         $new = $request->postString('new_password');
-        $errors = $new !== $request->postString('confirm_password') ? ['Le due password non coincidono.'] : [];
+        $errors = $new !== $request->postString('confirm_password') ? [PanelText::t('Le due password non coincidono.')] : [];
         $errors = array_merge($errors, $this->app->hasher()->validatePolicy($new, (string)$user['username'], (string)$user['email']));
         if ($errors) {
             return $this->render('admin/reset', ['valid' => true, 'username' => $user['username'], 'errors' => $errors], 422);
@@ -97,7 +98,7 @@ final class AuthController extends BaseController
         }
         $this->app->session()->regenerate();
         $this->audit($request, 'user.password_reset', 'user', (string)$id);
-        $this->flash('success', 'Password aggiornata: ora accedi con quella nuova.');
+        $this->flash('success', PanelText::t('Password aggiornata: ora accedi con quella nuova.'));
         return $this->redirect('/admin/login');
     }
 
@@ -117,11 +118,11 @@ final class AuthController extends BaseController
             '2fa' => $this->redirect('/admin/login/2fa'),
             'enroll' => $this->redirect('/admin/2fa/setup'),
             'locked' => $this->render('admin/login', [
-                'error' => 'Troppi tentativi. Riprova tra ' . (int)ceil(($result['retry_after'] ?? 60) / 60) . ' minuti.',
+                'error' => PanelText::t('Troppi tentativi. Riprova tra {n} minuti.', ['n' => (int)ceil(($result['retry_after'] ?? 60) / 60)]),
                 'login' => $login,
                 'turnstileSiteKey' => $this->loginSiteKey(), 'canReset' => $this->app->passwordReset()->available(), 'loginLink' => $this->app->loginLink()->enabled(),
             ], 429),
-            default => $this->render('admin/login', ['error' => 'Credenziali non valide.', 'login' => $login, 'turnstileSiteKey' => $this->loginSiteKey(), 'canReset' => $this->app->passwordReset()->available(), 'loginLink' => $this->app->loginLink()->enabled()], 401),
+            default => $this->render('admin/login', ['error' => PanelText::t('Credenziali non valide.'), 'login' => $login, 'turnstileSiteKey' => $this->loginSiteKey(), 'canReset' => $this->app->passwordReset()->available(), 'loginLink' => $this->app->loginLink()->enabled()], 401),
         };
     }
 
@@ -150,8 +151,8 @@ final class AuthController extends BaseController
         return match ($result['status']) {
             'ok' => $this->afterLogin(),
             'expired' => $this->redirect('/admin/login'),
-            'locked' => $this->render('admin/totp_verify', ['error' => 'Troppi tentativi. Riprova più tardi.'], 429),
-            default => $this->render('admin/totp_verify', ['error' => 'Codice non valido.'], 401),
+            'locked' => $this->render('admin/totp_verify', ['error' => PanelText::t('Troppi tentativi. Riprova più tardi.')], 429),
+            default => $this->render('admin/totp_verify', ['error' => PanelText::t('Codice non valido.')], 401),
         };
     }
 
@@ -170,9 +171,9 @@ final class AuthController extends BaseController
         $result = $this->app->auth()->reauthenticateCode($request->postString('code'), $request);
         return match ($result['status']) {
             'ok' => $this->afterLogin(),
-            'locked' => $this->render('admin/reauth', $this->passkeyHint() + ['error' => 'Troppi tentativi. Riprova più tardi.', 'back' => $this->backFromReauth(), 'awaitingCode' => true], 429),
+            'locked' => $this->render('admin/reauth', $this->passkeyHint() + ['error' => PanelText::t('Troppi tentativi. Riprova più tardi.'), 'back' => $this->backFromReauth(), 'awaitingCode' => true], 429),
             'expired' => $this->redirect('/admin/reauth'),
-            default => $this->render('admin/reauth', $this->passkeyHint() + ['error' => 'Codice non valido.', 'back' => $this->backFromReauth(), 'awaitingCode' => true], 401),
+            default => $this->render('admin/reauth', $this->passkeyHint() + ['error' => PanelText::t('Codice non valido.'), 'back' => $this->backFromReauth(), 'awaitingCode' => true], 401),
         };
     }
 
@@ -189,9 +190,9 @@ final class AuthController extends BaseController
         $result = $this->app->auth()->reauthenticate($request->postString('password'), $request);
         return match ($result['status']) {
             'ok' => $this->afterLogin(),
-            'locked' => $this->render('admin/reauth', $this->passkeyHint() + ['error' => 'Troppi tentativi. Riprova più tardi.', 'back' => $this->backFromReauth()], 429),
+            'locked' => $this->render('admin/reauth', $this->passkeyHint() + ['error' => PanelText::t('Troppi tentativi. Riprova più tardi.'), 'back' => $this->backFromReauth()], 429),
             'expired' => $this->redirect('/admin/login'),
-            default => $this->render('admin/reauth', $this->passkeyHint() + ['error' => 'Password non corretta.', 'back' => $this->backFromReauth()], 401),
+            default => $this->render('admin/reauth', $this->passkeyHint() + ['error' => PanelText::t('Password non corretta.'), 'back' => $this->backFromReauth()], 401),
         };
     }
 
@@ -229,7 +230,7 @@ final class AuthController extends BaseController
         }
         $codes =$this->app->auth()->completeEnrollment($request->postString('code'), $request);
         if ($codes === null) {
-            $this->flash('error', 'Codice non valido. Controlla l\'ora del dispositivo e riprova.');
+            $this->flash('error', PanelText::t('Codice non valido. Controlla l\'ora del dispositivo e riprova.'));
             return $this->redirect('/admin/2fa/setup');
         }
         return $this->render('admin/totp_done', ['codes' => $codes]);

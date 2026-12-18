@@ -90,7 +90,7 @@ final class Languages
     public function saveTexts(string $lang, array $rows): array
     {
         if (!in_array($lang, $this->all(), true)) {
-            return ['Questa lingua non è tra quelle del sito.'];
+            return [PanelText::t('Questa lingua non è tra quelle del sito.')];
         }
         $clean = [];
         foreach ($rows as $key => $text) {
@@ -111,7 +111,7 @@ final class Languages
         }
         $json = (string)json_encode($all, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if (strlen($json) > self::TEXTS_MAX_BYTES) {
-            return ['I testi del sito superano ' . intdiv(self::TEXTS_MAX_BYTES, 1000) . ' KB in tutto: accorciane qualcuno.'];
+            return [PanelText::t('I testi del sito superano {n} KB in tutto: accorciane qualcuno.', ['n' => intdiv(self::TEXTS_MAX_BYTES, 1000)])];
         }
         $this->app->settings()->set('languages_texts', $json);
         $this->app->text()->reset();

@@ -73,13 +73,13 @@ final class Markers
             ? count(array_unique(array_map(static fn(array $l): string => PageList::key($l[1], $l[2] ?? ''), $m)))
             : 0;
         if ($lists > self::MAX_LISTS) {
-            $errors[] = 'Troppi elenchi di pagine (<!--elenco:…-->): al massimo ' . self::MAX_LISTS . ' diversi per pagina, qui ce ne sono ' . $lists . '.';
+            $errors[] = \Aktora\I18n\PanelText::t('Troppi elenchi di pagine (<!--elenco:…-->): al massimo {max} diversi per pagina, qui ce ne sono {n}.', ['max' => self::MAX_LISTS, 'n' => $lists]);
         }
         if (($n = $count(self::SNIPPET, 1)) > self::MAX_SNIPPETS) {
-            $errors[] = 'Troppi frammenti diversi (<!--snippet:…-->): al massimo ' . self::MAX_SNIPPETS . ' per pagina, qui ce ne sono ' . $n . '.';
+            $errors[] = \Aktora\I18n\PanelText::t('Troppi frammenti diversi (<!--snippet:…-->): al massimo {max} per pagina, qui ce ne sono {n}.', ['max' => self::MAX_SNIPPETS, 'n' => $n]);
         }
         if (($n = $count(self::FORM, 1)) > self::MAX_FORMS) {
-            $errors[] = 'Troppi moduli diversi (<!--form:…-->): al massimo ' . self::MAX_FORMS . ' per pagina, qui ce ne sono ' . $n . '.';
+            $errors[] = \Aktora\I18n\PanelText::t('Troppi moduli diversi (<!--form:…-->): al massimo {max} per pagina, qui ce ne sono {n}.', ['max' => self::MAX_FORMS, 'n' => $n]);
         }
         return $errors;
     }

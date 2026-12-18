@@ -121,14 +121,14 @@ final class MediaFolders
         $name = trim((string)preg_replace('/[\p{Cc}\p{Cf}\x{2028}\x{2029}]+/u', '', $name));
         $name = (string)preg_replace('/\s+/u', ' ', str_replace('/', '-', $name));
         if ($name === '') {
-            return ['', 'Scrivi un nome per la cartella.'];
+            return ['', \Aktora\I18n\PanelText::t('Scrivi un nome per la cartella.')];
         }
         if (mb_strlen($name) > self::MAX_NAME) {
-            return ['', 'Il nome può avere al massimo ' . self::MAX_NAME . ' caratteri.'];
+            return ['', \Aktora\I18n\PanelText::t('Il nome può avere al massimo {n} caratteri.', ['n' => self::MAX_NAME])];
         }
         foreach ($this->rows() as $r) {
             if ($r['parent_id'] === $parentId && $r['id'] !== $exceptId && mb_strtolower($r['name']) === mb_strtolower($name)) {
-                return ['', 'C\'è già una cartella con questo nome qui.'];
+                return ['', \Aktora\I18n\PanelText::t('C\'è già una cartella con questo nome qui.')];
             }
         }
         return [$name, null];
@@ -140,10 +140,10 @@ final class MediaFolders
         if ($parentId !== null) {
             $depth = $this->depth($parentId);
             if ($depth === 0) {
-                return ['error' => 'La cartella in cui crearla non esiste più.'];
+                return ['error' => \Aktora\I18n\PanelText::t('La cartella in cui crearla non esiste più.')];
             }
             if ($depth >= self::MAX_DEPTH) {
-                return ['error' => 'Le cartelle arrivano al massimo a ' . self::MAX_DEPTH . ' livelli.'];
+                return ['error' => \Aktora\I18n\PanelText::t('Le cartelle arrivano al massimo a {n} livelli.', ['n' => self::MAX_DEPTH])];
             }
         }
         [$clean, $error] = $this->cleanName($name, $parentId);
@@ -159,7 +159,7 @@ final class MediaFolders
     {
         $r = $this->find($id);
         if ($r === null) {
-            return 'Questa cartella non esiste più.';
+            return \Aktora\I18n\PanelText::t('Questa cartella non esiste più.');
         }
         [$clean, $error] = $this->cleanName($name, $r['parent_id'], $id);
         if ($error !== null) {

@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace Aktora\Seo;
 
+use Aktora\I18n\PanelText;
+
 /**
  * A light, heuristic read of the published pages' own title/description/HTML (as stored, not rendered: content
  * coming only from automatic snippets or forms is not seen here) to flag common SEO rough edges. Advisory only:
@@ -46,35 +48,35 @@ final class PageCheck
         $title = trim((string)($p['meta_title'] !== '' && $p['meta_title'] !== null ? $p['meta_title'] : $p['title']));
         $len = mb_strlen($title);
         if ($title === '') {
-            $issues[] = 'Titolo mancante.';
+            $issues[] = PanelText::t('Titolo mancante.');
         } elseif ($len < self::MIN_TITLE) {
-            $issues[] = "Titolo molto corto ($len caratteri).";
+            $issues[] = PanelText::t('Titolo molto corto ({n} caratteri).', ['n' => $len]);
         } elseif ($len > self::MAX_TITLE) {
-            $issues[] = "Titolo lungo ($len caratteri): Google lo taglia oltre i " . self::MAX_TITLE . ' circa.';
+            $issues[] = PanelText::t('Titolo lungo ({n} caratteri): Google lo taglia oltre i {max} circa.', ['n' => $len, 'max' => self::MAX_TITLE]);
         }
         if ($title !== '' && ($titles[mb_strtolower($title)] ?? 0) > 1) {
-            $issues[] = 'Titolo uguale a quello di un\'altra pagina.';
+            $issues[] = PanelText::t('Titolo uguale a quello di un\'altra pagina.');
         }
 
         $desc = trim((string)($p['meta_description'] ?? ''));
         $dlen = mb_strlen($desc);
         if ($desc === '') {
-            $issues[] = 'Meta description mancante.';
+            $issues[] = PanelText::t('Meta description mancante.');
         } elseif ($dlen < self::MIN_DESCRIPTION) {
-            $issues[] = "Meta description molto corta ($dlen caratteri).";
+            $issues[] = PanelText::t('Meta description molto corta ({n} caratteri).', ['n' => $dlen]);
         } elseif ($dlen > self::MAX_DESCRIPTION) {
-            $issues[] = "Meta description lunga ($dlen caratteri): Google la taglia oltre i " . self::MAX_DESCRIPTION . ' circa.';
+            $issues[] = PanelText::t('Meta description lunga ({n} caratteri): Google la taglia oltre i {max} circa.', ['n' => $dlen, 'max' => self::MAX_DESCRIPTION]);
         }
         if ($desc !== '' && ($descriptions[mb_strtolower($desc)] ?? 0) > 1) {
-            $issues[] = 'Meta description uguale a quella di un\'altra pagina.';
+            $issues[] = PanelText::t('Meta description uguale a quella di un\'altra pagina.');
         }
 
         $html = (string)($p['html'] ?? '');
         $h1 = preg_match_all('/<h1[\s>]/i', $html);
         if ($h1 === 0) {
-            $issues[] = 'Nessun titolo H1 nel contenuto (solo nel codice di questa pagina: non conta quello di un frammento automatico).';
+            $issues[] = PanelText::t('Nessun titolo H1 nel contenuto (solo nel codice di questa pagina: non conta quello di un frammento automatico).');
         } elseif ($h1 !== false && $h1 > 1) {
-            $issues[] = "$h1 titoli H1 nel contenuto: di solito ce ne vuole uno solo.";
+            $issues[] = PanelText::t('{n} titoli H1 nel contenuto: di solito ce ne vuole uno solo.', ['n' => $h1]);
         }
 
         $scripts = 0;
@@ -82,17 +84,18 @@ final class PageCheck
             $scripts += $t['type'] === 'script' ? 1 : 0;
         }
         if ($scripts > \Aktora\Security\PublicCsp::HASHES_MAX) {
-            $issues[] = "$scripts script nell'HTML: oltre " . \Aktora\Security\PublicCsp::HASHES_MAX . ' la protezione di "Sicurezza del sito" non può riconoscerli uno per uno e li ammette in blocco (protezione ridotta).';
+            $issues[] = PanelText::t('{n} script nell\'HTML: oltre {max} la protezione di "Sicurezza del sito" non può riconoscerli uno per uno e li ammette in blocco (protezione ridotta).', ['n' => $scripts, 'max' => \Aktora\Security\PublicCsp::HASHES_MAX]);
         }
         $handlers = \Aktora\Security\PublicCsp::countInlineHandlers($html . (string)($p['head'] ?? ''));
         if ($handlers > 0) {
-            $issues[] = ($handlers === 1 ? '1 attributo come onclick= o link javascript:' : "$handlers attributi come onclick= o link javascript:")
-                . ': con la protezione di "Sicurezza del sito" attiva smettono di funzionare (sposta il codice nel JS della pagina).';
+            $issues[] = $handlers === 1
+                ? PanelText::t('1 attributo come onclick= o link javascript:: con la protezione di "Sicurezza del sito" attiva smettono di funzionare (sposta il codice nel JS della pagina).')
+                : PanelText::t('{n} attributi come onclick= o link javascript:: con la protezione di "Sicurezza del sito" attiva smettono di funzionare (sposta il codice nel JS della pagina).', ['n' => $handlers]);
         }
 
         $noAlt = self::imagesWithoutAlt($html);
         if ($noAlt > 0) {
-            $issues[] = $noAlt === 1 ? '1 immagine senza testo alternativo.' : "$noAlt immagini senza testo alternativo.";
+            $issues[] = $noAlt === 1 ? PanelText::t('1 immagine senza testo alternativo.') : PanelText::t('{n} immagini senza testo alternativo.', ['n' => $noAlt]);
         }
         return $issues;
     }

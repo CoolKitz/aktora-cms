@@ -7,6 +7,7 @@ namespace Aktora\Http\Controllers;
 
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 use Aktora\Tracking\Tracking;
 
 /**
@@ -33,7 +34,7 @@ final class TrackingController extends BaseController
         $this->audit($request, 'tracking.saved', 'settings', 'tracking', [
             'mode' => Tracking::mode($tracking), 'services' => $services, 'custom' => count($tracking['custom']), 'excluded' => count($tracking['excluded']),
         ]);
-        $this->flash('success', 'Monitoraggio e pixel salvati: valgono già per tutte le pagine.');
+        $this->flash('success', PanelText::t('Monitoraggio e pixel salvati: valgono già per tutte le pagine.'));
         return $this->redirect('/admin/tracking');
     }
 

@@ -11,7 +11,11 @@ namespace Aktora\Core;
 final class SiteTime
 {
     public const DEFAULT_ZONE = 'Europe/Rome';
-    private const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+    /** Short month names in the languages of the panel (\Aktora\I18n\PanelText). */
+    private const MONTHS = [
+        'it' => ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'],
+        'en' => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    ];
 
     private \DateTimeZone $zone;
 
@@ -37,7 +41,7 @@ final class SiteTime
         if ($d === null) {
             return '';
         }
-        return $d->format('j') . ' ' . self::MONTHS[(int)$d->format('n') - 1] . ' ' . $d->format($seconds ? 'Y, H:i:s' : 'Y, H:i');
+        return $d->format('j') . ' ' . self::month($d) . ' ' . $d->format($seconds ? 'Y, H:i:s' : 'Y, H:i');
     }
 
     /**
@@ -53,11 +57,16 @@ final class SiteTime
         $today = (new \DateTimeImmutable('@' . $now))->setTimezone($d->getTimezone());
         $day = $d->format('Y-m-d');
         return match (true) {
-            $day === $today->format('Y-m-d') => 'oggi ' . $d->format('H:i'),
-            $day === $today->modify('-1 day')->format('Y-m-d') => 'ieri ' . $d->format('H:i'),
-            $d->format('Y') === $today->format('Y') => $d->format('j') . ' ' . self::MONTHS[(int)$d->format('n') - 1] . ' ' . $d->format('H:i'),
+            $day === $today->format('Y-m-d') => \Aktora\I18n\PanelText::t('oggi {time}', ['time' => $d->format('H:i')]),
+            $day === $today->modify('-1 day')->format('Y-m-d') => \Aktora\I18n\PanelText::t('ieri {time}', ['time' => $d->format('H:i')]),
+            $d->format('Y') === $today->format('Y') => $d->format('j') . ' ' . self::month($d) . ' ' . $d->format('H:i'),
             default => $this->format($utc),
         };
+    }
+
+    private static function month(\DateTimeInterface $d): string
+    {
+        return (self::MONTHS[\Aktora\I18n\PanelText::lang()] ?? self::MONTHS['it'])[(int)$d->format('n') - 1];
     }
 
     /** Value for an <input type="datetime-local">. */

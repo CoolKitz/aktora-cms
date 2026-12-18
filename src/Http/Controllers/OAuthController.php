@@ -11,6 +11,7 @@ use Aktora\Mcp\Endpoint;
 use Aktora\Mcp\Scopes;
 use Aktora\OAuth\OAuthServer;
 use Aktora\Security\SecurityHeaders;
+use Aktora\I18n\PanelText;
 
 /**
  * OAuth 2.1 for remote MCP clients (claude.ai, Claude Desktop/mobile, Claude Code): discovery metadata,
@@ -144,7 +145,7 @@ final class OAuthController extends BaseController
         $limiter = $this->app->limiter();
         $net = OAuthServer::clientNetwork($request->ip);
         if ($limiter->retryAfter('oauth-authorize', $net, self::AUTHORIZE_PER_10_MIN, 600, 600) > 0) {
-            return $this->page('admin/oauth_error', ['message' => 'Troppe richieste di autorizzazione: riprova tra qualche minuto.'], 429);
+            return $this->page('admin/oauth_error', ['message' => PanelText::t('Troppe richieste di autorizzazione: riprova tra qualche minuto.')], 429);
         }
         $limiter->hit('oauth-authorize', $net, 600);
         $q = static fn(string $k): string => $request->queryString($k);
@@ -152,15 +153,15 @@ final class OAuthController extends BaseController
         $redirect = $q('redirect_uri');
         // Without a trustworthy redirect target the error is shown here, never sent anywhere (RFC 6749 §4.1.2.1).
         if ($client === null) {
-            return $this->page('admin/oauth_error', ['message' => 'Applicazione sconosciuta: ricollega il connettore da Claude.'], 400);
+            return $this->page('admin/oauth_error', ['message' => PanelText::t('Applicazione sconosciuta: ricollega il connettore da Claude.')], 400);
         }
         if ($redirect === '' || !$this->oauth()->redirectMatches($client, $redirect)) {
-            return $this->page('admin/oauth_error', ['message' => 'Indirizzo di ritorno non registrato per questa applicazione.'], 400);
+            return $this->page('admin/oauth_error', ['message' => PanelText::t('Indirizzo di ritorno non registrato per questa applicazione.')], 400);
         }
         $state = $q('state');
         $fail = fn(string $error, string $description): Response => $this->redirectToClient($redirect, ['error' => $error, 'error_description' => $description, 'state' => $state], $request);
         if (strlen($state) > 500) {
-            return $this->page('admin/oauth_error', ['message' => 'Parametro state troppo lungo.'], 400);
+            return $this->page('admin/oauth_error', ['message' => PanelText::t('Parametro state troppo lungo.')], 400);
         }
         if ($q('response_type') !== 'code') {
             return $fail('unsupported_response_type', 'Solo response_type=code.');
@@ -197,7 +198,7 @@ final class OAuthController extends BaseController
         $req = $this->oauth()->request($params['id']);
         $client = $req !== null ? $this->oauth()->client((string)$req['client_id']) : null;
         if ($req === null || $client === null) {
-            return $this->page('admin/oauth_error', ['message' => 'Richiesta di autorizzazione scaduta o già usata: riprova da Claude.'], 410);
+            return $this->page('admin/oauth_error', ['message' => PanelText::t('Richiesta di autorizzazione scaduta o già usata: riprova da Claude.')], 410);
         }
         $user = $this->app->auth()->user() ?? [];
         $offered = array_values(array_intersect(explode(' ', (string)$req['scopes']), Scopes::forRole((string)($user['role'] ?? ''))));
@@ -221,7 +222,7 @@ final class OAuthController extends BaseController
     {
         $req = $this->oauth()->request($params['id']);
         if ($req === null || !$this->oauth()->consumeRequest((string)$req['id'])) {
-            return $this->page('admin/oauth_error', ['message' => 'Richiesta di autorizzazione scaduta o già usata: riprova da Claude.'], 410);
+            return $this->page('admin/oauth_error', ['message' => PanelText::t('Richiesta di autorizzazione scaduta o già usata: riprova da Claude.')], 410);
         }
         $redirect = (string)$req['redirect_uri'];
         $state = $req['state'] !== null ? (string)$req['state'] : '';
@@ -229,7 +230,7 @@ final class OAuthController extends BaseController
         $userId = (int)($user['id'] ?? 0);
         $client = $this->oauth()->client((string)$req['client_id']);
         if ($client === null || !$this->oauth()->redirectMatches($client, $redirect)) {
-            return $this->page('admin/oauth_error', ['message' => 'Applicazione non più valida.'], 400);
+            return $this->page('admin/oauth_error', ['message' => PanelText::t('Applicazione non più valida.')], 400);
         }
         $posted = $request->post['scopes'] ?? [];
         $chosen = is_array($posted) ? array_values(array_filter($posted, 'is_string')) : [];

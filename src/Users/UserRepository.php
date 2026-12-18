@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Users;
 
 use Aktora\Core\Database;
+use Aktora\I18n\PanelText;
 
 final class UserRepository
 {
@@ -35,7 +36,7 @@ final class UserRepository
     /** @return list<array<string,mixed>> */
     public function all(): array
     {
-        return $this->db->fetchAll('SELECT id, email, username, role, status, totp_enabled, last_login_at, created_at, has_password, google_sub, google_email FROM {users} ORDER BY username ASC');
+        return $this->db->fetchAll('SELECT id, email, username, role, status, totp_enabled, last_login_at, created_at, has_password, google_sub, google_email, lang FROM {users} ORDER BY username ASC');
     }
 
     public function count(): int
@@ -126,7 +127,7 @@ final class UserRepository
     {
         $errors = [];
         if (preg_match('/^[A-Za-z0-9._-]{3,60}$/', $username) !== 1) {
-            $errors[] = 'Il nome utente deve avere 3-60 caratteri: lettere, numeri, punto, trattino o underscore.';
+            $errors[] = PanelText::t('Il nome utente deve avere 3-60 caratteri: lettere, numeri, punto, trattino o underscore.');
         }
         return $errors;
     }
@@ -136,7 +137,7 @@ final class UserRepository
     {
         $errors = [];
         if (mb_strlen($email) > 191 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            $errors[] = 'Indirizzo email non valido.';
+            $errors[] = PanelText::t('Indirizzo email non valido.');
         }
         return $errors;
     }

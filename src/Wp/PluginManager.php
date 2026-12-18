@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Wp;
 
 use Aktora\Core\Database;
+use Aktora\I18n\PanelText;
 
 /**
  * Discovers WordPress plugins under storage/plugins/{slug}/, scans them, keeps their enabled state and
@@ -241,7 +242,7 @@ final class PluginManager
     {
         $header = $this->header($slug);
         if ($header === null) {
-            throw new \RuntimeException('Plugin non trovato');
+            throw new \RuntimeException(PanelText::t('Plugin non trovato'));
         }
         $result = $this->scanner->scan($header['dir']);
         $result['hash'] = $this->sourceHash($header['dir']);
@@ -277,17 +278,17 @@ final class PluginManager
         $row = $this->db->fetch('SELECT * FROM {plugins} WHERE slug = ?', [$slug]);
         $header = $this->header($slug);
         if ($row === null || $header === null) {
-            return ['Esegui prima la scansione del plugin.'];
+            return [PanelText::t('Esegui prima la scansione del plugin.')];
         }
         if ($row['scan_hash'] !== $this->sourceHash($header['dir'])) {
-            return ['I file del plugin sono cambiati dopo la scansione: ripeti la scansione.'];
+            return [PanelText::t('I file del plugin sono cambiati dopo la scansione: ripeti la scansione.')];
         }
         $scan = json_decode((string)$row['scan'], true) ?: [];
         if (!empty($scan['blocked'])) {
-            return ['Il plugin usa funzioni non consentite e non può essere attivato.'];
+            return [PanelText::t('Il plugin usa funzioni non consentite e non può essere attivato.')];
         }
         if (!empty($scan['warnings']) && !$acknowledgeWarnings) {
-            return ['Il plugin contiene avvisi: conferma di averli letti per attivarlo.'];
+            return [PanelText::t('Il plugin contiene avvisi: conferma di averli letti per attivarlo.')];
         }
         $wasEnabled = (int)$row['enabled'] === 1;
         $denied = $wasEnabled && $grantAttempted ? self::grantOf($row['denied']) : ['permissions' => [], 'hosts' => []];
@@ -405,13 +406,13 @@ final class PluginManager
             }
             $dir = dirname($target);
             if (!is_dir($dir) && !@mkdir($dir, 0750, true)) {
-                throw new BlockedCall('Cache dei plugin non scrivibile');
+                throw new BlockedCall(PanelText::t('Cache dei plugin non scrivibile'));
             }
             $transformed = $this->scanner->transform((string)file_get_contents($source), $source);
             $tmp = $target . '.' . bin2hex(random_bytes(4)) . '.tmp';
             if (@file_put_contents($tmp, $transformed, LOCK_EX) === false || !@rename($tmp, $target)) {
                 @unlink($tmp);
-                throw new BlockedCall('Cache dei plugin non scrivibile');
+                throw new BlockedCall(PanelText::t('Cache dei plugin non scrivibile'));
             }
             @file_put_contents($stampFile, $stamp, LOCK_EX);
         }
@@ -475,11 +476,11 @@ final class PluginManager
     public function installZip(string $zipPath): array
     {
         if (!class_exists(\ZipArchive::class)) {
-            return ['error' => 'Estensione zip non disponibile: carica la cartella del plugin via FTP in storage/plugins/.'];
+            return ['error' => PanelText::t('Estensione zip non disponibile: carica la cartella del plugin via FTP in storage/plugins/.')];
         }
         $zip = new \ZipArchive();
         if ($zip->open($zipPath) !== true) {
-            return ['error' => 'Archivio zip non valido.'];
+            return ['error' => PanelText::t('Archivio zip non valido.')];
         }
         $root = null;
         $total = 0;
@@ -489,38 +490,38 @@ final class PluginManager
             $total += (int)($stat['size'] ?? 0);
             if (str_contains($name, '..') || str_starts_with($name, '/') || str_contains($name, "\0")) {
                 $zip->close();
-                return ['error' => 'Archivio non sicuro (percorsi non validi).'];
+                return ['error' => PanelText::t('Archivio non sicuro (percorsi non validi).')];
             }
             if ($zip->numFiles > 5000 || $total > 100 * 1024 * 1024) {
                 $zip->close();
-                return ['error' => 'Archivio troppo grande.'];
+                return ['error' => PanelText::t('Archivio troppo grande.')];
             }
             $first = explode('/', $name, 2)[0];
             if ($root === null) {
                 $root = $first;
             } elseif ($root !== $first) {
                 $zip->close();
-                return ['error' => 'Lo zip deve contenere una sola cartella (quella del plugin).'];
+                return ['error' => PanelText::t('Lo zip deve contenere una sola cartella (quella del plugin).')];
             }
         }
         if ($root === null || !self::isValidSlug($root)) {
             $zip->close();
-            return ['error' => 'Nome della cartella del plugin non valido.'];
+            return ['error' => PanelText::t('Nome della cartella del plugin non valido.')];
         }
         $target = $this->pluginsDir . '/' . $root;
         if (is_dir($target)) {
             $zip->close();
-            return ['error' => 'Esiste già un plugin con questa cartella: eliminalo prima.'];
+            return ['error' => PanelText::t('Esiste già un plugin con questa cartella: eliminalo prima.')];
         }
         if (!is_dir($this->pluginsDir) && !@mkdir($this->pluginsDir, 0750, true)) {
             $zip->close();
-            return ['error' => 'Cartella plugin non scrivibile.'];
+            return ['error' => PanelText::t('Cartella plugin non scrivibile.')];
         }
         $ok = $zip->extractTo($this->pluginsDir);
         $zip->close();
         if (!$ok || $this->header($root) === null) {
             self::rrmdir($target);
-            return ['error' => 'Lo zip non contiene un plugin WordPress valido (manca l\'intestazione "Plugin Name").'];
+            return ['error' => PanelText::t('Lo zip non contiene un plugin WordPress valido (manca l\'intestazione "Plugin Name").')];
         }
         return ['slug' => $root];
     }

@@ -1062,3 +1062,6 @@ legend{padding:0;margin-bottom:.35rem;font-weight:600;color:var(--text)}
 .auth-card code{overflow-wrap:anywhere}
 .auth-wrap>.auth-card{min-width:0}
 .auth-card input[type=file],.auth-card select{max-width:100%;min-width:0}
+
+/* Language of the installer (Italiano · English). */
+.install-lang{display:flex;gap:.9rem;justify-content:center;margin:.25rem 0 1rem;font-size:.9rem}

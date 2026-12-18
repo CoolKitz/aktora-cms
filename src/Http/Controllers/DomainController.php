@@ -8,6 +8,7 @@ namespace Aktora\Http\Controllers;
 use Aktora\Core\DomainChange;
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 
 /** Sistema → Cambio di dominio: what moves with the site, then the move itself (administrators, with sudo). */
 final class DomainController extends BaseController
@@ -19,13 +20,13 @@ final class DomainController extends BaseController
         $from = DomainChange::normalize($this->app->settings()->get('site_url', ''));
         $asked = $request->queryString('verso');
         $to = $asked !== '' ? DomainChange::normalize($asked) : ($dc->mismatch($request)['to'] ?? null);
-        $error = $asked !== '' && $to === null ? 'Indirizzo non valido: scrivilo come https://www.esempio.it' : null;
+        $error = $asked !== '' && $to === null ? PanelText::t('Indirizzo non valido: scrivilo come https://www.esempio.it') : null;
         if ($to !== null && $from !== null && $to === $from) {
-            $error = 'È già l\'indirizzo del sito.';
+            $error = PanelText::t('È già l\'indirizzo del sito.');
             $to = null;
         }
         if ($to !== null && $from !== null && self::downgrade($from, $to)) {
-            $error = 'Il sito è in https: anche il nuovo indirizzo deve esserlo (senza, cookie e passkey restano senza protezione).';
+            $error = PanelText::t('Il sito è in https: anche il nuovo indirizzo deve esserlo (senza, cookie e passkey restano senza protezione).');
             $to = null;
         }
         $here = DomainChange::requestBase($request);
@@ -54,11 +55,11 @@ final class DomainController extends BaseController
         $to = DomainChange::normalize($request->postString('to'));
         // The page was prepared for this exact move: a site address changed in the meantime stops it.
         if ($from === null || $to === null || $to === $from || $request->postString('from') !== $from || self::downgrade($from, $to)) {
-            $this->flash('error', 'Cambio di dominio non applicato: l\'indirizzo del sito è cambiato o quello nuovo non è valido. Ricontrolla e riprova.');
+            $this->flash('error', PanelText::t('Cambio di dominio non applicato: l\'indirizzo del sito è cambiato o quello nuovo non è valido. Ricontrolla e riprova.'));
             return $this->redirect('/admin/domain');
         }
         $result = $this->app->domainChange()->apply($from, $to, (int)$this->currentUserId());
-        $this->flash('success', 'Indirizzo del sito cambiato in ' . $to . '.');
+        $this->flash('success', PanelText::t('Indirizzo del sito cambiato in {url}.', ['url' => $to]));
         return $this->render('admin/domain', ['from' => $from, 'to' => $to, 'asked' => '', 'error' => null, 'preview' => null, 'result' => $result, 'here' => DomainChange::requestBase($request), 'elsewhere' => false]);
     }
 }

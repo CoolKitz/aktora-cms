@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Update;
 
 use Aktora\Core\Migrator;
+use Aktora\I18n\PanelText;
 
 /**
  * An update package: a zip holding only the code of Aktora. Every entry is checked before anything is written:
@@ -34,7 +35,7 @@ final class Package
         try {
             $n = $zip->numFiles;
             if ($n < 1 || $n > self::MAX_ENTRIES) {
-                throw new UpdateException('Il pacchetto ha un numero di file non plausibile.');
+                throw new UpdateException(PanelText::t('Il pacchetto ha un numero di file non plausibile.'));
             }
             $budget = self::MAX_TOTAL;
             $files = 0;
@@ -42,17 +43,17 @@ final class Package
             for ($i = 0; $i < $n; $i++) {
                 $stat = $zip->statIndex($i);
                 if ($stat === false) {
-                    throw new UpdateException('Il pacchetto è danneggiato.');
+                    throw new UpdateException(PanelText::t('Il pacchetto è danneggiato.'));
                 }
                 $name = (string)$stat['name'];
                 if (!self::allowedPath($name)) {
-                    throw new UpdateException('Il pacchetto contiene un percorso non ammesso: ' . self::printable($name));
+                    throw new UpdateException(PanelText::t('Il pacchetto contiene un percorso non ammesso: {name}', ['name' => self::printable($name)]));
                 }
                 if ($zip->getExternalAttributesIndex($i, $opsys, $attr) && $opsys === \ZipArchive::OPSYS_UNIX && (($attr >> 16) & 0170000) === 0120000) {
-                    throw new UpdateException('Il pacchetto contiene un collegamento simbolico: ' . self::printable($name));
+                    throw new UpdateException(PanelText::t('Il pacchetto contiene un collegamento simbolico: {name}', ['name' => self::printable($name)]));
                 }
                 if (isset($seen[strtolower($name)])) {
-                    throw new UpdateException('Il pacchetto contiene un file ripetuto: ' . self::printable($name));
+                    throw new UpdateException(PanelText::t('Il pacchetto contiene un file ripetuto: {name}', ['name' => self::printable($name)]));
                 }
                 $seen[strtolower($name)] = true;
                 if (!str_ends_with($name, '/')) {
@@ -60,10 +61,10 @@ final class Package
                     $size = (int)$stat['size'];
                     $budget -= $size;
                     if ($budget < 0) {
-                        throw new UpdateException('Il pacchetto scompattato sarebbe troppo grande.');
+                        throw new UpdateException(PanelText::t('Il pacchetto scompattato sarebbe troppo grande.'));
                     }
                     if ($size > self::MAX_FILE) {
-                        throw new UpdateException('Il pacchetto contiene un file troppo grande: ' . self::printable($name));
+                        throw new UpdateException(PanelText::t('Il pacchetto contiene un file troppo grande: {name}', ['name' => self::printable($name)]));
                     }
                 }
             }
@@ -73,12 +74,12 @@ final class Package
                     ? array_filter(array_keys($seen), static fn(string $k): bool => str_starts_with($k, $lower)) !== []
                     : isset($seen[$lower]);
                 if (!$found) {
-                    throw new UpdateException('Il pacchetto è incompleto: manca ' . $req);
+                    throw new UpdateException(PanelText::t('Il pacchetto è incompleto: manca {file}', ['file' => $req]));
                 }
             }
             $app = $zip->getFromName('src/Core/App.php', 2 * 1048576);
             if (!is_string($app) || preg_match("/^[ \t]*public const VERSION = '([0-9.]+)';/m", $app, $m) !== 1 || $m[1] !== $expectedVersion) {
-                throw new UpdateException('Il pacchetto non contiene la versione ' . $expectedVersion . '.');
+                throw new UpdateException(PanelText::t('Il pacchetto non contiene la versione {version}.', ['version' => $expectedVersion]));
             }
             return $files;
         } finally {
@@ -111,7 +112,7 @@ final class Package
     public static function extract(string $zipPath, string $dir): void
     {
         if (file_exists($dir) || !@mkdir($dir, 0755, true)) {
-            throw new UpdateException('Impossibile preparare la cartella temporanea dell\'aggiornamento.');
+            throw new UpdateException(PanelText::t('Impossibile preparare la cartella temporanea dell\'aggiornamento.'));
         }
         $zip = self::open($zipPath);
         try {
@@ -119,23 +120,23 @@ final class Package
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $name = (string)$zip->getNameIndex($i);
                 if (!self::allowedPath($name)) {
-                    throw new UpdateException('Il pacchetto contiene un percorso non ammesso.');
+                    throw new UpdateException(PanelText::t('Il pacchetto contiene un percorso non ammesso.'));
                 }
                 $target = $dir . '/' . $name;
                 if (str_ends_with($name, '/')) {
                     if (!is_dir($target) && !@mkdir($target, 0755, true)) {
-                        throw new UpdateException('Impossibile creare una cartella dell\'aggiornamento.');
+                        throw new UpdateException(PanelText::t('Impossibile creare una cartella dell\'aggiornamento.'));
                     }
                     continue;
                 }
                 $parent = dirname($target);
                 if (!is_dir($parent) && !@mkdir($parent, 0755, true)) {
-                    throw new UpdateException('Impossibile creare una cartella dell\'aggiornamento.');
+                    throw new UpdateException(PanelText::t('Impossibile creare una cartella dell\'aggiornamento.'));
                 }
                 $in = $zip->getStream($name);
                 $out = @fopen($target, 'xb');
                 if ($in === false || $out === false) {
-                    throw new UpdateException('Impossibile scrivere i file dell\'aggiornamento.');
+                    throw new UpdateException(PanelText::t('Impossibile scrivere i file dell\'aggiornamento.'));
                 }
                 try {
                     $written = 0;
@@ -144,10 +145,10 @@ final class Package
                         $written += strlen($chunk);
                         $total += strlen($chunk);
                         if ($written > self::MAX_FILE || $total > self::MAX_TOTAL) {
-                            throw new UpdateException('Il pacchetto scompattato sarebbe troppo grande.');
+                            throw new UpdateException(PanelText::t('Il pacchetto scompattato sarebbe troppo grande.'));
                         }
                         if (fwrite($out, $chunk) !== strlen($chunk)) {
-                            throw new UpdateException('Spazio insufficiente per scompattare l\'aggiornamento.');
+                            throw new UpdateException(PanelText::t('Spazio insufficiente per scompattare l\'aggiornamento.'));
                         }
                     }
                 } finally {
@@ -186,11 +187,11 @@ final class Package
     private static function open(string $zipPath): \ZipArchive
     {
         if (!class_exists(\ZipArchive::class)) {
-            throw new UpdateException('Su questo server manca l\'estensione PHP "zip": l\'aggiornamento automatico non è disponibile.');
+            throw new UpdateException(PanelText::t('Su questo server manca l\'estensione PHP "zip": l\'aggiornamento automatico non è disponibile.'));
         }
         $zip = new \ZipArchive();
         if ($zip->open($zipPath, \ZipArchive::RDONLY) !== true) {
-            throw new UpdateException('Il pacchetto non è un archivio zip valido.');
+            throw new UpdateException(PanelText::t('Il pacchetto non è un archivio zip valido.'));
         }
         return $zip;
     }

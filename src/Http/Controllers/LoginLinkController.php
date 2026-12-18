@@ -9,6 +9,7 @@ use Aktora\Auth\LoginLink;
 use Aktora\Core\App;
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 
 /** Signing in with a link by email (LoginLink): the request, the link opened, the code typed. */
 final class LoginLinkController extends BaseController
@@ -55,9 +56,9 @@ final class LoginLinkController extends BaseController
             return $this->signIn($result['user'], $request);
         }
         $error = match ($result['status']) {
-            'locked' => 'Troppi tentativi: riprova più tardi.',
-            'expired' => 'Nessun link valido chiesto da questo browser: chiedine uno nuovo.',
-            default => 'Codice non valido. Dopo ' . LoginLink::CODE_TRIES . ' tentativi sbagliati il link non vale più.',
+            'locked' => PanelText::t('Troppi tentativi: riprova più tardi.'),
+            'expired' => PanelText::t('Nessun link valido chiesto da questo browser: chiedine uno nuovo.'),
+            default => PanelText::t('Codice non valido. Dopo {n} tentativi sbagliati il link non vale più.', ['n' => LoginLink::CODE_TRIES]),
         };
         return $this->render('admin/login_link', ['sent' => true, 'error' => $error], $result['status'] === 'locked' ? 429 : 422);
     }

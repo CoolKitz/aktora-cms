@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Import;
 
 use Aktora\Core\App;
+use Aktora\I18n\PanelText;
 use Aktora\Pages\HtmlScan;
 use Aktora\Security\PublicCsp;
 
@@ -186,10 +187,147 @@ final class MigrationReport
         ('Le pagine non analizzate: ' . \Aktora\Core\Brand::NAME . ' legge la home e un campione di pagine, quindi codice presente solo in altre pagine non compare qui.'),
     ];
 
+    /** @return list<string> INVISIBLE in the language of the panel */
+    public static function invisible(): array
+    {
+        $brand = ['brand' => \Aktora\Core\Brand::NAME];
+        return [
+            \Aktora\I18n\PanelText::t('Il codice PHP del tema (functions.php, tema figlio) e dei plugin che non lo espongono: si vedono solo i suoi effetti sulle pagine analizzate.'),
+            \Aktora\I18n\PanelText::t('Quello che lavora senza lasciare segni nelle pagine: redirect fatti dal codice o dal file .htaccess, controlli d\'accesso, lavori pianificati, email automatiche.'),
+            \Aktora\I18n\PanelText::t('Le pagine non analizzate: {brand} legge la home e un campione di pagine, quindi codice presente solo in altre pagine non compare qui.', $brand),
+        ];
+    }
+
     /** @return array{0: string, 1: string, 2: ?string} what the plugin does, what to use in Aktora, panel page */
     public static function plugin(string $folder): array
     {
-        return self::PLUGINS[strtolower($folder)] ?? ['', 'Nessun equivalente noto: controlla cosa fa sul sito e se serve ancora.', null];
+        [$what, $aktora, $path] = self::PLUGINS[strtolower($folder)] ?? ['', 'Nessun equivalente noto: controlla cosa fa sul sito e se serve ancora.', null];
+        return [self::say($what), self::say($aktora), $path];
+    }
+
+    /**
+     * A text of the lists above (what a plugin does, what to use instead, what a piece of PHP does, what to do with
+     * a tracker) in the language of the panel; the lists stay in Italian.
+     */
+    private static function say(string $it): string
+    {
+        $brand = ['brand' => \Aktora\Core\Brand::NAME];
+        return match ($it) {
+            'Accesso in due passaggi' => PanelText::t('Accesso in due passaggi'),
+            'Antispam dei commenti' => PanelText::t('Antispam dei commenti'),
+            'Backup e migrazione' => PanelText::t('Backup e migrazione'),
+            'Banner dei cookie' => PanelText::t('Banner dei cookie'),
+            'CSS e JS personalizzati' => PanelText::t('CSS e JS personalizzati'),
+            'CSS personalizzato' => PanelText::t('CSS personalizzato'),
+            'Cache e pulizia' => PanelText::t('Cache e pulizia'),
+            'Campi personalizzati' => PanelText::t('Campi personalizzati'),
+            'Codice nell\'intestazione e nel footer' => PanelText::t('Codice nell\'intestazione e nel footer'),
+            'Codice nell\'intestazione e nel footer (WPCode)' => PanelText::t('Codice nell\'intestazione e nel footer (WPCode)'),
+            'Controllo dei link' => PanelText::t('Controllo dei link'),
+            'Costruttore di pagine' => PanelText::t('Costruttore di pagine'),
+            'Costruttore di pagine (WPBakery)' => PanelText::t('Costruttore di pagine (WPBakery)'),
+            'Duplica pagine' => PanelText::t('Duplica pagine'),
+            'Editor a blocchi' => PanelText::t('Editor a blocchi'),
+            'Editor classico' => PanelText::t('Editor classico'),
+            'Feed di Instagram' => PanelText::t('Feed di Instagram'),
+            'Finestre a comparsa' => PanelText::t('Finestre a comparsa'),
+            'Immagini WebP' => PanelText::t('Immagini WebP'),
+            'Indice dei contenuti' => PanelText::t('Indice dei contenuti'),
+            'Invio delle email' => PanelText::t('Invio delle email'),
+            'Iscrizione alla newsletter' => PanelText::t('Iscrizione alla newsletter'),
+            'Jetpack (statistiche, immagini, sicurezza…)' => PanelText::t('Jetpack (statistiche, immagini, sicurezza…)'),
+            'Limite ai tentativi di accesso' => PanelText::t('Limite ai tentativi di accesso'),
+            'Manutenzione' => PanelText::t('Manutenzione'),
+            'Mappe' => PanelText::t('Mappe'),
+            'Miniature' => PanelText::t('Miniature'),
+            'Moduli' => PanelText::t('Moduli'),
+            'Multilingua' => PanelText::t('Multilingua'),
+            'Multilingua (WPML)' => PanelText::t('Multilingua (WPML)'),
+            'Negozio' => PanelText::t('Negozio'),
+            'Ottimizzazione' => PanelText::t('Ottimizzazione'),
+            'Ottimizzazione delle immagini' => PanelText::t('Ottimizzazione delle immagini'),
+            'Pagine protette' => PanelText::t('Pagine protette'),
+            'Pixel di marketing' => PanelText::t('Pixel di marketing'),
+            'Pulsante WhatsApp' => PanelText::t('Pulsante WhatsApp'),
+            'Recensioni Google' => PanelText::t('Recensioni Google'),
+            'Redirect' => PanelText::t('Redirect'),
+            'Sicurezza' => PanelText::t('Sicurezza'),
+            'Snippet di codice' => PanelText::t('Snippet di codice'),
+            'Statistiche' => PanelText::t('Statistiche'),
+            'Statistiche e tag di Google' => PanelText::t('Statistiche e tag di Google'),
+            'Tipi di contenuto personalizzati' => PanelText::t('Tipi di contenuto personalizzati'),
+            'Video e mappe incorporati' => PanelText::t('Video e mappe incorporati'),
+            'Backup' => PanelText::t('Backup'),
+            'Attiva lo strumento Controllo dei link.' => PanelText::t('Attiva lo strumento Controllo dei link.'),
+            'Collega iubenda in Monitoraggio e pixel.' => PanelText::t('Collega iubenda in Monitoraggio e pixel.'),
+            'Gli snippet letti sono nella sezione "Codice personalizzato", qui sotto.' => PanelText::t('Gli snippet letti sono nella sezione "Codice personalizzato", qui sotto.'),
+            'I suoi redirect sono qui sotto, da importare in Redirect.' => PanelText::t('I suoi redirect sono qui sotto, da importare in Redirect.'),
+            'Il codice che aggiunge alle pagine è nell\'analisi qui sotto: va in Monitoraggio e pixel o in un frammento.' => PanelText::t('Il codice che aggiunge alle pagine è nell\'analisi qui sotto: va in Monitoraggio e pixel o in un frammento.'),
+            'Inserisci gli ID in Monitoraggio e pixel.' => PanelText::t('Inserisci gli ID in Monitoraggio e pixel.'),
+            'Inserisci l\'ID in Monitoraggio e pixel.' => PanelText::t('Inserisci l\'ID in Monitoraggio e pixel.'),
+            'Nessun equivalente.' => PanelText::t('Nessun equivalente.'),
+            'Nessun equivalente: gli shortcode di WPBakery restano come testo e vanno rifatti in HTML.' => PanelText::t('Nessun equivalente: gli shortcode di WPBakery restano come testo e vanno rifatti in HTML.'),
+            'Non serve.' => PanelText::t('Non serve.'),
+            'Porta il CSS in Stile del sito o in un frammento.' => PanelText::t('Porta il CSS in Stile del sito o in un frammento.'),
+            'Porta il codice in Stile del sito o in un frammento.' => PanelText::t('Porta il codice in Stile del sito o in un frammento.'),
+            'Ricrea i moduli in Moduli (con Turnstile contro lo spam).' => PanelText::t('Ricrea i moduli in Moduli (con Turnstile contro lo spam).'),
+            'Ricrea i redirect in Redirect (anche da file CSV).' => PanelText::t('Ricrea i redirect in Redirect (anche da file CSV).'),
+            'Usa lo strumento Avviso (in cima alla pagina o in una finestra).' => PanelText::t('Usa lo strumento Avviso (in cima alla pagina o in una finestra).'),
+            'Usa lo strumento Contatti rapidi.' => PanelText::t('Usa lo strumento Contatti rapidi.'),
+            'Usa lo strumento Duplica.' => PanelText::t('Usa lo strumento Duplica.'),
+            'Usa lo strumento Indice.' => PanelText::t('Usa lo strumento Indice.'),
+            'Usa lo strumento Lingue: le traduzioni vanno ricreate come pagine collegate.' => PanelText::t('Usa lo strumento Lingue: le traduzioni vanno ricreate come pagine collegate.'),
+            'Usa lo strumento Manutenzione.' => PanelText::t('Usa lo strumento Manutenzione.'),
+            'Usa lo strumento Pagine protette.' => PanelText::t('Usa lo strumento Pagine protette.'),
+            'Usa lo strumento Recensioni Google.' => PanelText::t('Usa lo strumento Recensioni Google.'),
+            'Usa lo strumento Video e mappe.' => PanelText::t('Usa lo strumento Video e mappe.'),
+            ('Il PHP non gira in ' . \Aktora\Core\Brand::NAME . ': guarda cosa aggiunge alle pagine nell\'analisi qui sotto.') => PanelText::t('Il PHP non gira in {brand}: guarda cosa aggiunge alle pagine nell\'analisi qui sotto.', $brand),
+            ('Imposta l\'SMTP nelle Impostazioni di ' . \Aktora\Core\Brand::NAME . '.') => PanelText::t('Imposta l\'SMTP nelle Impostazioni di {brand}.', $brand),
+            ('Nessun equivalente (scelta di ' . \Aktora\Core\Brand::NAME . '): i contenuti diventano pagine.') => PanelText::t('Nessun equivalente (scelta di {brand}): i contenuti diventano pagine.', $brand),
+            ('Nessun equivalente (scelta di ' . \Aktora\Core\Brand::NAME . '): i contenuti vanno nell\'HTML delle pagine.') => PanelText::t('Nessun equivalente (scelta di {brand}): i contenuti vanno nell\'HTML delle pagine.', $brand),
+            ('Nessun equivalente (scelta di ' . \Aktora\Core\Brand::NAME . '): le pagine arrivano come HTML, con lo stile da rivedere.') => PanelText::t('Nessun equivalente (scelta di {brand}): le pagine arrivano come HTML, con lo stile da rivedere.', $brand),
+            ('Nessun equivalente diretto: usa un modulo di ' . \Aktora\Core\Brand::NAME . ' o il codice di iscrizione di Mailchimp in un frammento.') => PanelText::t('Nessun equivalente diretto: usa un modulo di {brand} o il codice di iscrizione di Mailchimp in un frammento.', $brand),
+            ('Nessun equivalente: ' . \Aktora\Core\Brand::NAME . ' non fa commercio elettronico.') => PanelText::t('Nessun equivalente: {brand} non fa commercio elettronico.', $brand),
+            ('Non serve: ' . \Aktora\Core\Brand::NAME . ' crea da solo le copie ridotte delle immagini.') => PanelText::t('Non serve: {brand} crea da solo le copie ridotte delle immagini.', $brand),
+            ('Non serve: ' . \Aktora\Core\Brand::NAME . ' ha passkey e due fattori, limiti ai tentativi di accesso e la CSP del sito.') => PanelText::t('Non serve: {brand} ha passkey e due fattori, limiti ai tentativi di accesso e la CSP del sito.', $brand),
+            ('Non serve: ' . \Aktora\Core\Brand::NAME . ' lavora in https.') => PanelText::t('Non serve: {brand} lavora in https.', $brand),
+            ('Non serve: ' . \Aktora\Core\Brand::NAME . ' non carica file in più e mette in cache le pagine.') => PanelText::t('Non serve: {brand} non carica file in più e mette in cache le pagine.', $brand),
+            ('Non serve: ' . \Aktora\Core\Brand::NAME . ' non ha commenti e protegge i moduli con Turnstile.') => PanelText::t('Non serve: {brand} non ha commenti e protegge i moduli con Turnstile.', $brand),
+            ('Non serve: ' . \Aktora\Core\Brand::NAME . ' ottimizza le immagini a ogni caricamento.') => PanelText::t('Non serve: {brand} ottimizza le immagini a ogni caricamento.', $brand),
+            ('Non serve: cache e pulizia del database sono in ' . \Aktora\Core\Brand::NAME . '.') => PanelText::t('Non serve: cache e pulizia del database sono in {brand}.', $brand),
+            ('Non serve: in ' . \Aktora\Core\Brand::NAME . ' le pagine sono HTML.') => PanelText::t('Non serve: in {brand} le pagine sono HTML.', $brand),
+            ('Non serve: la cache delle pagine è in ' . \Aktora\Core\Brand::NAME . '.') => PanelText::t('Non serve: la cache delle pagine è in {brand}.', $brand),
+            ('Non serve: passkey e codice a due fattori sono già in ' . \Aktora\Core\Brand::NAME . '.') => PanelText::t('Non serve: passkey e codice a due fattori sono già in {brand}.', $brand),
+            ('Non serve: è già in ' . \Aktora\Core\Brand::NAME . '.') => PanelText::t('Non serve: è già in {brand}.', $brand),
+            ('SEO e condivisione, controllo delle pagine e sitemap sono già in ' . \Aktora\Core\Brand::NAME . '.') => PanelText::t('SEO e condivisione, controllo delle pagine e sitemap sono già in {brand}.', $brand),
+            ('Statistiche, ottimizzazione delle immagini e sicurezza sono già in ' . \Aktora\Core\Brand::NAME . '; le altre funzioni vanno valutate.') => PanelText::t('Statistiche, ottimizzazione delle immagini e sicurezza sono già in {brand}; le altre funzioni vanno valutate.', $brand),
+            ('Usa i backup di ' . \Aktora\Core\Brand::NAME . '.') => PanelText::t('Usa i backup di {brand}.', $brand),
+            ('Usa le statistiche senza cookie di ' . \Aktora\Core\Brand::NAME . '.') => PanelText::t('Usa le statistiche senza cookie di {brand}.', $brand),
+            (\Aktora\Core\Brand::NAME . ' ha il suo banner del consenso (o iubenda) in Monitoraggio e pixel.') => PanelText::t('{brand} ha il suo banner del consenso (o iubenda) in Monitoraggio e pixel.', $brand),
+            'Nessun equivalente noto: controlla cosa fa sul sito e se serve ancora.' => PanelText::t('Nessun equivalente noto: controlla cosa fa sul sito e se serve ancora.'),
+            ('Aggiunge codice alle pagine (intestazione o footer): l\'effetto, se si vede, è nell\'analisi delle pagine. In ' . \Aktora\Core\Brand::NAME . ' va nel campo head di una pagina, in un frammento o in Monitoraggio e pixel.') => PanelText::t('Aggiunge codice alle pagine (intestazione o footer): l\'effetto, se si vede, è nell\'analisi delle pagine. In {brand} va nel campo head di una pagina, in un frammento o in Monitoraggio e pixel.', $brand),
+            ('Cambia il testo delle pagine mentre vengono mostrate: in ' . \Aktora\Core\Brand::NAME . ' il contenuto è HTML fisso, la modifica va fatta a mano nelle pagine.') => PanelText::t('Cambia il testo delle pagine mentre vengono mostrate: in {brand} il contenuto è HTML fisso, la modifica va fatta a mano nelle pagine.', $brand),
+            'Fa dei redirect: ricreali in Redirect.' => PanelText::t('Fa dei redirect: ricreali in Redirect.'),
+            ('Crea uno shortcode: nelle pagine importate resta come testo e va sostituito con HTML, un frammento o uno strumento di ' . \Aktora\Core\Brand::NAME . '.') => PanelText::t('Crea uno shortcode: nelle pagine importate resta come testo e va sostituito con HTML, un frammento o uno strumento di {brand}.', $brand),
+            'Carica file CSS o JavaScript: portali in Stile del sito o in un frammento.' => PanelText::t('Carica file CSS o JavaScript: portali in Stile del sito o in un frammento.'),
+            ('Cambia titoli o dati SEO: in ' . \Aktora\Core\Brand::NAME . ' si impostano per pagina e in SEO e condivisione.') => PanelText::t('Cambia titoli o dati SEO: in {brand} si impostano per pagina e in SEO e condivisione.', $brand),
+            ('Crea tipi di contenuto o tassonomie: ' . \Aktora\Core\Brand::NAME . ' non li ha (scelta di progetto), i contenuti diventano pagine.') => PanelText::t('Crea tipi di contenuto o tassonomie: {brand} non li ha (scelta di progetto), i contenuti diventano pagine.', $brand),
+            ('Cambia o invia email: in ' . \Aktora\Core\Brand::NAME . ' le email si configurano in Impostazioni (SMTP) e nei Moduli.') => PanelText::t('Cambia o invia email: in {brand} le email si configurano in Impostazioni (SMTP) e nei Moduli.', $brand),
+            ('Cambia l\'accesso a WordPress: non serve in ' . \Aktora\Core\Brand::NAME . '.') => PanelText::t('Cambia l\'accesso a WordPress: non serve in {brand}.', $brand),
+            ('Agisce sul pannello di WordPress: non serve in ' . \Aktora\Core\Brand::NAME . '.') => PanelText::t('Agisce sul pannello di WordPress: non serve in {brand}.', $brand),
+            ('Cambia i file che si possono caricare: in ' . \Aktora\Core\Brand::NAME . ' lo decide Media.') => PanelText::t('Cambia i file che si possono caricare: in {brand} lo decide Media.', $brand),
+            ('Cambia l\'API di WordPress o XML-RPC: non serve in ' . \Aktora\Core\Brand::NAME . '.') => PanelText::t('Cambia l\'API di WordPress o XML-RPC: non serve in {brand}.', $brand),
+            'Aggiunge classi CSS alle pagine: se il CSS le usa, aggiungile a mano nell\'HTML.' => PanelText::t('Aggiunge classi CSS alle pagine: se il CSS le usa, aggiungile a mano nell\'HTML.'),
+            ('Cambia i menu: in ' . \Aktora\Core\Brand::NAME . ' il menu è un frammento.') => PanelText::t('Cambia i menu: in {brand} il menu è un frammento.', $brand),
+            ('Pianifica lavori automatici: nessun equivalente in ' . \Aktora\Core\Brand::NAME . '.') => PanelText::t('Pianifica lavori automatici: nessun equivalente in {brand}.', $brand),
+            ('Toglie o cambia funzioni di WordPress: in ' . \Aktora\Core\Brand::NAME . ' di solito non serve.') => PanelText::t('Toglie o cambia funzioni di WordPress: in {brand} di solito non serve.', $brand),
+            ('Riguarda WooCommerce: ' . \Aktora\Core\Brand::NAME . ' non fa commercio elettronico.') => PanelText::t('Riguarda WooCommerce: {brand} non fa commercio elettronico.', $brand),
+            'Nessun effetto riconosciuto: leggilo per capire cosa fa.' => PanelText::t('Nessun effetto riconosciuto: leggilo per capire cosa fa.'),
+            'Universal Analytics non raccoglie più dati dal 2023: non serve riportarlo.' => PanelText::t('Universal Analytics non raccoglie più dati dal 2023: non serve riportarlo.'),
+            'Nessun servizio già pronto: incolla il suo codice come codice personalizzato in Monitoraggio e pixel.' => PanelText::t('Nessun servizio già pronto: incolla il suo codice come codice personalizzato in Monitoraggio e pixel.'),
+            'Incolla il suo codice come codice personalizzato in Monitoraggio e pixel.' => PanelText::t('Incolla il suo codice come codice personalizzato in Monitoraggio e pixel.'),
+            default => $it,
+        };
     }
 
     /** The folder of a plugin as the API names it ("wordpress-seo/wp-seo" → "wordpress-seo"). */
@@ -217,10 +355,10 @@ final class MigrationReport
         $out = [];
         foreach (self::PHP_HINTS as $pattern => $hint) {
             if (preg_match($pattern, $code) === 1) {
-                $out[] = $hint;
+                $out[] = self::say($hint);
             }
         }
-        return $out !== [] ? $out : ['Nessun effetto riconosciuto: leggilo per capire cosa fa.'];
+        return $out !== [] ? $out : [self::say('Nessun effetto riconosciuto: leggilo per capire cosa fa.')];
     }
 
     /**
@@ -241,32 +379,32 @@ final class MigrationReport
                     }
                 }
                 if (PublicCsp::countInlineHandlers($code) > 0) {
-                    $out[] = 'Ha attributi come onclick= o link javascript:, che la CSP del sito blocca: sposta quel codice nel campo JS.';
+                    $out[] = PanelText::t('Ha attributi come onclick= o link javascript:, che la CSP del sito blocca: sposta quel codice nel campo JS.');
                 }
             }
             if (preg_match('/\bjQuery\s*[(.]|(?<![\w$])\$\s*\(\s*(?:document|function|window|[\'"])|(?<![\w$])\$\.\w+\s*\(/', $js) === 1) {
-                $out[] = ('Usa jQuery, che ' . \Aktora\Core\Brand::NAME . ' non carica: va riscritto in JavaScript semplice, oppure jQuery va aggiunto al sito.');
+                $out[] = PanelText::t('Usa jQuery, che {brand} non carica: va riscritto in JavaScript semplice, oppure jQuery va aggiunto al sito.', ['brand' => \Aktora\Core\Brand::NAME]);
             }
             if (preg_match('/\beval\s*\(|\bnew\s+Function\s*\(|\bset(?:Timeout|Interval)\s*\(\s*[\'"]/', $js) === 1) {
-                $out[] = 'Usa eval o codice scritto come testo, che la CSP del sito blocca.';
+                $out[] = PanelText::t('Usa eval o codice scritto come testo, che la CSP del sito blocca.');
             }
             if (preg_match('/\bajaxurl\b|admin-ajax\.php|\bwp\.(?:ajax|apiFetch|data|hooks)\b|wpApiSettings/', $js) === 1) {
-                $out[] = ('Usa funzioni di WordPress (admin-ajax, wp.*): in ' . \Aktora\Core\Brand::NAME . ' non esistono.');
+                $out[] = PanelText::t('Usa funzioni di WordPress (admin-ajax, wp.*): in {brand} non esistono.', ['brand' => \Aktora\Core\Brand::NAME]);
             }
             $origins = self::scriptOrigins($code, $type);
             if ($origins !== []) {
                 $allowed = $app->publicCsp()->sources(true)['script-src'] ?? [];
                 $missing = array_values(array_filter($origins, static fn(string $o): bool => !PublicCsp::allows($allowed, $o)));
                 if ($missing !== []) {
-                    $out[] = 'Carica codice da ' . implode(', ', array_slice($missing, 0, 5)) . ', non ammesso in Sicurezza del sito: aggiungilo lì se ti fidi.';
+                    $out[] = PanelText::t('Carica codice da {origins}, non ammesso in Sicurezza del sito: aggiungilo lì se ti fidi.', ['origins' => implode(', ', array_slice($missing, 0, 5))]);
                 }
             }
         }
         if (str_contains($code, '<?php') || str_contains($code, '<?=')) {
-            $out[] = ('Contiene PHP, che in ' . \Aktora\Core\Brand::NAME . ' non viene eseguito.');
+            $out[] = PanelText::t('Contiene PHP, che in {brand} non viene eseguito.', ['brand' => \Aktora\Core\Brand::NAME]);
         }
         if ($type === 'html' && WpContent::shortcodes($code) !== []) {
-            $out[] = ('Contiene shortcode, che in ' . \Aktora\Core\Brand::NAME . ' restano come testo.');
+            $out[] = PanelText::t('Contiene shortcode, che in {brand} restano come testo.', ['brand' => \Aktora\Core\Brand::NAME]);
         }
         return $out;
     }
@@ -387,7 +525,7 @@ final class MigrationReport
         foreach (self::TRACKERS as $key => [$label, $pattern, $todo]) {
             if (preg_match_all($pattern, $tracked, $m) > 0) {
                 foreach (array_unique($m[1]) as $id) {
-                    self::add($acc['tracking'], ['service' => $key, 'label' => $label, 'id' => $id, 'todo' => $todo]);
+                    self::add($acc['tracking'], ['service' => $key, 'label' => $label, 'id' => $id, 'todo' => $todo === 'aktora' ? $todo : self::say($todo)]);
                 }
             }
         }

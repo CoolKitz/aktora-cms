@@ -7,6 +7,7 @@ namespace Aktora\Http\Controllers;
 
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 use Aktora\Mcp\Scopes;
 use Aktora\Mcp\TokenRepository;
 
@@ -41,19 +42,19 @@ final class AiAccessController extends BaseController
 
         $errors = [];
         if ($allowed === []) {
-            $errors[] = 'Il tuo ruolo non può creare token di accesso.';
+            $errors[] = PanelText::t('Il tuo ruolo non può creare token di accesso.');
         }
         if ($name === '') {
-            $errors[] = 'Dai un nome al token (es. "Claude Code sul portatile").';
+            $errors[] = PanelText::t('Dai un nome al token (es. "Claude Code sul portatile").');
         }
         if ($scopes === []) {
-            $errors[] = 'Scegli almeno un permesso.';
+            $errors[] = PanelText::t('Scegli almeno un permesso.');
         }
         if (!array_key_exists($expiry, self::EXPIRY)) {
-            $errors[] = 'Scadenza non valida.';
+            $errors[] = PanelText::t('Scadenza non valida.');
         }
         if ($this->app->tokens()->countActive($userId) >= TokenRepository::MAX_PER_USER) {
-            $errors[] = 'Hai già ' . TokenRepository::MAX_PER_USER . ' token attivi: revocane qualcuno.';
+            $errors[] = PanelText::t('Hai già {n} token attivi: revocane qualcuno.', ['n' => TokenRepository::MAX_PER_USER]);
         }
         if ($errors) {
             return $this->view(['errors' => $errors, 'old' => ['name' => $name, 'scopes' => $scopes, 'expires' => $expiry]], 422);
@@ -77,7 +78,7 @@ final class AiAccessController extends BaseController
         }
         $this->app->tokens()->revoke((int)$token['id']);
         $this->audit($request, 'mcp.token_revoke', 'token', (string)$token['id'], ['name' => $token['name'], 'owner' => (int)$token['user_id']]);
-        $this->flash('success', 'Token "' . $token['name'] . '" revocato: non funziona più da subito.');
+        $this->flash('success', PanelText::t('Token "{name}" revocato: non funziona più da subito.', ['name' => (string)$token['name']]));
         return $this->redirect('/admin/ai-access');
     }
 
@@ -92,7 +93,7 @@ final class AiAccessController extends BaseController
             return $this->notFound();
         }
         if ($token['revoked_at'] !== null || ($token['expires_at'] !== null && (string)$token['expires_at'] <= $this->app->db()->now())) {
-            $this->flash('error', 'Il token non è più attivo: creane uno nuovo.');
+            $this->flash('error', PanelText::t('Il token non è più attivo: creane uno nuovo.'));
             return $this->redirect('/admin/ai-access');
         }
         return $this->changeScopes($request, 'token', (int)$token['id'], (int)$token['user_id'], (string)$token['scopes'], (string)$token['name'],
@@ -111,7 +112,7 @@ final class AiAccessController extends BaseController
         }
         $usable = array_filter($this->app->oauth()->grants((int)$grant['user_id']), fn($g) => (int)$g['id'] === (int)$grant['id'] && (int)$g['usable'] === 1);
         if ($grant['revoked_at'] !== null || $usable === []) {
-            $this->flash('error', 'L\'applicazione non è più collegata: ricollegala da Claude.');
+            $this->flash('error', PanelText::t('L\'applicazione non è più collegata: ricollegala da Claude.'));
             return $this->redirect('/admin/ai-access');
         }
         $name = (string)(array_values($usable)[0]['client_name'] ?? 'Client MCP');
@@ -141,16 +142,17 @@ final class AiAccessController extends BaseController
         $chosen = is_array($posted) ? array_filter($posted, 'is_string') : [];
         // Canonical order, only known scopes the actor may grant here.
         $scopes = array_values(array_intersect($allowed, $chosen));
-        $what = $kind === 'grant' ? 'L\'applicazione' : 'Un token';
 
         if ($scopes === []) {
-            $this->flash('error', $what . ' deve avere almeno un permesso: se non serve più, ' . ($kind === 'grant' ? 'scollegala.' : 'revocalo.'));
+            $this->flash('error', $kind === 'grant'
+                ? PanelText::t('L\'applicazione deve avere almeno un permesso: se non serve più, scollegala.')
+                : PanelText::t('Un token deve avere almeno un permesso: se non serve più, revocalo.'));
             return $this->redirect('/admin/ai-access');
         }
         $added = array_values(array_diff($scopes, $current));
         $removed = array_values(array_diff($current, $scopes));
         if ($added === [] && $removed === []) {
-            $this->flash('success', 'Nessuna modifica ai permessi.');
+            $this->flash('success', PanelText::t('Nessuna modifica ai permessi.'));
             return $this->redirect('/admin/ai-access');
         }
         if ($added !== [] && !$this->app->auth()->hasSudo()) {
@@ -162,9 +164,9 @@ final class AiAccessController extends BaseController
             if ($status !== 'ok') {
                 $this->app->session()->set('scope_draft', ['kind' => $kind, 'id' => $id, 'scopes' => $scopes]);
                 $this->flash('error', match ($status) {
-                    'missing' => 'Per aggiungere permessi scrivi la tua password nel riquadro e salva di nuovo: la scelta è stata conservata.',
-                    'locked' => 'Troppi tentativi di password: riprova più tardi.',
-                    default => 'Password non corretta: la scelta è stata conservata, riprova.',
+                    'missing' => PanelText::t('Per aggiungere permessi scrivi la tua password nel riquadro e salva di nuovo: la scelta è stata conservata.'),
+                    'locked' => PanelText::t('Troppi tentativi di password: riprova più tardi.'),
+                    default => PanelText::t('Password non corretta: la scelta è stata conservata, riprova.'),
                 });
                 return $this->redirect('/admin/ai-access');
             }
@@ -173,7 +175,7 @@ final class AiAccessController extends BaseController
         $this->audit($request, $kind === 'grant' ? 'oauth.grant_scopes' : 'mcp.token_scopes', $kind === 'grant' ? 'oauth_grant' : 'token', (string)$id, [
             'name' => $name, 'owner' => $ownerId, 'added' => $added, 'removed' => $removed,
         ]);
-        $this->flash('success', 'Permessi di "' . $name . '" aggiornati: valgono già dalla prossima chiamata.');
+        $this->flash('success', PanelText::t('Permessi di "{name}" aggiornati: valgono già dalla prossima chiamata.', ['name' => $name]));
         return $this->redirect('/admin/ai-access');
     }
 
@@ -186,7 +188,7 @@ final class AiAccessController extends BaseController
         }
         $this->app->oauth()->revokeGrant((int)$grant['id']);
         $this->audit($request, 'oauth.grant_revoke', 'oauth_grant', (string)$grant['id'], ['client' => $grant['client_id'], 'owner' => (int)$grant['user_id']]);
-        $this->flash('success', 'Applicazione scollegata: il suo accesso è terminato.');
+        $this->flash('success', PanelText::t('Applicazione scollegata: il suo accesso è terminato.'));
         return $this->redirect('/admin/ai-access');
     }
 

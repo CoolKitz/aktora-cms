@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Style;
 
 use Aktora\Core\App;
+use Aktora\I18n\PanelText;
 use Aktora\Media\MediaService;
 
 /**
@@ -35,6 +36,47 @@ final class SiteStyle
     public const CODE_MAX = 500_000;
     private const KEEP = 30;
     private const FONT_MIMES = ['font/woff2' => 'woff2', 'font/woff' => 'woff'];
+
+    /** The name of a color in the language of the panel (COLORS keeps the Italian for the messages). */
+    public static function colorLabel(string $key): string
+    {
+        return match ($key) {
+            'primario' => \Aktora\I18n\PanelText::t('Primario'),
+            'secondario' => \Aktora\I18n\PanelText::t('Secondario'),
+            'accento' => \Aktora\I18n\PanelText::t('Accento'),
+            'testo' => \Aktora\I18n\PanelText::t('Testo'),
+            'sfondo' => \Aktora\I18n\PanelText::t('Sfondo'),
+            'link' => \Aktora\I18n\PanelText::t('Link'),
+            default => $key,
+        };
+    }
+
+    /** The name of a text level in the language of the panel. */
+    public static function levelLabel(string $key): string
+    {
+        return match ($key) {
+            'testo' => \Aktora\I18n\PanelText::t('Testo normale'),
+            'h1' => \Aktora\I18n\PanelText::t('Titolo H1'),
+            'h2' => \Aktora\I18n\PanelText::t('Titolo H2'),
+            'h3' => \Aktora\I18n\PanelText::t('Titolo H3'),
+            'h4' => \Aktora\I18n\PanelText::t('Titolo H4'),
+            'h5' => \Aktora\I18n\PanelText::t('Titolo H5'),
+            'h6' => \Aktora\I18n\PanelText::t('Titolo H6'),
+            'pulsanti' => \Aktora\I18n\PanelText::t('Pulsanti'),
+            default => $key,
+        };
+    }
+
+    /** The name of a font family in the language of the panel: the system ones are described, the others are names. */
+    public static function familyLabel(string $family): string
+    {
+        return match ($family) {
+            'system-sans' => \Aktora\I18n\PanelText::t('Sans-serif di sistema'),
+            'system-serif' => \Aktora\I18n\PanelText::t('Serif di sistema'),
+            'system-mono' => \Aktora\I18n\PanelText::t('Monospazio di sistema'),
+            default => $family,
+        };
+    }
 
     /** @var array<string,mixed>|null */
     private ?array $current = null;
@@ -78,11 +120,11 @@ final class SiteStyle
         $out = self::empty();
         $errors = [];
         $colors = is_array($in['colors'] ?? null) ? $in['colors'] : [];
-        foreach (self::COLORS as $key => $label) {
+        foreach (array_keys(self::COLORS) as $key) {
             $raw = is_string($colors[$key] ?? null) ? strtolower(trim($colors[$key])) : '';
             $v = self::hexColor($raw);
             if ($raw !== '' && $v === '') {
-                $errors[] = "Colore \"$label\" non valido: usa il formato #rrggbb.";
+                $errors[] = PanelText::t('Colore "{name}" non valido: usa il formato #rrggbb.', ['name' => self::colorLabel($key)]);
             }
             $out['colors'][$key] = $v;
         }
@@ -97,7 +139,7 @@ final class SiteStyle
                 continue; // a font file not used
             }
             if (self::familyName($family) === '') {
-                $errors[] = "Nome del font \"" . mb_substr($family, 0, 60) . "\" non valido: lettere, numeri, spazi e trattini.";
+                $errors[] = PanelText::t('Nome del font "{name}" non valido: lettere, numeri, spazi e trattini.', ['name' => mb_substr($family, 0, 60)]);
                 continue;
             }
             $family = self::familyName($family);
@@ -107,18 +149,19 @@ final class SiteStyle
             $families[$family] = true;
         }
         $levels = is_array($in['levels'] ?? null) ? $in['levels'] : [];
-        foreach (self::LEVELS as $key => [$label]) {
+        foreach (array_keys(self::LEVELS) as $key) {
+            $label = self::levelLabel($key);
             $l = is_array($levels[$key] ?? null) ? $levels[$key] : [];
             $family = is_string($l['family'] ?? null) ? self::familyName($l['family']) : '';
             if ($family !== '' && !isset(self::SYSTEM_FONTS[$family]) && !isset($families[$family])) {
-                $errors[] = "$label: il font \"" . mb_substr($family, 0, 60) . "\" non è tra quelli disponibili.";
+                $errors[] = PanelText::t('{level}: il font "{name}" non è tra quelli disponibili.', ['level' => $label, 'name' => mb_substr($family, 0, 60)]);
                 $family = '';
             }
             $weight = self::weight($l['weight'] ?? null, '');
             $rawSize = is_string($l['size'] ?? null) ? strtolower(str_replace(',', '.', trim($l['size']))) : '';
             $size = self::cssSize($rawSize);
             if ($rawSize !== '' && $size === '') {
-                $errors[] = "$label: dimensione non valida (es. 18px, 1.2rem, 2em).";
+                $errors[] = PanelText::t('{level}: dimensione non valida (es. 18px, 1.2rem, 2em).', ['level' => $label]);
             }
             $out['levels'][$key] = ['family' => $family, 'weight' => $weight, 'size' => $size];
         }
@@ -126,7 +169,9 @@ final class SiteStyle
         foreach (['css', 'js'] as $code) {
             $v = is_string($in[$code] ?? null) ? str_replace("\r\n", "\n", $in[$code]) : '';
             if (strlen($v) > self::CODE_MAX) {
-                $errors[] = strtoupper($code) . ' globale troppo lungo (al massimo ' . intdiv(self::CODE_MAX, 1000) . ' KB).';
+                $errors[] = $code === 'css'
+                    ? PanelText::t('CSS globale troppo lungo (al massimo {n} KB).', ['n' => intdiv(self::CODE_MAX, 1000)])
+                    : PanelText::t('JS globale troppo lungo (al massimo {n} KB).', ['n' => intdiv(self::CODE_MAX, 1000)]);
                 $v = '';
             }
             $out[$code] = self::adminCode($v);
@@ -203,6 +248,18 @@ final class SiteStyle
         $this->current = null;
         $this->app->pageCache()->clear();
         return $id;
+    }
+
+    /**
+     * The note of a saved version in the panel's language: the notes are stored in Italian ("Ripristinata la
+     * versione 12", "Cambio di dominio"); anything else shows as it is.
+     */
+    public static function noteLabel(string $note): string
+    {
+        if (preg_match('/^Ripristinata la versione (\d+)$/D', $note, $m) === 1) {
+            return PanelText::t('Ripristinata la versione {n}', ['n' => $m[1]]);
+        }
+        return $note === 'Cambio di dominio' ? PanelText::t('Cambio di dominio') : $note;
     }
 
     /** @return list<array<string,mixed>> saved versions, newest first (the first is the one in use) */
@@ -347,7 +404,7 @@ final class SiteStyle
             'fonts' => $b['families'],
             'global_css' => $s['css'] !== '',
             'global_js' => $s['js'] !== '',
-            'note' => 'Usa queste variabili CSS (es. color: var(--colore-primario); font-family: var(--font-h1)) invece di colori e font fissi. Lo stile del sito si cambia solo dal pannello.',
+            'note' => PanelText::t('Usa queste variabili CSS (es. color: var(--colore-primario); font-family: var(--font-h1)) invece di colori e font fissi. Lo stile del sito si cambia solo dal pannello.'),
         ];
     }
 }

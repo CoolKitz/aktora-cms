@@ -6,6 +6,31 @@ La data è quella in cui la versione è stata completata nel codice. Le versioni
 
 ## [Non ancora pubblicato]
 
+## [0.60.0] - 2026-12-18
+
+### Aggiunto
+- Pannello in inglese, terza parte: le email arrivano nella lingua di chi le riceve (reset della password, inviti, link di accesso, avvisi di sicurezza, proposte dell'AI, aggiornamenti, riepilogo dei siti collegati, link rotti, statistiche mensili, moduli inviati); se i destinatari parlano lingue diverse parte un'email per lingua. PDF e CSV delle statistiche e rapporto della migrazione da WordPress nella lingua di chi li scarica (CSV separato da virgole in inglese).
+- L'assistente AI (MCP) e la sua guida parlano la lingua del sito: descrizioni degli strumenti, risultati, errori e istruzioni.
+- Audit log e attività recente mostrano una descrizione leggibile di ogni azione («Pagina creata»), con il codice accanto; una prova automatica controlla che ogni azione nuova abbia la sua descrizione.
+- README e documentazione: come si sceglie la lingua e come funzionano le traduzioni.
+
+## [0.59.0] - 2026-12-18
+
+### Aggiunto
+- Pannello in inglese, seconda parte: messaggi di conferma e di errore, controlli dell'installazione, stato della sicurezza, requisiti e passi degli aggiornamenti, problemi trovati dal controllo SEO, rapporto dell'importazione da WordPress, permessi dei plugin e dei token AI, testi del JavaScript (caricamento dei media, costruttore dei moduli, passkey, aggiornamenti).
+- Numeri e dimensioni nel formato della lingua del pannello (1,234.5 in inglese).
+- Le parole di conferma (ELIMINA, RIPRISTINA, TORNA INDIETRO) si possono scrivere anche in inglese (DELETE, RESTORE, ROLL BACK) e in minuscolo.
+
+### Modificato
+- I campi nuovi di un modulo partono con etichette nella lingua principale del sito, non in quella di chi lo modifica; anche i testi d'esempio degli strumenti mostrano il testo che vedranno i visitatori.
+- Corrette due frasi italiane («sono cambiati i frammenti», «immagine predefinita non valida», «icona del sito non valida»).
+
+## [0.58.0] - 2026-12-17
+
+### Aggiunto
+- Pannello in inglese, prima parte: tutte le pagine del pannello (menu, titoli, moduli, pulsanti, aiuti, conferme) in italiano o in inglese. La lingua del sito si sceglie all'installazione e in Impostazioni; ognuno può sceglierne un'altra nel Profilo. Date del pannello nella lingua scelta. Messaggi di conferma ed errore, testi di JavaScript, email, PDF e guida per l'AI restano in italiano fino alle prossime versioni (0.59 e 0.60).
+- Prova automatica delle traduzioni: ogni testo del pannello ha la sua traduzione inglese con gli stessi segnaposto.
+
 ## [0.57.2] - 2026-12-17
 
 ### Corretto

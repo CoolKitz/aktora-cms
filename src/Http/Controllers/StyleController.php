@@ -7,6 +7,7 @@ namespace Aktora\Http\Controllers;
 
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 use Aktora\Style\SiteStyle;
 
 /**
@@ -16,19 +17,21 @@ use Aktora\Style\SiteStyle;
 final class StyleController extends BaseController
 {
     /** Shown when "Pagina di esempio" is chosen for the preview: every level the style can touch. */
-    private const SAMPLE = <<<'HTML'
-<main style="max-width:48rem;margin:3rem auto;padding:0 1.25rem">
-  <h1>Titolo H1 della pagina</h1>
-  <p>Un paragrafo di testo normale con un <a href="#">collegamento</a>, per vedere colori, font e dimensioni scelti.</p>
-  <h2>Titolo H2</h2>
-  <p>Secondo paragrafo: lo stile del sito si applica a tutte le pagine, che possono comunque cambiarlo con il loro CSS.</p>
-  <h3>Titolo H3</h3>
-  <h4>Titolo H4</h4>
-  <h5>Titolo H5</h5>
-  <h6>Titolo H6</h6>
-  <p><button type="button">Pulsante</button></p>
-</main>
-HTML;
+    private static function sample(): string
+    {
+        $h = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        return '<main style="max-width:48rem;margin:3rem auto;padding:0 1.25rem">' . "\n"
+            . '  <h1>' . $h(PanelText::t('Titolo H1 della pagina')) . "</h1>\n"
+            . '  <p>' . PanelText::html('Un paragrafo di testo normale con un {a}collegamento{/a}, per vedere colori, font e dimensioni scelti.', ['a' => '<a href="#">', '/a' => '</a>']) . "</p>\n"
+            . '  <h2>' . $h(PanelText::t('Titolo H2')) . "</h2>\n"
+            . '  <p>' . $h(PanelText::t('Secondo paragrafo: lo stile del sito si applica a tutte le pagine, che possono comunque cambiarlo con il loro CSS.')) . "</p>\n"
+            . '  <h3>' . $h(PanelText::t('Titolo H3')) . "</h3>\n"
+            . '  <h4>' . $h(PanelText::t('Titolo H4')) . "</h4>\n"
+            . '  <h5>' . $h(PanelText::t('Titolo H5')) . "</h5>\n"
+            . '  <h6>' . $h(PanelText::t('Titolo H6')) . "</h6>\n"
+            . '  <p><button type="button">' . $h(PanelText::t('Pulsante')) . "</button></p>\n"
+            . "</main>\n";
+    }
 
     /** @param array<string,string> $params */
     public function show(Request $request, array $params): Response
@@ -45,7 +48,7 @@ HTML;
         }
         $id = $this->app->siteStyle()->save($style, $this->currentUserId());
         $this->audit($request, 'style.saved', 'site_style', (string)$id, ['base' => $style['base'], 'css' => strlen($style['css']), 'js' => strlen($style['js'])]);
-        $this->flash('success', 'Stile del sito salvato: vale già per tutte le pagine.');
+        $this->flash('success', PanelText::t('Stile del sito salvato: vale già per tutte le pagine.'));
         return $this->redirect('/admin/style');
     }
 
@@ -59,7 +62,7 @@ HTML;
         [$style] = SiteStyle::normalize($request->post);
         $pageId = (int)$request->postString('preview_page', '0');
         $page = $pageId > 0 ? $this->app->pages()->find($pageId) : null;
-        $page ??= ['id' => 0, 'title' => 'Esempio', 'html' => self::SAMPLE, 'css' => '', 'js' => '', 'head' => '', 'lang' => 'it'];
+        $page ??= ['id' => 0, 'title' => PanelText::t('Esempio'), 'html' => self::sample(), 'css' => '', 'js' => '', 'head' => '', 'lang' => PanelText::lang()];
         // The saved style is skipped (no_site_style) while snippets and forms are added, then the posted one goes in.
         $page['no_site_style'] = 1;
         $page = $this->app->composer()->withAutomatic($page);
@@ -78,9 +81,9 @@ HTML;
         if ($version === null) {
             return $this->notFound();
         }
-        $id = $this->app->siteStyle()->save($version, $this->currentUserId(), 'Ripristinata la versione ' . (int)$params['id']);
+        $id = $this->app->siteStyle()->save($version, $this->currentUserId(), 'Ripristinata la versione ' . (int)$params['id']); // kept in Italian: SiteStyle::noteLabel() translates it
         $this->audit($request, 'style.restored', 'site_style', (string)$id, ['from' => (int)$params['id']]);
-        $this->flash('success', 'Versione ripristinata: è di nuovo lo stile in uso.');
+        $this->flash('success', PanelText::t('Versione ripristinata: è di nuovo lo stile in uso.'));
         return $this->redirect('/admin/style');
     }
 

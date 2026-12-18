@@ -7,6 +7,7 @@ namespace Aktora\Http\Controllers;
 
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 use Aktora\Security\PublicCsp;
 
 /** "Sicurezza del sito": the Content-Security-Policy of the public pages and what the browsers report about it. */
@@ -27,17 +28,17 @@ final class SecurityController extends BaseController
         $mode = $request->postString('mode');
         $errors = [];
         if (!isset(PublicCsp::MODES[$mode])) {
-            $errors[] = 'Scegli come applicare la protezione.';
+            $errors[] = PanelText::t('Scegli come applicare la protezione.');
             $mode = 'off';
         }
         $extra = ['script' => [], 'connect' => [], 'frame' => [], 'form' => []];
         foreach (array_keys(PublicCsp::KINDS) as $kind) {
             [$list, $bad] = PublicCsp::parseList($request->postString('extra_' . $kind));
             foreach ($bad as $b) {
-                $errors[] = "\"$b\" non è un indirizzo valido: scrivi un sito https, per esempio https://cdn.esempio.it (anche https://*.esempio.it, ma non su domini condivisi come *.github.io o *.co.uk).";
+                $errors[] = PanelText::t('"{site}" non è un indirizzo valido: scrivi un sito https, per esempio https://cdn.esempio.it (anche https://*.esempio.it, ma non su domini condivisi come *.github.io o *.co.uk).', ['site' => $b]);
             }
             if (count($list) > PublicCsp::EXTRA_MAX) {
-                $errors[] = 'Al massimo ' . PublicCsp::EXTRA_MAX . ' siti per elenco.';
+                $errors[] = PanelText::t('Al massimo {n} siti per elenco.', ['n' => PublicCsp::EXTRA_MAX]);
             }
             $extra[$kind] = $list;
         }
@@ -50,14 +51,14 @@ final class SecurityController extends BaseController
         $csp->saveExtra($extra);
         $this->audit($request, 'security.csp_saved', 'settings', 'csp', ['mode' => $mode] + array_map('count', $extra));
         $this->flash('success', match (true) {
-            $mode === 'enforce' && $was !== 'enforce' => 'Protezione attiva: da ora i browser bloccano quello che non è nell\'elenco.',
-            $mode === 'report' && $was !== 'report' => 'Solo segnalazione: niente viene bloccato, ma qui sotto vedrai cosa lo sarebbe.',
-            $mode === 'off' && $was !== 'off' => 'Protezione spenta.',
-            default => 'Impostazioni salvate.',
+            $mode === 'enforce' && $was !== 'enforce' => PanelText::t('Protezione attiva: da ora i browser bloccano quello che non è nell\'elenco.'),
+            $mode === 'report' && $was !== 'report' => PanelText::t('Solo segnalazione: niente viene bloccato, ma qui sotto vedrai cosa lo sarebbe.'),
+            $mode === 'off' && $was !== 'off' => PanelText::t('Protezione spenta.'),
+            default => PanelText::t('Impostazioni salvate.'),
         });
         $open = array_values(array_filter(array_merge($extra['script'], $extra['connect']), [PublicCsp::class, 'isOpenHost']));
         if ($open !== []) {
-            $this->flash('warn', 'Attenzione: su ' . implode(', ', array_unique($open)) . ' chiunque può pubblicare file. Ammettendolo per gli script, ammetti il codice di tutti: tienilo solo se ti serve davvero.');
+            $this->flash('warn', PanelText::t('Attenzione: su {sites} chiunque può pubblicare file. Ammettendolo per gli script, ammetti il codice di tutti: tienilo solo se ti serve davvero.', ['sites' => implode(', ', array_unique($open))]));
         }
         return $this->redirect('/admin/security');
     }
@@ -75,18 +76,18 @@ final class SecurityController extends BaseController
         $csp = $this->app->publicCsp();
         $extra = $csp->extra();
         if ($origin === null) {
-            $this->flash('error', 'Indirizzo non valido: si possono ammettere solo siti https.');
+            $this->flash('error', PanelText::t('Indirizzo non valido: si possono ammettere solo siti https.'));
         } elseif (in_array($origin, $extra[$kind], true)) {
-            $this->flash('success', "$origin era già ammesso.");
+            $this->flash('success', PanelText::t('{site} era già ammesso.', ['site' => $origin]));
         } elseif (in_array($kind, ['script', 'connect'], true) && PublicCsp::isOpenHost($origin) && $request->postString('confirm_open') !== '1') {
-            $this->flash('error', "Su $origin chiunque può pubblicare file: per ammetterlo spunta la conferma accanto al pulsante. Se non sai da dove arriva, non ammetterlo.");
+            $this->flash('error', PanelText::t('Su {site} chiunque può pubblicare file: per ammetterlo spunta la conferma accanto al pulsante. Se non sai da dove arriva, non ammetterlo.', ['site' => $origin]));
         } elseif (count($extra[$kind]) >= PublicCsp::EXTRA_MAX) {
-            $this->flash('error', 'Elenco pieno: al massimo ' . PublicCsp::EXTRA_MAX . ' siti.');
+            $this->flash('error', PanelText::t('Elenco pieno: al massimo {n} siti.', ['n' => PublicCsp::EXTRA_MAX]));
         } else {
             $extra[$kind][] = $origin;
             $csp->saveExtra($extra);
             $this->audit($request, 'security.csp_allowed', 'settings', 'csp', ['origin' => $origin, 'kind' => $kind]);
-            $this->flash('success', "$origin ammesso per " . PublicCsp::KINDS[$kind] . '.');
+            $this->flash('success', PanelText::t('{site} ammesso per {kind}.', ['site' => $origin, 'kind' => PublicCsp::kindLabel($kind)]));
         }
         return $this->redirect('/admin/security');
     }
@@ -96,7 +97,7 @@ final class SecurityController extends BaseController
     {
         $this->app->publicCsp()->clearReports();
         $this->audit($request, 'security.csp_reports_cleared', 'settings', 'csp');
-        $this->flash('success', 'Segnalazioni cancellate.');
+        $this->flash('success', PanelText::t('Segnalazioni cancellate.'));
         return $this->redirect('/admin/security');
     }
 

@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Auth;
 
 use Aktora\Core\App;
+use Aktora\I18n\PanelText;
 
 /**
  * Sign-in with Google (OpenID Connect, authorization code with PKCE, state and nonce). Accounts are linked by
@@ -102,17 +103,17 @@ final class GoogleLogin
     {
         $flow = $this->app->session()->get('google_flow');
         if (!is_array($flow) || !is_string($flow['state'] ?? null) || $state === '' || !hash_equals($flow['state'], $state)) {
-            return ['ok' => false, 'error' => 'La richiesta è scaduta o non è partita da questa finestra. Riprova.', 'state' => false];
+            return ['ok' => false, 'error' => PanelText::t('La richiesta è scaduta o non è partita da questa finestra. Riprova.'), 'state' => false];
         }
         $this->app->session()->remove('google_flow');
         if (time() - (int)($flow['at'] ?? 0) > self::FLOW_TTL || !in_array($flow['purpose'] ?? '', self::PURPOSES, true)) {
-            return ['ok' => false, 'error' => 'La richiesta è scaduta. Riprova.', 'state' => true];
+            return ['ok' => false, 'error' => PanelText::t('La richiesta è scaduta. Riprova.'), 'state' => true];
         }
         if ($error !== '') {
-            return ['ok' => false, 'error' => $error === 'access_denied' ? 'Accesso con Google annullato.' : 'Google non ha completato l\'accesso. Riprova.', 'state' => true];
+            return ['ok' => false, 'error' => $error === 'access_denied' ? PanelText::t('Accesso con Google annullato.') : PanelText::t('Google non ha completato l\'accesso. Riprova.'), 'state' => true];
         }
         if ($code === '' || strlen($code) > 2048 || !$this->configured()) {
-            return ['ok' => false, 'error' => 'Google non ha completato l\'accesso. Riprova.', 'state' => true];
+            return ['ok' => false, 'error' => PanelText::t('Google non ha completato l\'accesso. Riprova.'), 'state' => true];
         }
         $body = $this->post(self::TOKEN_URL, [
             'code' => $code,
@@ -125,13 +126,13 @@ final class GoogleLogin
         $json = is_string($body) ? json_decode($body, true) : null;
         if (!is_array($json) || !is_string($json['id_token'] ?? null)) {
             $this->app->logger()->warning('Google token exchange failed', ['error' => is_array($json) && is_string($json['error'] ?? null) ? mb_substr($json['error'], 0, 60) : 'no response']);
-            return ['ok' => false, 'error' => 'Non è stato possibile completare l\'accesso con Google. Controlla le credenziali in Impostazioni e riprova.', 'state' => true];
+            return ['ok' => false, 'error' => PanelText::t('Non è stato possibile completare l\'accesso con Google. Controlla le credenziali in Impostazioni e riprova.'), 'state' => true];
         }
         $claims = self::claims($json['id_token']);
         $problem = $claims === null ? 'malformed' : self::problem($claims, $this->clientId(), (string)$flow['nonce'], time());
         if ($problem !== null || $claims === null) {
             $this->app->logger()->warning('Google ID token rejected', ['reason' => $problem]);
-            return ['ok' => false, 'error' => 'Google ha risposto con dati non validi. Riprova.', 'state' => true];
+            return ['ok' => false, 'error' => PanelText::t('Google ha risposto con dati non validi. Riprova.'), 'state' => true];
         }
         /** @var array<string,int|string> $context */
         $context = is_array($flow['context'] ?? null) ? $flow['context'] : [];

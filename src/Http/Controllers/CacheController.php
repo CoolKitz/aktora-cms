@@ -8,6 +8,7 @@ namespace Aktora\Http\Controllers;
 use Aktora\Core\Request;
 use Aktora\Core\Response;
 use Aktora\Pages\PageCache;
+use Aktora\I18n\PanelText;
 
 final class CacheController extends BaseController
 {
@@ -40,7 +41,7 @@ final class CacheController extends BaseController
         $s->set('page_cache_ttl_minutes', (string)$ttl);
         $s->set('page_cache_browser_seconds', (string)$browser);
         $this->audit($request, 'cache.settings', null, null, ['enabled' => $enabled, 'ttl' => $ttl, 'browser' => $browser]);
-        $this->flash('success', 'Impostazioni della cache salvate.');
+        $this->flash('success', PanelText::t('Impostazioni della cache salvate.'));
         return $this->redirect('/admin/cache');
     }
 
@@ -49,7 +50,7 @@ final class CacheController extends BaseController
     {
         $this->app->pageCache()->clear();
         $this->audit($request, 'cache.clear', null, null);
-        $this->flash('success', 'Cache svuotata.');
+        $this->flash('success', PanelText::t('Cache svuotata.'));
         return $this->redirect('/admin/cache');
     }
 
@@ -63,7 +64,7 @@ final class CacheController extends BaseController
         $key = PageCache::keyFor((string)$page['slug'], $this->app->settings()->get('home_slug', 'home'));
         $this->app->pageCache()->forget($key);
         $this->audit($request, 'cache.forget_page', 'page', (string)$page['id'], ['slug' => $page['slug']]);
-        $this->flash('success', 'Pagina tolta dalla cache: alla prossima visita viene generata di nuovo.');
+        $this->flash('success', PanelText::t('Pagina tolta dalla cache: alla prossima visita viene generata di nuovo.'));
         return $this->redirect('/admin/cache');
     }
 

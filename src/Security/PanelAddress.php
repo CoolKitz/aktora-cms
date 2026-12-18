@@ -125,14 +125,14 @@ final class PanelAddress
     {
         $url = self::normalize($input);
         if ($url === null) {
-            return ['error' => 'Scrivi un indirizzo completo in https, solo il nome: per esempio https://gestione.tuosito.it'];
+            return ['error' => \Aktora\I18n\PanelText::t('Scrivi un indirizzo completo in https, solo il nome: per esempio https://gestione.tuosito.it')];
         }
         $siteHost = self::hostOf(rtrim($this->app->settings()->get('site_url', ''), '/'));
         if ($siteHost === '') {
-            return ['error' => 'Prima imposta l\'indirizzo pubblico del sito (Impostazioni → Sito).'];
+            return ['error' => \Aktora\I18n\PanelText::t('Prima imposta l\'indirizzo pubblico del sito (Impostazioni → Sito).')];
         }
         if (self::hostOf($url) === $siteHost) {
-            return ['error' => 'Il pannello deve avere un indirizzo diverso da quello del sito (per esempio un sottodominio).'];
+            return ['error' => \Aktora\I18n\PanelText::t('Il pannello deve avere un indirizzo diverso da quello del sito (per esempio un sottodominio).')];
         }
         $token = bin2hex(random_bytes(24));
         $this->app->settings()->set(self::PENDING, (string)json_encode([

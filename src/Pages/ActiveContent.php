@@ -76,16 +76,16 @@ final class ActiveContent
     public static function describe(string $item): string
     {
         if (str_starts_with($item, 'noscript|')) {
-            return self::describe(substr($item, 9)) . ' dentro <noscript>';
+            return \Aktora\I18n\PanelText::t('{what} dentro <noscript>', ['what' => self::describe(substr($item, 9))]);
         }
         $p = explode('|', $item);
         return match ($p[0]) {
-            'script' => 'uno <script>',
-            'attr' => 'l\'attributo ' . ($p[2] ?? '') . ' su <' . ($p[1] ?? '') . '>',
-            'url' => 'un indirizzo javascript: (o simile) in ' . ($p[2] ?? '') . ' su <' . ($p[1] ?? '') . '>',
-            'tag' => 'un elemento <' . ($p[1] ?? '') . '>',
-            'refresh' => 'un <meta http-equiv="refresh">',
-            default => 'codice',
+            'script' => \Aktora\I18n\PanelText::t('uno <script>'),
+            'attr' => \Aktora\I18n\PanelText::t('l\'attributo {attr} su <{tag}>', ['attr' => $p[2] ?? '', 'tag' => $p[1] ?? '']),
+            'url' => \Aktora\I18n\PanelText::t('un indirizzo javascript: (o simile) in {attr} su <{tag}>', ['attr' => $p[2] ?? '', 'tag' => $p[1] ?? '']),
+            'tag' => \Aktora\I18n\PanelText::t('un elemento <{tag}>', ['tag' => $p[1] ?? '']),
+            'refresh' => \Aktora\I18n\PanelText::t('un <meta http-equiv="refresh">'),
+            default => \Aktora\I18n\PanelText::t('codice'),
         };
     }
 

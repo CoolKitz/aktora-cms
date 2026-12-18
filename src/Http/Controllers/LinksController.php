@@ -7,6 +7,7 @@ namespace Aktora\Http\Controllers;
 
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 
 /** "Link rotti": the results, "Controlla ora" (run by the browser one step at a time), ignoring a link. */
 final class LinksController extends BaseController
@@ -58,7 +59,7 @@ final class LinksController extends BaseController
             return $this->notFound();
         }
         $this->audit($request, $ignored ? 'links.ignored' : 'links.unignored', 'link', $params['id']);
-        $this->flash('success', $ignored ? 'Link ignorato: non verrà più segnalato.' : 'Il link torna tra quelli segnalati.');
+        $this->flash('success', $ignored ? PanelText::t('Link ignorato: non verrà più segnalato.') : PanelText::t('Il link torna tra quelli segnalati.'));
         return $this->redirect('/admin/links');
     }
 }

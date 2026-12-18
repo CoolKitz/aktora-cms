@@ -585,7 +585,7 @@ final class HubTest extends AppTestCase
         $this->loginAs($admin);
         // First visit: nothing read yet; the server is read after the response, never while the page loads.
         $body = $this->get('/admin/hub')->body();
-        $this->assertStringContainsString("Sto leggendo l'elenco dal server", $body);
+        $this->assertStringContainsString('Sto leggendo l&apos;elenco dal server', $body);
         $this->assertStringNotContainsString('Sito A', $body);
         $this->app->runDeferred();
         $r = $this->get('/admin/hub');

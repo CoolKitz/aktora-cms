@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Import;
 
 use Aktora\Core\App;
+use Aktora\I18n\PanelText;
 use Aktora\Pdf\PdfDocument;
 
 /**
@@ -44,97 +45,109 @@ final class MigrationPdf
      */
     public function render(array $job, array $m): string
     {
-        $this->headerLeft = WpContent::plain((string)($job['site_title'] ?: 'Sito WordPress'), 120);
+        $this->headerLeft = WpContent::plain((string)($job['site_title'] ?: PanelText::t('Sito WordPress')), 120);
         $this->headerRight = (string)$job['base_url'];
         $this->newPage();
         $a = $m['analysis'];
 
-        $this->heading('Rapporto di migrazione da WordPress', 16);
-        $this->para(('Cosa fa il vecchio sito oltre alle pagine, e cosa usare al suo posto in ' . \Aktora\Core\Brand::NAME . '. Letto ') . $this->onDate((string)$job['created_at']) . ($m['auth'] ? ' con la password per le applicazioni dell\'utente "' . (string)$m['wp_user'] . '".' : ' senza password per le applicazioni: plugin, snippet e redirect dei plugin non letti.'), 9.5, self::MUTED);
+        $this->heading(PanelText::t('Rapporto di migrazione da WordPress'), 16);
+        $read = ['brand' => \Aktora\Core\Brand::NAME, 'date' => $this->onDate((string)$job['created_at'])];
+        $this->para($m['auth']
+            ? PanelText::t('Cosa fa il vecchio sito oltre alle pagine, e cosa usare al suo posto in {brand}. Letto {date} con la password per le applicazioni dell\'utente "{user}".', $read + ['user' => (string)$m['wp_user']])
+            : PanelText::t('Cosa fa il vecchio sito oltre alle pagine, e cosa usare al suo posto in {brand}. Letto {date} senza password per le applicazioni: plugin, snippet e redirect dei plugin non letti.', $read), 9.5, self::MUTED);
         foreach ($m['notes'] as $note) {
             $this->para((string)$note, 9, self::WARN);
         }
 
-        $this->section('Plugin' . ($m['plugins_from_api'] ? '' : ' (dedotti dai file che le pagine caricano)'));
+        $this->section($m['plugins_from_api'] ? PanelText::t('Plugin') : PanelText::t('Plugin (dedotti dai file che le pagine caricano)'));
         if ($m['plugins'] === []) {
-            $this->para('Nessun plugin trovato.', 9.5, self::MUTED);
+            $this->para(PanelText::t('Nessun plugin trovato.'), 9.5, self::MUTED);
         }
-        $status = ['active' => 'attivo', 'network-active' => 'attivo in rete', 'inactive' => 'non attivo', 'seen' => 'visto nelle pagine'];
+        $status = ['active' => PanelText::t('attivo'), 'network-active' => PanelText::t('attivo in rete'), 'inactive' => PanelText::t('non attivo'), 'seen' => PanelText::t('visto nelle pagine')];
         foreach ($m['plugins'] as $p) {
             $this->item((string)$p['name'] . ' · ' . ($status[$p['status']] ?? (string)$p['status']), ($p['what'] !== '' ? $p['what'] . '. ' : '') . $p['aktora']);
         }
 
         if ($m['snippets'] !== []) {
-            $this->section('Codice personalizzato');
-            $types = ['php' => 'PHP', 'js' => 'JavaScript', 'css' => 'CSS', 'html' => 'HTML', 'cond' => 'Condizione'];
+            $this->section(PanelText::t('Codice personalizzato'));
+            $types = ['php' => 'PHP', 'js' => 'JavaScript', 'css' => 'CSS', 'html' => 'HTML', 'cond' => PanelText::t('Condizione')];
             foreach ($m['snippets'] as $s) {
                 $meta = $s['meta'];
                 $notes = array_merge((array)($meta['hints'] ?? []), (array)($meta['warnings'] ?? []));
                 if ($s['result_id'] !== null) {
-                    $notes[] = 'Importato come frammento "' . (string)$s['slug'] . '" (non inserito in nessuna pagina).';
+                    $notes[] = PanelText::t('Importato come frammento "{slug}" (non inserito in nessuna pagina).', ['slug' => (string)$s['slug']]);
                 } elseif (!empty($meta['importable']) && $notes === []) {
-                    $notes[] = 'Da valutare: se serve ancora, si può importare come frammento dal pannello.';
+                    $notes[] = PanelText::t('Da valutare: se serve ancora, si può importare come frammento dal pannello.');
                 }
-                $this->item((string)$s['title'] . ' · ' . ($types[$meta['type'] ?? ''] ?? '') . (($meta['source'] ?? '') === 'code-snippets' ? ' · ' . ($s['wp_status'] === 'active' ? 'attivo' : 'non attivo') : ''), implode(' ', array_map('strval', $notes)));
+                $this->item((string)$s['title'] . ' · ' . ($types[$meta['type'] ?? ''] ?? '') . (($meta['source'] ?? '') === 'code-snippets' ? ' · ' . ($s['wp_status'] === 'active' ? PanelText::t('attivo') : PanelText::t('non attivo')) : ''), implode(' ', array_map('strval', $notes)));
             }
         }
 
         if ($m['rules'] !== []) {
-            $this->section('Redirect del plugin Redirection');
+            $this->section(PanelText::t('Redirect del plugin Redirection'));
             $imported = count(array_filter($m['rules'], static fn(array $r): bool => $r['result_id'] !== null));
-            $this->para(count($m['rules']) . ' redirect letti' . ($imported > 0 ? ', ' . $imported . (' importati in ' . \Aktora\Core\Brand::NAME) : '') . '.', 9.5, self::MUTED);
+            $this->para($imported > 0
+                ? PanelText::t('{n} redirect letti, {ok} importati in {brand}.', ['n' => count($m['rules']), 'ok' => $imported, 'brand' => \Aktora\Core\Brand::NAME])
+                : PanelText::t('{n} redirect letti.', ['n' => count($m['rules'])]), 9.5, self::MUTED);
             $refused = array_values(array_filter($m['rules'], static fn(array $r): bool => ($r['meta']['reason'] ?? null) !== null));
             foreach (array_slice($refused, 0, self::MAX_RULES) as $r) {
-                $this->item((string)$r['link'], 'Non importabile: ' . (string)$r['meta']['reason'] . '.');
+                $this->item((string)$r['link'], PanelText::t('Non importabile: {reason}.', ['reason' => (string)$r['meta']['reason']]));
             }
             if (count($refused) > self::MAX_RULES) {
-                $this->para('… e altri ' . (count($refused) - self::MAX_RULES) . ' non importabili: l\'elenco completo è nel pannello.', 9, self::MUTED);
+                $this->para(PanelText::t('… e altri {n} non importabili: l\'elenco completo è nel pannello.', ['n' => count($refused) - self::MAX_RULES]), 9, self::MUTED);
             }
         }
 
-        $this->section('Cosa mostrano le pagine pubbliche');
+        $this->section(PanelText::t('Cosa mostrano le pagine pubbliche'));
         if ($a['sampled'] === []) {
-            $this->para('Nessuna pagina pubblica letta.', 9.5, self::MUTED);
+            $this->para(PanelText::t('Nessuna pagina pubblica letta.'), 9.5, self::MUTED);
         } else {
-            $this->para('Analizzate ' . count($a['sampled']) . ' pagine: la home e un campione di pagine pubblicate.', 9.5, self::MUTED);
+            $this->para(PanelText::t('Analizzate {n} pagine: la home e un campione di pagine pubblicate.', ['n' => count($a['sampled'])]), 9.5, self::MUTED);
             foreach ($a['verification'] as $v) {
-                $this->item('Verifica: ' . (string)$v['service'], 'Tag ' . (string)$v['name'] . ' = ' . (string)$v['content'] . ('. Copialo nel campo head della home di ' . \Aktora\Core\Brand::NAME . '.'));
+                $this->item(PanelText::t('Verifica: {service}', ['service' => (string)$v['service']]), PanelText::t('Tag {name} = {content}. Copialo nel campo head della home di {brand}.', ['name' => (string)$v['name'], 'content' => (string)$v['content'], 'brand' => \Aktora\Core\Brand::NAME]));
             }
             foreach ($a['tracking'] as $t) {
-                $this->item((string)$t['label'] . ' ' . (string)$t['id'], $t['todo'] === 'aktora' ? 'Inserisci l\'ID in Monitoraggio e pixel.' : (string)$t['todo']);
+                $this->item((string)$t['label'] . ' ' . (string)$t['id'], $t['todo'] === 'aktora' ? PanelText::t('Inserisci l\'ID in Monitoraggio e pixel.') : (string)$t['todo']);
             }
             foreach ($a['consent'] as $c) {
-                $this->item('Banner del consenso: ' . (string)$c, ('In ' . \Aktora\Core\Brand::NAME . ' il consenso si imposta in Monitoraggio e pixel.'));
+                $this->item(PanelText::t('Banner del consenso: {what}', ['what' => (string)$c]), PanelText::t('In {brand} il consenso si imposta in Monitoraggio e pixel.', ['brand' => \Aktora\Core\Brand::NAME]));
             }
             if ((int)$a['jsonld']['count'] > 0) {
-                $this->item('Dati strutturati (JSON-LD)', ((int)$a['jsonld']['count'] === 1 ? '1 blocco' : (int)$a['jsonld']['count'] . ' blocchi') . ($a['jsonld']['types'] !== [] ? ': ' . implode(', ', array_slice($a['jsonld']['types'], 0, 12)) : '') . ('. ' . \Aktora\Core\Brand::NAME . ' li genera da SEO e condivisione.'));
+                $n = (int)$a['jsonld']['count'];
+                $vars = ['n' => $n, 'types' => implode(', ', array_slice($a['jsonld']['types'], 0, 12)), 'brand' => \Aktora\Core\Brand::NAME];
+                $this->item(PanelText::t('Dati strutturati (JSON-LD)'), match (true) {
+                    $n === 1 && $a['jsonld']['types'] !== [] => PanelText::t('1 blocco: {types}. {brand} li genera da SEO e condivisione.', $vars),
+                    $n === 1 => PanelText::t('1 blocco. {brand} li genera da SEO e condivisione.', $vars),
+                    $a['jsonld']['types'] !== [] => PanelText::t('{n} blocchi: {types}. {brand} li genera da SEO e condivisione.', $vars),
+                    default => PanelText::t('{n} blocchi. {brand} li genera da SEO e condivisione.', $vars),
+                });
             }
             if ($a['themes'] !== []) {
-                $this->item('Tema: ' . implode(', ', $a['themes']), count($a['themes']) > 1 ? 'Più di un tema: di solito un tema figlio, con personalizzazioni in functions.php invisibili all\'API.' : '');
+                $this->item(PanelText::t('Tema: {themes}', ['themes' => implode(', ', $a['themes'])]), count($a['themes']) > 1 ? PanelText::t('Più di un tema: di solito un tema figlio, con personalizzazioni in functions.php invisibili all\'API.') : '');
             }
             foreach ($a['generators'] as $g) {
-                $this->item('Generato da: ' . (string)$g, '');
+                $this->item(PanelText::t('Generato da: {name}', ['name' => (string)$g]), '');
             }
             foreach ($a['theme_files'] as $f) {
-                $this->item('File JavaScript del tema', (string)$f);
+                $this->item(PanelText::t('File JavaScript del tema'), (string)$f);
             }
             foreach ($a['external'] as $o) {
-                $this->item('Script da un altro sito: ' . (string)$o, 'Se serve ancora, va ammesso in Sicurezza del sito.');
+                $this->item(PanelText::t('Script da un altro sito: {origin}', ['origin' => (string)$o]), PanelText::t('Se serve ancora, va ammesso in Sicurezza del sito.'));
             }
         }
 
-        $this->section('Cosa resta invisibile');
-        foreach (MigrationReport::INVISIBLE as $line) {
+        $this->section(PanelText::t('Cosa resta invisibile'));
+        foreach (MigrationReport::invisible() as $line) {
             $this->item('', $line);
         }
 
         $of = $this->pdf->pageCount();
-        $foot = ('Generato da ' . \Aktora\Core\Brand::NAME . ' ') . $this->onDate($this->app->db()->now());
+        $foot = PanelText::t('Generato da {brand} {date}', ['brand' => \Aktora\Core\Brand::NAME, 'date' => $this->onDate($this->app->db()->now())]);
         $this->pdf->eachPage(function (PdfDocument $doc, int $i) use ($of, $foot): void {
             $doc->text(self::M, PdfDocument::H - 24.0, $foot, 7.5, self::MUTED);
-            $doc->text(PdfDocument::W - self::M, PdfDocument::H - 24.0, 'Pagina ' . ($i + 1) . ' di ' . $of, 7.5, self::MUTED, false, 'right');
+            $doc->text(PdfDocument::W - self::M, PdfDocument::H - 24.0, PanelText::t('Pagina {n} di {total}', ['n' => $i + 1, 'total' => $of]), 7.5, self::MUTED, false, 'right');
         });
-        return $this->pdf->output('Rapporto di migrazione · ' . $this->headerLeft);
+        return $this->pdf->output(PanelText::t('Rapporto di migrazione · {site}', ['site' => $this->headerLeft]));
     }
 
     private function newPage(): void
@@ -145,7 +158,7 @@ final class MigrationPdf
         $this->pdf->rect(PdfDocument::W * 0.62, 0, PdfDocument::W * 0.38, 6, self::AZURE);
         $this->pdf->textFit(self::M, 38, $this->headerLeft, $W * 0.55, 14, self::INK, true);
         $this->pdf->textFit(self::M, 52, $this->headerRight, $W * 0.55, 9, self::MUTED);
-        $this->pdf->text(self::M + $W, 38, ('Migrazione ad ' . \Aktora\Core\Brand::NAME), 10, self::INK, true, 'right');
+        $this->pdf->text(self::M + $W, 38, PanelText::t('Migrazione ad {brand}', ['brand' => \Aktora\Core\Brand::NAME]), 10, self::INK, true, 'right');
         $this->pdf->line(self::M, 66, self::M + $W, 66, self::LINE, 0.8);
         $this->y = 92.0;
     }
@@ -247,10 +260,13 @@ final class MigrationPdf
         return $lines;
     }
 
-    /** "il 3 dicembre 2026", "l'8 dicembre 2026" */
+    /** "il 3 dicembre 2026", "l'8 dicembre 2026", "on December 3, 2026" */
     private function onDate(string $utc): string
     {
         $d = $this->date($utc);
+        if (PanelText::lang() === 'en') {
+            return 'on ' . $d;
+        }
         return (str_starts_with($d, '8 ') || str_starts_with($d, '11 ') ? 'l\'' : 'il ') . $d;
     }
 
@@ -261,6 +277,9 @@ final class MigrationPdf
             $d = (new \DateTimeImmutable($utc, new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone($this->app->time()->zoneName()));
         } catch (\Throwable) {
             return $utc;
+        }
+        if (PanelText::lang() === 'en') {
+            return $d->format('F j, Y');
         }
         return $d->format('j') . ' ' . $months[(int)$d->format('n')] . ' ' . $d->format('Y');
     }

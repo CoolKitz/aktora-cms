@@ -106,7 +106,11 @@ PHP
                 && array_diff($core, $tables) === [] && array_intersect($gone, $tables) === []
                 && (string)$db->query("SELECT title FROM " . $core[0] . " WHERE slug = \"home\"")->fetchColumn() === "Home";
             if (!$ok) { fwrite(STDERR, "tabelle non al loro posto (prefisso dei plugin atteso $p)\n"); exit(1); }
-        ' "$SITE" "$SCENARIO"; then
+            // Every translation of the panel arrived with the update (they live inside src/, which every
+            // version replaces: a folder outside the package list would stay behind without an error).
+            $missing = $back ? [] : array_filter(array_map("basename", glob($argv[3] . "/src/I18n/lang/en/*.php") ?: []), fn($f) => !is_file($argv[1] . "/src/I18n/lang/en/" . $f));
+            if ($missing !== []) { fwrite(STDERR, "traduzioni mancanti nella versione installata: " . implode(", ", $missing) . "\n"); exit(1); }
+        ' "$SITE" "$SCENARIO" "$ROOT"; then
         echo "OK      $SCENARIO"
     else
         echo "FALLITO $SCENARIO (log: $WORK/site-$SCENARIO.log)"

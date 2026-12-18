@@ -7,6 +7,7 @@ namespace Aktora\Wp;
 
 use Aktora\Core\App;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 
 /**
  * Holds the state of the WordPress compatibility layer for one request and loads the enabled plugins.
@@ -127,7 +128,7 @@ final class Runtime
             try {
                 $file = $this->manager->preparedFile($plugin['slug'], $plugin['file']);
                 if ($file === null) {
-                    $this->loadErrors[] = $plugin['slug'] . ': file principale non trovato';
+                    $this->loadErrors[] = PanelText::t('{slug}: file principale non trovato', ['slug' => $plugin['slug']]);
                     continue;
                 }
                 \aktora_include_plugin($file);
@@ -444,7 +445,7 @@ final class Runtime
     {
         $settings = $this->menu->settingsInGroup($group);
         if ($settings === []) {
-            return ['Gruppo di impostazioni sconosciuto.'];
+            return [PanelText::t('Gruppo di impostazioni sconosciuto.')];
         }
         foreach ($settings as $name => $def) {
             $value = $post[$name] ?? null;

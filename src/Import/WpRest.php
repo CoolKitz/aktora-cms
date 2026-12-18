@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace Aktora\Import;
 
+use Aktora\I18n\PanelText;
+
 /**
  * Talks to the REST API of a WordPress site, through SafeFetcher only (https, public addresses, the site's own host).
  * Finds the API by itself, with pretty permalinks (/wp-json/) or without (?rest_route=). The application password,
@@ -82,9 +84,11 @@ final class WpRest
             $lastError = $error;
         }
         if ($blocked) {
-            return [null, [], 'Il sito risponde, ma blocca l\'API REST (di solito un plugin di sicurezza o una protezione come Cloudflare). Riattivala per il tempo dell\'importazione, oppure usa il file di esportazione qui sotto.'];
+            return [null, [], PanelText::t('Il sito risponde, ma blocca l\'API REST (di solito un plugin di sicurezza o una protezione come Cloudflare). Riattivala per il tempo dell\'importazione, oppure usa il file di esportazione qui sotto.')];
         }
-        return [null, [], 'A questo indirizzo non risponde un sito WordPress con l\'API REST attiva' . ($lastError !== null ? ' (' . $lastError . ')' : '') . '. Controlla l\'indirizzo, oppure usa il file di esportazione qui sotto.'];
+        return [null, [], $lastError !== null
+            ? PanelText::t('A questo indirizzo non risponde un sito WordPress con l\'API REST attiva ({error}). Controlla l\'indirizzo, oppure usa il file di esportazione qui sotto.', ['error' => $lastError])
+            : PanelText::t('A questo indirizzo non risponde un sito WordPress con l\'API REST attiva. Controlla l\'indirizzo, oppure usa il file di esportazione qui sotto.')];
     }
 
     /** A client for an API already found (a later step of the same import). */
@@ -132,11 +136,11 @@ final class WpRest
         }
         $data = json_decode(self::stripBom($body), true, 64);
         if (!is_array($data)) {
-            return [$status, null, $status === 200 ? 'risposta non in formato JSON' : 'il sito ha risposto ' . $status];
+            return [$status, null, $status === 200 ? PanelText::t('risposta non in formato JSON') : PanelText::t('il sito ha risposto {status}', ['status' => $status])];
         }
         if ($status !== 200) {
             $message = is_string($data['message'] ?? null) ? WpContent::plain($data['message'], 200) : '';
-            return [$status, $data, 'il sito ha risposto ' . $status . ($message !== '' ? ': ' . $message : '')];
+            return [$status, $data, $message !== '' ? PanelText::t('il sito ha risposto {status}: {message}', ['status' => $status, 'message' => $message]) : PanelText::t('il sito ha risposto {status}', ['status' => $status])];
         }
         return [$status, $data, null];
     }
@@ -149,10 +153,10 @@ final class WpRest
     {
         [$status, $data, $error] = $this->get('/wp/v2/users/me', ['context' => 'edit', '_fields' => 'id,name,capabilities'], $deadline);
         if ($status === 401 || $status === 403) {
-            return [null, 'Nome utente o password per le applicazioni non accettati dal sito WordPress. Controlla di aver copiato la password per le applicazioni (non quella con cui accedi) e il nome utente.'];
+            return [null, PanelText::t('Nome utente o password per le applicazioni non accettati dal sito WordPress. Controlla di aver copiato la password per le applicazioni (non quella con cui accedi) e il nome utente.')];
         }
         if ($error !== null || !is_array($data)) {
-            return [null, 'Non è stato possibile verificare l\'utente WordPress (' . ($error ?? 'risposta inattesa') . ').'];
+            return [null, PanelText::t('Non è stato possibile verificare l\'utente WordPress ({error}).', ['error' => $error ?? PanelText::t('risposta inattesa')])];
         }
         $caps = [];
         foreach (['edit_pages', 'edit_posts', 'edit_others_pages', 'edit_others_posts', 'read_private_pages', 'read_private_posts', 'activate_plugins', 'manage_options'] as $cap) {
@@ -169,6 +173,6 @@ final class WpRest
 
     private static function networkError(string $error): string
     {
-        return 'Il sito non è raggiungibile: ' . $error . ('. ' . \Aktora\Core\Brand::NAME . ' si collega solo in https a indirizzi pubblici.');
+        return PanelText::t('Il sito non è raggiungibile: {error}. {brand} si collega solo in https a indirizzi pubblici.', ['error' => $error, 'brand' => \Aktora\Core\Brand::NAME]);
     }
 }

@@ -7,6 +7,7 @@ namespace Aktora\Auth;
 
 use Aktora\Core\App;
 use Aktora\Core\Request;
+use Aktora\I18n\PanelText;
 use Aktora\Notify\Email;
 
 /**
@@ -66,9 +67,10 @@ final class PasswordReset
         if (!$this->allowedFor($user)) {
             // Tell the owner (not the requester) why nothing came.
             $this->app->audit()->record($id, 'password_reset.refused', 'user', (string)$id, $request->ip, $request->userAgent(), ['reason' => 'admin_without_2fa']);
-            $this->mail($user, 'Reimpostazione della password non disponibile', 'warn', 'Richiesta non eseguita', "Qualcuno ha chiesto di reimpostare la password del tuo account amministratore (utente {$user['username']}).\n\n"
-                . "Per sicurezza un amministratore senza verifica in due passaggi non può reimpostarla via email: chiedi a un altro amministratore di farlo dal pannello (Utenti).\n\n"
-                . "Se non sei stato tu, non devi fare nulla.\n");
+            $this->mail($user, static fn(): array => [PanelText::t('Reimpostazione della password non disponibile'), 'warn', PanelText::t('Richiesta non eseguita'),
+                PanelText::t('Qualcuno ha chiesto di reimpostare la password del tuo account amministratore (utente {username}).', ['username' => (string)$user['username']]) . "\n\n"
+                . PanelText::t('Per sicurezza un amministratore senza verifica in due passaggi non può reimpostarla via email: chiedi a un altro amministratore di farlo dal pannello (Utenti).') . "\n\n"
+                . PanelText::t('Se non sei stato tu, non devi fare nulla.') . "\n"]);
             return;
         }
         $this->sendLink($user, 'self', $request);
@@ -83,20 +85,22 @@ final class PasswordReset
         $token = $this->issue((int)$user['id'], $by);
         $site = $this->app->settings()->get('site_name', \Aktora\Core\Brand::NAME);
         $link = $this->app->panelLink('/admin/reset/' . $token);
-        $intro = $by === 'self'
-            ? 'Hai chiesto di reimpostare la password del pannello di ' . $site . '.'
-            : 'Un amministratore di ' . $site . ' ti ha inviato un link per impostare una nuova password del pannello.';
         $this->app->audit()->record((int)$user['id'], 'password_reset.sent', 'user', (string)$user['id'], $request->ip, $request->userAgent(), ['by' => $by]);
-        $email = (new Email('Sicurezza', 'Reimposta la password'))
-            ->status('warn', 'Il link scade tra 30 minuti')
-            ->para($intro)
-            ->facts([['Utente', (string)$user['username']], ['Valido per', '30 minuti, una volta sola']])
-            ->button('Scegli una nuova password', $link, '', '', true)
-            ->note('Se non hai chiesto nulla, ignora questa email: la password resta quella di prima.');
-        if ((int)$user['totp_enabled'] === 1) {
-            $email->note('Al prossimo accesso ti verrà comunque chiesto il codice della verifica in due passaggi.');
-        }
-        $this->send($user, 'Reimposta la password', $email);
+        [$subject, $email] = PanelText::inLanguage(App::panelLanguageOf($user, $this->app->settings()), static function () use ($by, $site, $link, $user): array {
+            $email = (new Email(PanelText::t('Sicurezza'), PanelText::t('Reimposta la password')))
+                ->status('warn', PanelText::t('Il link scade tra 30 minuti'))
+                ->para($by === 'self'
+                    ? PanelText::t('Hai chiesto di reimpostare la password del pannello di {site}.', ['site' => $site])
+                    : PanelText::t('Un amministratore di {site} ti ha inviato un link per impostare una nuova password del pannello.', ['site' => $site]))
+                ->facts([[PanelText::t('Utente'), (string)$user['username']], [PanelText::t('Valido per'), PanelText::t('30 minuti, una volta sola')]])
+                ->button(PanelText::t('Scegli una nuova password'), $link, '', '', true)
+                ->note(PanelText::t('Se non hai chiesto nulla, ignora questa email: la password resta quella di prima.'));
+            if ((int)$user['totp_enabled'] === 1) {
+                $email->note(PanelText::t('Al prossimo accesso ti verrà comunque chiesto il codice della verifica in due passaggi.'));
+            }
+            return [PanelText::t('Reimposta la password'), $email];
+        });
+        $this->send($user, $subject, $email);
     }
 
     /**
@@ -136,9 +140,10 @@ final class PasswordReset
         $this->app->users()->update($id, ['password_hash' => $passwordHash, 'has_password' => 1, 'password_set_at' => gmdate('Y-m-d H:i:s')]);
         // Closes every session and invalidates the assistant tokens and connections opened before.
         $this->app->auth()->invalidateSessions($id);
-        $this->mail($user, 'La tua password è stata cambiata', 'ok', 'Password cambiata', "La password del tuo account (utente {$user['username']}) è stata appena reimpostata con il link ricevuto via email.\n\n"
-            . "Tutte le sessioni aperte sono state chiuse e gli accessi degli assistenti AI vanno ricollegati.\n\n"
-            . "Se non sei stato tu, avvisa subito un amministratore del sito.\n");
+        $this->mail($user, static fn(): array => [PanelText::t('La tua password è stata cambiata'), 'ok', PanelText::t('Password cambiata'),
+            PanelText::t('La password del tuo account (utente {username}) è stata appena reimpostata con il link ricevuto via email.', ['username' => (string)$user['username']]) . "\n\n"
+            . PanelText::t('Tutte le sessioni aperte sono state chiuse e gli accessi degli assistenti AI vanno ricollegati.') . "\n\n"
+            . PanelText::t('Se non sei stato tu, avvisa subito un amministratore del sito.') . "\n"]);
         return $id;
     }
 
@@ -194,12 +199,17 @@ final class PasswordReset
     }
 
     /**
-     * A short account notice in the email layout.
+     * A short account notice in the email layout, written in the user's language.
      * @param array<string,mixed> $user
+     * @param \Closure(): array{0: string, 1: string, 2: string, 3: string} $text subject, tone, label, body
      */
-    private function mail(array $user, string $subject, string $tone, string $label, string $body): void
+    private function mail(array $user, \Closure $text): void
     {
-        $this->send($user, $subject, Email::notice('Sicurezza', $subject, $tone, $label, $body));
+        [$subject, $email] = PanelText::inLanguage(App::panelLanguageOf($user, $this->app->settings()), static function () use ($text): array {
+            [$subject, $tone, $label, $body] = $text();
+            return [$subject, Email::notice(PanelText::t('Sicurezza'), $subject, $tone, $label, $body)];
+        });
+        $this->send($user, $subject, $email);
     }
 
     /** @param array<string,mixed> $user */

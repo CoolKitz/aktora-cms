@@ -7,6 +7,7 @@ namespace Aktora\Http\Controllers;
 
 use Aktora\Core\Request;
 use Aktora\Core\Response;
+use Aktora\I18n\PanelText;
 use Aktora\Redirects\Redirects;
 
 final class RedirectsController extends BaseController
@@ -39,11 +40,11 @@ final class RedirectsController extends BaseController
     public function store(Request $request, array $params): Response
     {
         if (!$this->app->auth()->can('publish_pages')) {
-            return $this->app->errorResponse(403, 'Non puoi cambiare il sito pubblicato.');
+            return $this->app->errorResponse(403, PanelText::t('Non puoi cambiare il sito pubblicato.'));
         }
         $in = $this->input($request);
         if ($in === null) {
-            return $this->form($request->post + ['id' => 0], ['Per un indirizzo esterno spunta la conferma: i visitatori lasceranno il sito.'], 422);
+            return $this->form($request->post + ['id' => 0], [PanelText::t('Per un indirizzo esterno spunta la conferma: i visitatori lasceranno il sito.')], 422);
         }
         [$id, $errors, $notices] = $this->app->redirects()->save($in, null, $this->currentUserId(), $request->postString('from_404') === '1' ? 'not_found' : 'manual');
         if ($id === null) {
@@ -68,11 +69,11 @@ final class RedirectsController extends BaseController
             return $this->notFound();
         }
         if (!$this->app->auth()->can('publish_pages')) {
-            return $this->app->errorResponse(403, 'Non puoi cambiare il sito pubblicato.');
+            return $this->app->errorResponse(403, PanelText::t('Non puoi cambiare il sito pubblicato.'));
         }
         $in = $this->input($request);
         if ($in === null) {
-            return $this->form($request->post + ['id' => $id], ['Per un indirizzo esterno spunta la conferma: i visitatori lasceranno il sito.'], 422);
+            return $this->form($request->post + ['id' => $id], [PanelText::t('Per un indirizzo esterno spunta la conferma: i visitatori lasceranno il sito.')], 422);
         }
         [$saved, $errors, $notices] = $this->app->redirects()->save($in, $id, $this->currentUserId(), 'manual');
         if ($saved === null) {
@@ -91,11 +92,11 @@ final class RedirectsController extends BaseController
             return $this->notFound();
         }
         if (!$this->app->auth()->can('publish_pages')) {
-            return $this->app->errorResponse(403, 'Non puoi cambiare il sito pubblicato.');
+            return $this->app->errorResponse(403, PanelText::t('Non puoi cambiare il sito pubblicato.'));
         }
         $this->app->redirects()->delete($id);
         $this->audit($request, 'redirect.delete', 'redirect', (string)$id, ['source' => $rule['source']]);
-        $this->flash('success', 'Redirect da ' . $rule['source'] . ' eliminato.');
+        $this->flash('success', PanelText::t('Redirect da {source} eliminato.', ['source' => (string)$rule['source']]));
         $page = (int)$request->postString('return_page', '0');
         return $this->redirect($page > 0 ? '/admin/pages/' . $page . '/edit' : '/admin/redirects');
     }
@@ -113,16 +114,16 @@ final class RedirectsController extends BaseController
     public function import(Request $request, array $params): Response
     {
         if (!$this->app->auth()->can('publish_pages')) {
-            return $this->app->errorResponse(403, 'Non puoi cambiare il sito pubblicato.');
+            return $this->app->errorResponse(403, PanelText::t('Non puoi cambiare il sito pubblicato.'));
         }
         $file = $request->files['csv'] ?? null;
         $tmp = is_array($file) ? (string)($file['tmp_name'] ?? '') : '';
         if (!is_array($file) || (int)($file['error'] ?? 1) !== UPLOAD_ERR_OK || !is_file($tmp) || (PHP_SAPI !== 'cli' && !is_uploaded_file($tmp))) {
-            $this->flash('error', 'Scegli un file CSV da importare.');
+            $this->flash('error', PanelText::t('Scegli un file CSV da importare.'));
             return $this->redirect('/admin/redirects');
         }
         if ((int)filesize($tmp) > self::IMPORT_MAX_BYTES) {
-            $this->flash('error', 'File troppo grande (al massimo 1 MB).');
+            $this->flash('error', PanelText::t('File troppo grande (al massimo 1 MB).'));
             return $this->redirect('/admin/redirects');
         }
         $csv = (string)file_get_contents($tmp, false, null, 0, self::IMPORT_MAX_BYTES);
@@ -132,8 +133,10 @@ final class RedirectsController extends BaseController
         @set_time_limit(120);
         $report = $this->app->redirects()->importCsv($csv, $this->currentUserId(), $request->postString('external_ok') === '1');
         $this->audit($request, 'redirect.import', null, null, ['created' => $report['created'], 'updated' => $report['updated'], 'errors' => count($report['errors'])]);
-        $this->flash($report['errors'] === [] ? 'success' : 'warn', 'Importazione: ' . $report['created'] . ' creati, ' . $report['updated'] . ' aggiornati'
-            . ($report['errors'] !== [] ? ', ' . count($report['errors']) . ' righe scartate. ' . implode(' ', array_slice($report['errors'], 0, 5)) : '.'));
+        $counts = ['created' => $report['created'], 'updated' => $report['updated'], 'skipped' => count($report['errors'])];
+        $this->flash($report['errors'] === [] ? 'success' : 'warn', $report['errors'] === []
+            ? PanelText::t('Importazione: {created} creati, {updated} aggiornati.', $counts)
+            : PanelText::t('Importazione: {created} creati, {updated} aggiornati, {skipped} righe scartate. {errors}', $counts + ['errors' => implode(' ', array_slice($report['errors'], 0, 5))]));
         return $this->redirect('/admin/redirects');
     }
 
@@ -141,7 +144,7 @@ final class RedirectsController extends BaseController
     public function forgetNotFound(Request $request, array $params): Response
     {
         if (!$this->app->auth()->can('publish_pages')) {
-            return $this->app->errorResponse(403, 'Non puoi cambiare il sito pubblicato.');
+            return $this->app->errorResponse(403, PanelText::t('Non puoi cambiare il sito pubblicato.'));
         }
         $this->app->notFoundLog()->delete((int)$params['id']);
         return $this->redirect('/admin/redirects?tab=404');
@@ -151,11 +154,11 @@ final class RedirectsController extends BaseController
     public function clearNotFound(Request $request, array $params): Response
     {
         if (!$this->app->auth()->can('publish_pages')) {
-            return $this->app->errorResponse(403, 'Non puoi cambiare il sito pubblicato.');
+            return $this->app->errorResponse(403, PanelText::t('Non puoi cambiare il sito pubblicato.'));
         }
         $this->app->notFoundLog()->clear();
         $this->audit($request, 'not_found.clear', null, null);
-        $this->flash('success', 'Elenco degli indirizzi non trovati svuotato.');
+        $this->flash('success', PanelText::t('Elenco degli indirizzi non trovati svuotato.'));
         return $this->redirect('/admin/redirects?tab=404');
     }
 
@@ -189,7 +192,7 @@ final class RedirectsController extends BaseController
             $this->app->notFoundLog()->forget((string)$rule['source']);
         }
         $this->audit($request, $action, 'redirect', (string)$id, ['source' => $rule['source'] ?? null, 'type' => $rule['target_type'] ?? null]);
-        $this->flash('success', trim('Redirect salvato. ' . implode(' ', $notices)));
+        $this->flash('success', trim(PanelText::t('Redirect salvato.') . ' ' . implode(' ', $notices)));
     }
 
     /**

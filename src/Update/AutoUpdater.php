@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Aktora\Update;
 
 use Aktora\Core\App;
+use Aktora\I18n\PanelText;
 use Aktora\Notify\Email;
 use Aktora\Users\Roles;
 
@@ -32,6 +33,17 @@ final class AutoUpdater
     private bool $codeMoved = false;
 
     /** @param (\Closure(): int)|null $now for tests */
+    /** The name of a way of sending the emails (NOTIFY_MODES) in the language of the panel. */
+    public static function notifyLabel(string $mode): string
+    {
+        return match ($mode) {
+            'admins' => \Aktora\I18n\PanelText::t('Gli amministratori del sito'),
+            'address' => \Aktora\I18n\PanelText::t('Un indirizzo'),
+            'both' => \Aktora\I18n\PanelText::t('Entrambi'),
+            default => self::NOTIFY_MODES[$mode] ?? $mode,
+        };
+    }
+
     public function __construct(private App $app, private Updater $updater, ?\Closure $now = null)
     {
         $this->now = $now ?? static fn(): int => time();
@@ -80,22 +92,43 @@ final class AutoUpdater
     /** @return list<string> */
     public function recipients(): array
     {
+        return array_keys($this->recipientLanguages());
+    }
+
+    /**
+     * The recipients grouped by the language their email is written in: an administrator's own, the site's for
+     * the address typed in Sistema → Aggiornamenti.
+     * @return array<string, list<string>>
+     */
+    public function recipientsByLanguage(): array
+    {
+        $out = [];
+        foreach ($this->recipientLanguages() as $email => $lang) {
+            $out[$lang][] = $email;
+        }
+        return $out;
+    }
+
+    /** @return array<string, string> address => language, in the order of recipients() */
+    private function recipientLanguages(): array
+    {
         $mode = $this->notifyMode();
+        $settings = $this->app->settings();
         $out = [];
         if ($mode !== 'admins') {
-            $email = $this->app->settings()->get('update_notify_email', '');
+            $email = $settings->get('update_notify_email', '');
             if (filter_var($email, FILTER_VALIDATE_EMAIL) !== false) {
-                $out[] = $email;
+                $out[$email] = App::panelLanguageOf(null, $settings);
             }
         }
         if ($mode !== 'address' || $out === []) {
             foreach ($this->app->users()->all() as $u) {
                 if ($u['status'] === 'active' && $u['role'] === Roles::ADMIN && filter_var($u['email'], FILTER_VALIDATE_EMAIL) !== false) {
-                    $out[] = mb_strtolower((string)$u['email']);
+                    $out[mb_strtolower((string)$u['email'])] ??= App::panelLanguageOf($u, $settings);
                 }
             }
         }
-        return array_values(array_unique($out));
+        return $out;
     }
 
     // ---- web cron (hosting that can only call an address, e.g. Ionos) ------------------------------------------
@@ -282,8 +315,14 @@ final class AutoUpdater
             if ($s !== null && $step === 'rescue-db') {
                 if ($this->updater->autoRescueDb()) {
                     $after = (array)$this->updater->state();
-                    $what = empty($after['command']) ? 'automatico' : 'richiesto';
-                    $this->tell('Aggiornamento ' . $what . ' annullato', 'L\'aggiornamento ' . $what . ' alla versione ' . ($after['to'] ?? '') . " non ha superato la verifica ed è stato annullato da solo.\n\n" . ($after['message'] ?? ''));
+                    $auto = empty($after['command']);
+                    $vars = ['version' => (string)($after['to'] ?? '')];
+                    $message = (string)($after['message'] ?? '');
+                    $this->tell(static fn(): array => self::notification(
+                        $auto ? PanelText::t('Aggiornamento automatico annullato') : PanelText::t('Aggiornamento richiesto annullato'),
+                        ($auto ? PanelText::t('L\'aggiornamento automatico alla versione {version} non ha superato la verifica ed è stato annullato da solo.', $vars)
+                            : PanelText::t('L\'aggiornamento richiesto alla versione {version} non ha superato la verifica ed è stato annullato da solo.', $vars)) . "\n\n" . $message,
+                        'err', PanelText::t('Annullato, il sito è tornato com\'era')));
                     $this->app->settings()->set('update_auto_skip', (string)($after['to'] ?? ''));
                 }
                 $this->schedule($now);
@@ -372,8 +411,12 @@ final class AutoUpdater
         $count = $countDay === $day ? (int)$count : 0;
         if ($s->get('update_auto_skip', '') === $u['version'] || $count >= self::COMMANDS_PER_DAY) {
             $s->set('update_cmd_done', $u['id']);
-            $this->tellOnce('cmd-refused:' . $u['version'], 'Aggiornamento richiesto non avviato', 'Chi gestisce gli aggiornamenti ha chiesto di aggiornare alla versione ' . $u['version']
-                . ($count >= self::COMMANDS_PER_DAY ? ", ma oggi il sito ha già fatto il numero massimo di aggiornamenti richiesti; ci riproverà se la richiesta viene rifatta domani." : ", ma il sito era già tornato indietro da questa versione: non la installa di nuovo da solo. Si può installare dalla pagina Aggiornamenti."), $now);
+            $full = $count >= self::COMMANDS_PER_DAY;
+            $vars = ['version' => (string)$u['version']];
+            $this->tellOnce('cmd-refused:' . $u['version'], static fn(): array => self::notification(PanelText::t('Aggiornamento richiesto non avviato'), $full
+                ? PanelText::t('Chi gestisce gli aggiornamenti ha chiesto di aggiornare alla versione {version}, ma oggi il sito ha già fatto il numero massimo di aggiornamenti richiesti; ci riproverà se la richiesta viene rifatta domani.', $vars)
+                : PanelText::t('Chi gestisce gli aggiornamenti ha chiesto di aggiornare alla versione {version}, ma il sito era già tornato indietro da questa versione: non la installa di nuovo da solo. Si può installare dalla pagina Aggiornamenti.', $vars),
+                'warn', PanelText::t('Non avviato')), $now);
             return null;
         }
         $s->set('update_cmd_done', $u['id']);
@@ -383,7 +426,11 @@ final class AutoUpdater
             return 'command';
         } catch (UpdateException $e) {
             $this->app->logger()->warning('Update asked by the Hub not started: ' . $e->getMessage());
-            $this->tellOnce('cmd-failed:' . $e->getMessage(), 'Aggiornamento richiesto non avviato', 'Chi gestisce gli aggiornamenti ha chiesto di aggiornare alla versione ' . $u['version'] . ", ma l'aggiornamento non è partito.\n\nMotivo: " . $e->getMessage(), $now);
+            $version = (string)$u['version'];
+            $reason = $e->getMessage();
+            $this->tellOnce('cmd-failed:' . $reason, static fn(): array => self::notification(PanelText::t('Aggiornamento richiesto non avviato'),
+                PanelText::t('Chi gestisce gli aggiornamenti ha chiesto di aggiornare alla versione {version}, ma l\'aggiornamento non è partito.', ['version' => $version]) . "\n\n"
+                . PanelText::t('Motivo: {reason}', ['reason' => $reason]), 'warn', PanelText::t('Non avviato')), $now);
             return null;
         } catch (Busy) {
             $s->set('update_cmd_done', '');
@@ -418,13 +465,25 @@ final class AutoUpdater
         $state = (array)$this->updater->state();
         switch ($r['status']) {
             case 'done':
-                $this->tell('Aggiornato alla versione ' . ($state['to'] ?? ''), 'Il sito è stato aggiornato ' . (empty($state['command']) ? 'da solo' : 'su richiesta di chi gestisce gli aggiornamenti') . ' dalla versione ' . ($state['from'] ?? '') . ' alla ' . ($state['to'] ?? '') . ".\nPrima dell'aggiornamento è stato fatto un backup; dalla pagina Aggiornamenti si può tornare alla versione precedente.");
+                $vars = ['from' => (string)($state['from'] ?? ''), 'to' => (string)($state['to'] ?? '')];
+                $byItself = empty($state['command']);
+                $this->tell(static fn(): array => self::notification(PanelText::t('Aggiornato alla versione {to}', $vars),
+                    ($byItself ? PanelText::t('Il sito è stato aggiornato da solo dalla versione {from} alla {to}.', $vars)
+                        : PanelText::t('Il sito è stato aggiornato su richiesta di chi gestisce gli aggiornamenti dalla versione {from} alla {to}.', $vars)) . "\n"
+                    . PanelText::t('Prima dell\'aggiornamento è stato fatto un backup; dalla pagina Aggiornamenti si può tornare alla versione precedente.'),
+                    'ok', PanelText::t('Completato')));
                 $this->app->settings()->set('update_check', '');
                 $this->app->settings()->set('update_next_check', '0');
                 break;
             case 'failed':
-                $what = empty($state['command']) ? 'automatico' : 'richiesto';
-                $this->tell('Aggiornamento ' . $what . ' non riuscito', 'L\'aggiornamento ' . $what . ' alla versione ' . ($state['to'] ?? '') . " non è riuscito. Il codice del sito non è stato toccato.\n\nMotivo: " . $r['message']);
+                $auto = empty($state['command']);
+                $vars = ['version' => (string)($state['to'] ?? '')];
+                $reason = (string)$r['message'];
+                $this->tell(static fn(): array => self::notification(
+                    $auto ? PanelText::t('Aggiornamento automatico non riuscito') : PanelText::t('Aggiornamento richiesto non riuscito'),
+                    ($auto ? PanelText::t('L\'aggiornamento automatico alla versione {version} non è riuscito. Il codice del sito non è stato toccato.', $vars)
+                        : PanelText::t('L\'aggiornamento richiesto alla versione {version} non è riuscito. Il codice del sito non è stato toccato.', $vars)) . "\n\n"
+                    . PanelText::t('Motivo: {reason}', ['reason' => $reason]), 'err', PanelText::t('Non riuscito')));
                 $this->app->settings()->set('update_auto_skip', (string)($state['to'] ?? ''));
                 break;
         }
@@ -515,23 +574,36 @@ final class AutoUpdater
                 $items[] = $n['version'] . ': ' . $n['notes'];
             }
         }
-        $email = (new Email('Aggiornamenti', ('È disponibile ' . \Aktora\Core\Brand::NAME . ' ') . $newest['version']))
-            ->status($auto ? 'ok' : 'info', $auto ? 'Si installa da sola' : 'Da installare')
-            ->facts([
-                ['Installata', $current],
-                ['Nuova', (string)$newest['version']],
-                ['Tipo', Manifest::isPatch($current, (string)$newest['version']) ? 'Correzione' : 'Versione nuova'],
-                ['Quando', $auto ? sprintf('%02d:00–%02d:00', $from, $to) . ($this->updater->channel() === 'stable' ? ', dopo 48 ore' : '') : 'Quando lo decidi tu'],
-            ])
-            ->items($items, 'Novità')
-            ->para($auto
-                ? sprintf('È una versione di correzione: verrà installata da sola tra le %02d:00 e le %02d:00%s. Prima viene fatto un backup e, se qualcosa va storto, il sito torna alla versione precedente.', $from, $to, $this->updater->channel() === 'stable' ? ', non prima di 48 ore dalla sua uscita' : '')
-                : 'Per installarla apri Aggiornamenti nel pannello: prima viene fatto un backup e, se qualcosa va storto, il sito torna alla versione precedente.');
-        $this->tell(('È disponibile ' . \Aktora\Core\Brand::NAME . ' ') . $newest['version'], $email);
+        $version = (string)$newest['version'];
+        $patch = Manifest::isPatch($current, $version);
+        $stable = $this->updater->channel() === 'stable';
+        $this->tell(static function () use ($version, $current, $auto, $patch, $stable, $from, $to, $items): array {
+            $vars = ['product' => \Aktora\Core\Brand::NAME, 'version' => $version];
+            $hours = ['from' => sprintf('%02d:00', $from), 'to' => sprintf('%02d:00', $to)];
+            $title = PanelText::t('È disponibile {product} {version}', $vars);
+            $email = (new Email(PanelText::t('Aggiornamenti'), $title))
+                ->status($auto ? 'ok' : 'info', $auto ? PanelText::t('Si installa da sola') : PanelText::t('Da installare'))
+                ->facts([
+                    [PanelText::t('Installata'), $current],
+                    [PanelText::t('Nuova'), $version],
+                    [PanelText::t('Tipo'), $patch ? PanelText::t('Correzione') : PanelText::t('Versione nuova')],
+                    [PanelText::t('Quando'), $auto ? ($stable ? PanelText::t('{from}–{to}, dopo 48 ore', $hours) : PanelText::t('{from}–{to}', $hours)) : PanelText::t('Quando lo decidi tu')],
+                ])
+                ->items($items, PanelText::t('Novità'))
+                ->para($auto
+                    ? ($stable
+                        ? PanelText::t('È una versione di correzione: verrà installata da sola tra le {from} e le {to}, non prima di 48 ore dalla sua uscita. Prima viene fatto un backup e, se qualcosa va storto, il sito torna alla versione precedente.', $hours)
+                        : PanelText::t('È una versione di correzione: verrà installata da sola tra le {from} e le {to}. Prima viene fatto un backup e, se qualcosa va storto, il sito torna alla versione precedente.', $hours))
+                    : PanelText::t('Per installarla apri Aggiornamenti nel pannello: prima viene fatto un backup e, se qualcosa va storto, il sito torna alla versione precedente.'));
+            return [$title, $email];
+        });
     }
 
-    /** At most one email a day for the same reason (a server asking again and again must not flood the inbox). */
-    private function tellOnce(string $reason, string $subject, string $body, int $now): void
+    /**
+     * At most one email a day for the same reason (a server asking again and again must not flood the inbox).
+     * @param \Closure(): array{0: string, 1: Email} $write
+     */
+    private function tellOnce(string $reason, \Closure $write, int $now): void
     {
         $s = $this->app->settings();
         $key = hash('sha256', $reason);
@@ -540,39 +612,56 @@ final class AutoUpdater
             return;
         }
         $s->set('update_cmd_mail', $key . ':' . $now);
-        $this->tell($subject, $body);
+        $this->tell($write);
     }
 
-    /** The update recipients hear about $subject; a plain $body gets the layout with a label read from the subject. */
-    private function tell(string $subject, string|Email $body): void
+    /**
+     * A short notice in the email layout (for tell(), in the language it is written in).
+     * @return array{0: string, 1: Email}
+     */
+    private static function notification(string $subject, string $body, string $tone, string $label): array
     {
-        $to = $this->recipients();
-        if ($to === []) {
+        return [$subject, Email::notice(PanelText::t('Aggiornamenti'), self::oneLine($subject), $tone, $label, $body)];
+    }
+
+    private static function oneLine(string $v): string
+    {
+        return trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $v));
+    }
+
+    /**
+     * The update recipients hear about something: $write gives the subject and the email, and runs once for each
+     * language of the recipients, so everyone reads it in their own.
+     * @param \Closure(): array{0: string, 1: Email} $write
+     */
+    private function tell(\Closure $write): void
+    {
+        $groups = $this->recipientsByLanguage();
+        if ($groups === []) {
             return;
         }
-        $clean = static fn(string $v): string => trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $v));
-        $site = $clean($this->app->settings()->get('site_name', \Aktora\Core\Brand::NAME));
+        $site = self::oneLine($this->app->settings()->get('site_name', \Aktora\Core\Brand::NAME));
         $url = $this->app->settings()->get('site_url', '');
-        if (is_string($body)) {
-            [$tone, $label] = match (true) {
-                str_contains($subject, 'annullato') => ['err', 'Annullato, il sito è tornato com\'era'],
-                str_contains($subject, 'non riuscito') => ['err', 'Non riuscito'],
-                str_contains($subject, 'non avviato') => ['warn', 'Non avviato'],
-                str_starts_with($subject, 'Aggiornato') => ['ok', 'Completato'],
-                default => ['info', 'Avviso'],
-            };
-            $body = Email::notice('Aggiornamenti', $clean($subject), $tone, $label, $body);
-        }
-        $body->rows([['Sito', $site . ($url !== '' ? ' (' . $url . ')' : '')]])
-            ->button('Apri Aggiornamenti', $this->panelUrl())
-            ->footer('Questi avvisi si gestiscono in Sistema → Aggiornamenti.');
         $mailer = $this->app->mailer()->withTimeout(10);
-        foreach ($to as $address) {
-            if (!$mailer->send([$address], '[' . $site . '] ' . $clean($subject), $body)) {
-                $this->app->logger()->warning('Update notification failed: ' . $mailer->lastError());
+        $count = 0;
+        $logged = '';
+        foreach ($groups as $lang => $to) {
+            [$subject, $body] = PanelText::inLanguage($lang, function () use ($write, $site, $url): array {
+                [$subject, $body] = $write();
+                $body->rows([[PanelText::t('Sito'), $site . ($url !== '' ? ' (' . $url . ')' : '')]])
+                    ->button(PanelText::t('Apri Aggiornamenti'), $this->panelUrl())
+                    ->footer(PanelText::t('Questi avvisi si gestiscono in Sistema → Aggiornamenti.'));
+                return [$subject, $body];
+            });
+            $logged = $logged === '' || $lang === App::panelLanguageOf(null, $this->app->settings()) ? $subject : $logged;
+            foreach ($to as $address) {
+                if (!$mailer->send([$address], '[' . $site . '] ' . self::oneLine($subject), $body)) {
+                    $this->app->logger()->warning('Update notification failed: ' . $mailer->lastError());
+                }
             }
+            $count += count($to);
         }
-        $this->app->audit()->record(null, 'notify.update', 'aktora', null, 'system', 'aktora', ['subject' => $subject, 'to' => count($to)]);
+        $this->app->audit()->record(null, 'notify.update', 'aktora', null, 'system', 'aktora', ['subject' => $logged, 'to' => $count]);
     }
 
     private function panelUrl(): string

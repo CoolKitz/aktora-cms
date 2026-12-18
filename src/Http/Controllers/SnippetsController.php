@@ -9,6 +9,7 @@ use Aktora\Core\Request;
 use Aktora\Core\Response;
 use Aktora\Diff\Comparison;
 use Aktora\Http\LivePreview;
+use Aktora\I18n\PanelText;
 use Aktora\Pages\ActiveContent;
 use Aktora\Snippets\SnippetRepository;
 
@@ -51,7 +52,7 @@ final class SnippetsController extends BaseController
         }
         $this->invalidate();
         $this->audit($request, 'snippet.create', 'snippet', (string)$id, ['key' => $data['snippet_key']]);
-        $this->flash('success', 'Frammento creato.');
+        $this->flash('success', PanelText::t('Frammento creato.'));
         return $this->redirect('/admin/snippets/' . $id . '/edit');
     }
 
@@ -101,7 +102,7 @@ final class SnippetsController extends BaseController
         }
         $this->invalidate();
         $this->audit($request, 'snippet.update', 'snippet', (string)$id, ['key' => $data['snippet_key'], 'placement' => $data['placement'] ?? null]);
-        $this->flash('success', 'Frammento salvato.');
+        $this->flash('success', PanelText::t('Frammento salvato.'));
         return $this->redirect('/admin/snippets/' . $id . '/edit');
     }
 
@@ -114,12 +115,12 @@ final class SnippetsController extends BaseController
             return $this->notFound();
         }
         if (!$this->canPublish() && $this->app->snippets()->referencingPublishedPages((string)$snippet['snippet_key']) !== []) {
-            return $this->app->errorResponse(403, 'Questo frammento è usato da pagine online: può eliminarlo solo chi può pubblicare.');
+            return $this->app->errorResponse(403, PanelText::t('Questo frammento è usato da pagine online: può eliminarlo solo chi può pubblicare.'));
         }
         $this->app->snippets()->delete($id);
         $this->invalidate();
         $this->audit($request, 'snippet.delete', 'snippet', (string)$id, ['key' => $snippet['snippet_key']]);
-        $this->flash('success', 'Frammento eliminato. Le pagine che lo richiamavano mostreranno un segnaposto vuoto.');
+        $this->flash('success', PanelText::t('Frammento eliminato. Le pagine che lo richiamavano mostreranno un segnaposto vuoto.'));
         return $this->redirect('/admin/snippets');
     }
 
@@ -155,11 +156,11 @@ final class SnippetsController extends BaseController
         // Applying a proposal to a fragment already live on published pages changes those pages immediately:
         // same rule as publishing a page.
         if ($usedBy !== [] && !$this->canPublish()) {
-            return $this->app->errorResponse(403, 'Non puoi pubblicare pagine, e questo frammento è usato da pagine pubblicate.');
+            return $this->app->errorResponse(403, PanelText::t('Non puoi pubblicare pagine, e questo frammento è usato da pagine pubblicate.'));
         }
         if ((int)$rev['pending'] === 1 && !$this->app->auth()->can('write_code')
             && ((string)$rev['js'] !== (string)$snippet['js'] || ActiveContent::added((string)$snippet['html'], (string)$rev['html']) !== [])) {
-            return $this->app->errorResponse(403, 'Questa proposta contiene codice JavaScript: può applicarla solo chi può scriverlo.');
+            return $this->app->errorResponse(403, PanelText::t('Questa proposta contiene codice JavaScript: può applicarla solo chi può scriverlo.'));
         }
         $this->app->snippets()->applyRevision($id, $rid, $this->currentUserId());
         $this->invalidate();
@@ -167,7 +168,7 @@ final class SnippetsController extends BaseController
         if ((int)$rev['pending'] === 1) {
             $this->app->notifier()->proposalDecided('snippet', $id, (string)$snippet['name'], $rev['user_id'] !== null ? (int)$rev['user_id'] : null, 'applied', $this->currentUserId());
         }
-        $this->flash('success', (int)$rev['pending'] === 1 ? 'Proposta applicata.' : 'Revisione ripristinata.');
+        $this->flash('success', (int)$rev['pending'] === 1 ? PanelText::t('Proposta applicata.') : PanelText::t('Revisione ripristinata.'));
         return $this->redirect('/admin/snippets/' . $id . '/edit');
     }
 
@@ -184,9 +185,9 @@ final class SnippetsController extends BaseController
             return $this->notFound();
         }
         $usedBy = $this->app->snippets()->referencingPublishedPages((string)$snippet['snippet_key']);
-        $sections = Comparison::build($snippet, $rev, [['name', 'Nome', 'text'], ['html', 'HTML', 'html'], ['css', 'CSS', 'css'], ['js', 'JS', 'js']]);
+        $sections = Comparison::build($snippet, $rev, [['name', PanelText::t('Nome'), 'text'], ['html', 'HTML', 'html'], ['css', 'CSS', 'css'], ['js', 'JS', 'js']]);
         return $this->render('admin/diff', [
-            'title' => 'Confronto: ' . $snippet['name'],
+            'title' => PanelText::t('Confronto: {title}', ['title' => (string)$snippet['name']]),
             'currentPath' => '/admin/snippets',
             'subject' => (string)$snippet['name'],
             'rev' => $rev,
@@ -194,7 +195,7 @@ final class SnippetsController extends BaseController
             'base' => '/admin/snippets/' . $id,
             'previewUrl' => '/admin/snippets/' . $id . '/revisions/' . (int)$rev['id'] . '/preview',
             'live' => $usedBy !== [],
-            'liveNote' => 'Usato da ' . implode(', ', array_map(fn($p) => $p['title'], $usedBy)) . ': applicando, quelle pagine cambiano subito.',
+            'liveNote' => PanelText::t('Usato da {pages}: applicando, quelle pagine cambiano subito.', ['pages' => implode(', ', array_map(fn($p) => $p['title'], $usedBy))]),
             'canDecide' => $this->canPublish() || $usedBy === [],
             'canDiscard' => $this->canPublish() || (int)($rev['user_id'] ?? 0) === (int)$this->currentUserId(),
         ]);
@@ -210,14 +211,14 @@ final class SnippetsController extends BaseController
             return $this->notFound();
         }
         if (!$this->canPublish() && (int)($rev['user_id'] ?? 0) !== (int)$this->currentUserId()) {
-            return $this->app->errorResponse(403, 'Puoi ritirare solo le tue proposte.');
+            return $this->app->errorResponse(403, PanelText::t('Puoi ritirare solo le tue proposte.'));
         }
         if (!$this->app->snippets()->discardPending($id, (int)$params['rid'])) {
             return $this->notFound();
         }
         $this->audit($request, 'snippet.proposal_discard', 'snippet', (string)$id, ['revision' => (int)$params['rid']]);
         $this->app->notifier()->proposalDecided('snippet', $id, (string)$snippet['name'], $rev['user_id'] !== null ? (int)$rev['user_id'] : null, 'discarded', $this->currentUserId());
-        $this->flash('success', 'Proposta scartata.');
+        $this->flash('success', PanelText::t('Proposta scartata.'));
         return $this->redirect('/admin/snippets/' . $id . '/revisions');
     }
 
@@ -245,7 +246,7 @@ final class SnippetsController extends BaseController
         if ($snippet === null) {
             return $this->notFound();
         }
-        return $this->previewFrame($request, 'Frammento «' . $snippet['name'] . '»', '/admin/snippets/' . (int)$snippet['id'] . '/preview/pagina', '/admin/snippets/' . (int)$snippet['id'] . '/edit');
+        return $this->previewFrame($request, PanelText::t('Frammento «{name}»', ['name' => (string)$snippet['name']]), '/admin/snippets/' . (int)$snippet['id'] . '/preview/pagina', '/admin/snippets/' . (int)$snippet['id'] . '/edit');
     }
 
     /** @param array<string,string> $params */
@@ -255,7 +256,7 @@ final class SnippetsController extends BaseController
         if ($snippet === null || $this->app->snippets()->revision((int)$params['id'], (int)$params['rid']) === null) {
             return $this->notFound();
         }
-        return $this->previewFrame($request, 'Frammento «' . $snippet['name'] . '» — revisione', '/admin/snippets/' . (int)$snippet['id'] . '/revisions/' . (int)$params['rid'] . '/preview/pagina', '/admin/snippets/' . (int)$snippet['id'] . '/revisions');
+        return $this->previewFrame($request, PanelText::t('Frammento «{name}» — revisione', ['name' => (string)$snippet['name']]), '/admin/snippets/' . (int)$snippet['id'] . '/revisions/' . (int)$params['rid'] . '/preview/pagina', '/admin/snippets/' . (int)$snippet['id'] . '/revisions');
     }
 
     /**
@@ -282,7 +283,7 @@ final class SnippetsController extends BaseController
             return $refused;
         }
         $page = $this->app->composer()->withSiteStyle([
-            'title' => mb_substr(LivePreview::field($request, 'name'), 0, 255) ?: 'Frammento',
+            'title' => mb_substr(LivePreview::field($request, 'name'), 0, 255) ?: PanelText::t('Frammento'),
             'html' => LivePreview::field($request, 'html'), 'css' => LivePreview::field($request, 'css'), 'js' => LivePreview::field($request, 'js'),
         ]);
         $page['tools_body_end'] = LivePreview::bodyEnd($request);
@@ -322,14 +323,14 @@ final class SnippetsController extends BaseController
         }
         $data['js'] = (string)($snippet['js'] ?? '');
         $added = ActiveContent::added((string)($snippet['html'] ?? ''), (string)($data['html'] ?? ''));
-        return $added === [] ? [] : ['Il tuo ruolo non può aggiungere codice JavaScript a un frammento: togli ' . ActiveContent::describe($added[0]) . '.'];
+        return $added === [] ? [] : [PanelText::t('Il tuo ruolo non può aggiungere codice JavaScript a un frammento: togli {what}.', ['what' => ActiveContent::describe($added[0])])];
     }
 
     /** @return list<string> */
     private function keyCalledOnline(string $key): array
     {
         $callers = $key !== '' ? $this->app->snippets()->referencingPublishedPages($key) : [];
-        return $callers === [] ? [] : ['La chiave "' . $key . '" è già richiamata da pagine online o programmate: un frammento con questa chiave andrebbe online senza approvazione. Usa un\'altra chiave.'];
+        return $callers === [] ? [] : [PanelText::t('La chiave "{key}" è già richiamata da pagine online o programmate: un frammento con questa chiave andrebbe online senza approvazione. Usa un\'altra chiave.', ['key' => $key])];
     }
 
     /**
@@ -358,17 +359,17 @@ final class SnippetsController extends BaseController
             }
         }
         if ($same) {
-            $this->flash('success', 'Nessuna modifica: il frammento è uguale a quello online.');
+            $this->flash('success', PanelText::t('Nessuna modifica: il frammento è uguale a quello online.'));
             return $this->redirect('/admin/snippets/' . $id . '/edit');
         }
         if ($this->app->snippets()->countPending($id) >= SnippetRepository::MAX_PENDING) {
-            return $this->editView(array_merge($snippet, $proposal), false, ['Ci sono già troppe proposte in attesa per questo frammento: aspetta che vengano riviste.'], 422);
+            return $this->editView(array_merge($snippet, $proposal), false, [PanelText::t('Ci sono già troppe proposte in attesa per questo frammento: aspetta che vengano riviste.')], 422);
         }
         $rid = $this->app->snippets()->propose($id, $proposal, $this->currentUserId(), 'author');
         $user = $this->app->auth()->user();
         $this->app->notifier()->proposalCreated('snippet', $id, $rid, (string)$snippet['name'], $this->app->snippets()->countPending($id), '', (string)($user['username'] ?? ''), array_map(static fn(array $p): string => $p['title'], $usedBy));
         $this->audit($request, 'snippet.proposal_create', 'snippet', (string)$id, ['revision' => $rid]);
-        $this->flash('success', 'Modifica salvata come proposta: andrà online quando chi può pubblicare la approverà.');
+        $this->flash('success', PanelText::t('Modifica salvata come proposta: andrà online quando chi può pubblicare la approverà.'));
         return $this->redirect('/admin/snippets/' . $id . '/revisions');
     }
 

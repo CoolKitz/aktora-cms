@@ -6,21 +6,42 @@
 (function () {
   'use strict';
 
+  // Texts in the panel's language: T(italian) looks the Italian up in #aktora-text (lang/<lang>/js.php), sent
+  // by the page when the panel is not in Italian; {name} placeholders take vars.name.
+  var TEXTS = (function () {
+    var el = document.getElementById('aktora-text');
+    try { return el ? JSON.parse(el.textContent || '{}') || {} : {}; } catch (e) { return {}; }
+  })();
+  function T(it, vars) {
+    var s = Object.prototype.hasOwnProperty.call(TEXTS, it) ? TEXTS[it] : it;
+    if (vars) { Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(String(vars[k])); }); }
+    return s;
+  }
+
   var root = document.querySelector('[data-form-builder]');
   var area = document.getElementById('fields');
   if (!root || !area) { return; }
 
+  // Labels of new fields go to the public form: in the site's main language (data-field-defaults, empty when it
+  // is Italian), not in the panel's.
+  var SITE = (function () { try { return JSON.parse(root.getAttribute('data-field-defaults') || '{}') || {}; } catch (e) { return {}; } })();
+  function S(it, vars) {
+    var s = Object.prototype.hasOwnProperty.call(SITE, it) ? SITE[it] : it;
+    if (vars) { Object.keys(vars).forEach(function (k) { s = s.split('{' + k + '}').join(String(vars[k])); }); }
+    return s;
+  }
+
   var TYPES = {
-    text: { label: 'Testo breve', title: 'Nuovo campo' },
-    email: { label: 'Email', title: 'Email' },
-    tel: { label: 'Telefono', title: 'Telefono' },
-    number: { label: 'Numero', title: 'Numero' },
-    date: { label: 'Data', title: 'Data' },
-    textarea: { label: 'Testo lungo', title: 'Messaggio' },
-    select: { label: 'Menu a tendina', title: 'Scegli', choices: true },
-    radio: { label: 'Scelta singola', title: 'Scegli', choices: true },
-    checkbox: { label: 'Casella di spunta', title: 'Accetto la privacy policy' },
-    hidden: { label: 'Campo nascosto', title: 'Origine' }
+    text: { label: T('Testo breve'), title: S('Nuovo campo') },
+    email: { label: T('Email'), title: S('Email') },
+    tel: { label: T('Telefono'), title: S('Telefono') },
+    number: { label: T('Numero'), title: S('Numero') },
+    date: { label: T('Data'), title: S('Data') },
+    textarea: { label: T('Testo lungo'), title: S('Messaggio') },
+    select: { label: T('Menu a tendina'), title: S('Scegli'), choices: true },
+    radio: { label: T('Scelta singola'), title: S('Scegli'), choices: true },
+    checkbox: { label: T('Casella di spunta'), title: S('Accetto la privacy policy') },
+    hidden: { label: T('Campo nascosto'), title: S('Origine') }
   };
   var TEXTY = ['text', 'email', 'tel', 'number', 'textarea'];
   var list = root.querySelector('.fb-list');
@@ -79,7 +100,7 @@
   function load() {
     var parsed;
     try { parsed = JSON.parse(area.value || '[]'); } catch (e) {
-      errorBox.textContent = 'Il JSON dei campi non è valido: correggilo nella sezione "Modifica come JSON" e premi "Applica".';
+      errorBox.textContent = T('Il JSON dei campi non è valido: correggilo nella sezione "Modifica come JSON" e premi "Applica".');
       errorBox.hidden = false;
       return;
     }
@@ -143,13 +164,13 @@
   function card(f, i) {
     var li = el('li', { class: 'fb-item' + (open.indexOf(f) !== -1 ? ' is-open' : '') });
     var head = el('div', { class: 'fb-head' });
-    var handle = el('span', { class: 'fb-handle', title: 'Trascina per spostare', 'aria-hidden': 'true' }, '⠿');
+    var handle = el('span', { class: 'fb-handle', title: T('Trascina per spostare'), 'aria-hidden': 'true' }, '⠿');
     var toggle = el('button', { type: 'button', class: 'fb-title', 'aria-expanded': open.indexOf(f) !== -1 ? 'true' : 'false' });
-    var titleText = el('span', { class: 'fb-title-text' }, f.label || '(senza etichetta)');
+    var titleText = el('span', { class: 'fb-title-text' }, f.label || T('(senza etichetta)'));
     toggle.appendChild(titleText);
-    if (f.required) { toggle.appendChild(el('span', { class: 'fb-req', title: 'Obbligatorio' }, '*')); }
+    if (f.required) { toggle.appendChild(el('span', { class: 'fb-req', title: T('Obbligatorio') }, '*')); }
     toggle.appendChild(el('span', { class: 'badge' }, TYPES[f.type].label));
-    if (f.width === 'half' && f.type !== 'textarea' && f.type !== 'hidden') { toggle.appendChild(el('span', { class: 'badge' }, 'metà riga')); }
+    if (f.width === 'half' && f.type !== 'textarea' && f.type !== 'hidden') { toggle.appendChild(el('span', { class: 'badge' }, T('metà riga'))); }
     toggle.addEventListener('click', function () {
       var at = open.indexOf(f);
       if (at === -1) { open.push(f); } else { open.splice(at, 1); }
@@ -162,22 +183,22 @@
       b.addEventListener('click', fn);
       actions.appendChild(b);
     };
-    btn('↑', 'Sposta su', function () { move(i, i - 1); }, i === 0);
-    btn('↓', 'Sposta giù', function () { move(i, i + 1); }, i === fields.length - 1);
-    btn('⧉', 'Duplica', function () {
+    btn('↑', T('Sposta su'), function () { move(i, i - 1); }, i === 0);
+    btn('↓', T('Sposta giù'), function () { move(i, i + 1); }, i === fields.length - 1);
+    btn('⧉', T('Duplica'), function () {
       var copy = JSON.parse(JSON.stringify(clean(f)));
       copy.options = copy.options || [];
       copy.name = uniqueName(copy.name, null);
-      copy.label = (copy.label || '') + ' (copia)';
+      copy.label = S('{label} (copia)', { label: copy.label || '' });
       fields.splice(i + 1, 0, copy);
       open.push(copy);
       sync();
       render();
     });
-    var del = el('button', { type: 'button', class: 'btn btn-danger btn-sm', 'aria-label': 'Elimina: ' + (f.label || f.name) }, 'Elimina');
+    var del = el('button', { type: 'button', class: 'btn btn-danger btn-sm', 'aria-label': T('Elimina: {field}', { field: f.label || f.name }) }, T('Elimina'));
     var armed = false;
     del.addEventListener('click', function () {
-      if (!armed) { armed = true; del.classList.add('armed'); del.textContent = 'Eliminare?'; setTimeout(function () { armed = false; del.classList.remove('armed'); del.textContent = 'Elimina'; }, 4000); return; }
+      if (!armed) { armed = true; del.classList.add('armed'); del.textContent = T('Eliminare?'); setTimeout(function () { armed = false; del.classList.remove('armed'); del.textContent = T('Elimina'); }, 4000); return; }
       fields.splice(i, 1);
       sync();
       render();
@@ -200,57 +221,57 @@
     var body = el('div', { class: 'fb-body' });
     var grid = el('div', { class: 'fb-grid' });
     var nameInput;
-    grid.appendChild(input('Etichetta', { max: 120 }, f.label, function (v) {
+    grid.appendChild(input(T('Etichetta'), { max: 120 }, f.label, function (v) {
       f.label = v;
-      titleText.textContent = v || '(senza etichetta)';
+      titleText.textContent = v || T('(senza etichetta)');
       if (touchedName.indexOf(f) === -1 && nameInput) { f.name = uniqueName(slugify(v), f); nameInput.value = f.name; }
       sync();
     }));
     var typeOptions = Object.keys(TYPES).map(function (t) { return [t, TYPES[t].label]; });
-    grid.appendChild(input('Tipo', { options: typeOptions }, f.type, function (v) {
+    grid.appendChild(input(T('Tipo'), { options: typeOptions }, f.type, function (v) {
       f.type = v;
-      if (TYPES[v].choices && (!f.options || f.options.length === 0)) { f.options = ['Opzione 1', 'Opzione 2']; }
+      if (TYPES[v].choices && (!f.options || f.options.length === 0)) { f.options = [S('Opzione 1'), S('Opzione 2')]; }
       sync();
       render();
     }));
     if (TEXTY.indexOf(f.type) !== -1) {
-      grid.appendChild(input('Testo segnaposto', { max: 200, placeholder: 'es. Mario Rossi' }, f.placeholder, function (v) { f.placeholder = v; sync(); }));
+      grid.appendChild(input(T('Testo segnaposto'), { max: 200, placeholder: T('es. Mario Rossi') }, f.placeholder, function (v) { f.placeholder = v; sync(); }));
     }
     if (f.type !== 'hidden') {
-      grid.appendChild(input('Testo di aiuto (sotto il campo)', { max: 300 }, f.help, function (v) { f.help = v; sync(); }));
+      grid.appendChild(input(T('Testo di aiuto (sotto il campo)'), { max: 300 }, f.help, function (v) { f.help = v; sync(); }));
     }
     if (f.type !== 'textarea' && f.type !== 'hidden') {
-      grid.appendChild(input('Larghezza', { options: [['full', 'Riga intera'], ['half', 'Metà riga']] }, f.width === 'half' ? 'half' : 'full', function (v) { f.width = v; sync(); render(); }));
+      grid.appendChild(input(T('Larghezza'), { options: [['full', T('Riga intera')], ['half', T('Metà riga')]] }, f.width === 'half' ? 'half' : 'full', function (v) { f.width = v; sync(); render(); }));
     }
     if (TEXTY.indexOf(f.type) !== -1 && f.type !== 'number') {
-      grid.appendChild(input('Lunghezza massima (caratteri)', { type: 'number', placeholder: f.type === 'textarea' ? '5000' : '500' }, f.max, function (v) { f.max = v; sync(); }));
+      grid.appendChild(input(T('Lunghezza massima (caratteri)'), { type: 'number', placeholder: f.type === 'textarea' ? '5000' : '500' }, f.max, function (v) { f.max = v; sync(); }));
     }
     if (f.type === 'hidden') {
-      grid.appendChild(input('Valore inviato', { max: 500 }, f.value, function (v) { f.value = v; sync(); }, 'Un dato fisso inviato con il modulo, per esempio la pagina di provenienza.'));
+      grid.appendChild(input(T('Valore inviato'), { max: 500 }, f.value, function (v) { f.value = v; sync(); }, T('Un dato fisso inviato con il modulo, per esempio la pagina di provenienza.')));
     }
     body.appendChild(grid);
     if (TYPES[f.type].choices) {
-      body.appendChild(input('Opzioni (una per riga)', { multiline: true, rows: 4 }, (f.options || []).join('\n'), function (v) {
+      body.appendChild(input(T('Opzioni (una per riga)'), { multiline: true, rows: 4 }, (f.options || []).join('\n'), function (v) {
         f.options = v.split('\n').map(function (o) { return o.trim(); }).filter(function (o) { return o !== ''; });
         sync();
       }));
     }
     var flags = el('div', { class: 'fb-flags' });
     if (f.type !== 'hidden') {
-      flags.appendChild(check('Obbligatorio', f.required, function (v) { f.required = v; sync(); render(); }));
+      flags.appendChild(check(T('Obbligatorio'), f.required, function (v) { f.required = v; sync(); render(); }));
     }
     if (f.type === 'email') {
-      flags.appendChild(check('Rispondendo all\'email ricevuta, scrivi a questo indirizzo', f.reply_to, function (v) { f.reply_to = v; sync(); }));
+      flags.appendChild(check(T('Rispondendo all\'email ricevuta, scrivi a questo indirizzo'), f.reply_to, function (v) { f.reply_to = v; sync(); }));
     }
     body.appendChild(flags);
     var adv = el('details', { class: 'fb-advanced' });
-    adv.appendChild(el('summary', {}, 'Nome tecnico'));
-    var nameWrap = input('Nome del campo nei messaggi salvati', { max: 60 }, f.name, function (v, node) {
+    adv.appendChild(el('summary', {}, T('Nome tecnico')));
+    var nameWrap = input(T('Nome del campo nei messaggi salvati'), { max: 60 }, f.name, function (v, node) {
       f.name = v;
       if (touchedName.indexOf(f) === -1) { touchedName.push(f); }
-      node.setCustomValidity(/^[a-z][a-z0-9_-]{0,59}$/.test(v) ? '' : 'Minuscole, numeri, _ e -, inizia con una lettera.');
+      node.setCustomValidity(/^[a-z][a-z0-9_-]{0,59}$/.test(v) ? '' : T('Minuscole, numeri, _ e -, inizia con una lettera.'));
       sync();
-    }, 'Si ricava dall\'etichetta. Cambiarlo su un modulo già in uso separa i nuovi messaggi da quelli vecchi.');
+    }, T('Si ricava dall\'etichetta. Cambiarlo su un modulo già in uso separa i nuovi messaggi da quelli vecchi.'));
     nameInput = nameWrap.querySelector('input');
     adv.appendChild(nameWrap);
     body.appendChild(adv);
@@ -271,7 +292,7 @@
     button.addEventListener('click', function () {
       var type = button.getAttribute('data-add');
       var spec = TYPES[type];
-      var f = { type: type, label: spec.title, required: type === 'checkbox', options: spec.choices ? ['Opzione 1', 'Opzione 2'] : [] };
+      var f = { type: type, label: spec.title, required: type === 'checkbox', options: spec.choices ? [S('Opzione 1'), S('Opzione 2')] : [] };
       f.name = uniqueName(slugify(f.label), f);
       fields.push(f);
       open.push(f);

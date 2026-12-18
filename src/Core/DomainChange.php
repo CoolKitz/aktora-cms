@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 namespace Aktora\Core;
 
+use Aktora\I18n\PanelText;
 use Aktora\Security\PanelAddress;
 
 /**
@@ -278,22 +279,22 @@ final class DomainChange
         $to = (string)$done['to'];
         $out = [];
         if ($done['passkeys'] > 0) {
-            $out[] = 'Aggiungi una passkey per il nuovo indirizzo (Profilo → Passkey): quelle vecchie valgono solo sul vecchio dominio. Per ' . self::GRACE_DAYS . ' giorni gli amministratori entrano anche con password e verifica in due passaggi.';
+            $out[] = PanelText::t('Aggiungi una passkey per il nuovo indirizzo (Profilo → Passkey): quelle vecchie valgono solo sul vecchio dominio. Per {n} giorni gli amministratori entrano anche con password e verifica in due passaggi.', ['n' => self::GRACE_DAYS]);
         }
         if ($done['grants'] > 0 || $done['tokens'] > 0) {
-            $out[] = 'Ricollega gli assistenti AI: le connessioni e i token del vecchio indirizzo sono stati revocati. Il nuovo indirizzo MCP è ' . $to . '/mcp.';
+            $out[] = PanelText::t('Ricollega gli assistenti AI: le connessioni e i token del vecchio indirizzo sono stati revocati. Il nuovo indirizzo MCP è {url}.', ['url' => $to . '/mcp']);
         }
         if ($done['google']) {
-            $out[] = 'Nella console Google aggiungi l\'indirizzo di ritorno ' . $this->app->googleLogin()->redirectUri() . ' (quello vecchio puoi toglierlo).';
+            $out[] = PanelText::t('Nella console Google aggiungi l\'indirizzo di ritorno {url} (quello vecchio puoi toglierlo).', ['url' => $this->app->googleLogin()->redirectUri()]);
         }
         if ($done['turnstile']) {
-            $out[] = 'Nel pannello di Cloudflare Turnstile aggiungi il dominio ' . PanelAddress::hostOf($to) . ' al widget dei moduli.';
+            $out[] = PanelText::t('Nel pannello di Cloudflare Turnstile aggiungi il dominio {host} al widget dei moduli.', ['host' => PanelAddress::hostOf($to)]);
         }
         if ($done['panel'] !== null) {
-            $out[] = 'L\'indirizzo separato del pannello (' . $done['panel'] . ') è stato spento perché stava sul vecchio dominio: riattivalo da Impostazioni con un sottodominio del nuovo.';
+            $out[] = PanelText::t('L\'indirizzo separato del pannello ({url}) è stato spento perché stava sul vecchio dominio: riattivalo da Impostazioni con un sottodominio del nuovo.', ['url' => (string)$done['panel']]);
         }
-        $out[] = 'Sul vecchio hosting metti il file .htaccess qui sotto: ogni pagina del vecchio indirizzo porterà alla stessa pagina del nuovo, così link e risultati di Google non si perdono.';
-        $out[] = 'In Google Search Console aggiungi il nuovo dominio e usa «Cambio di indirizzo».';
+        $out[] = PanelText::t('Sul vecchio hosting metti il file .htaccess qui sotto: ogni pagina del vecchio indirizzo porterà alla stessa pagina del nuovo, così link e risultati di Google non si perdono.');
+        $out[] = PanelText::t('In Google Search Console aggiungi il nuovo dominio e usa «Cambio di indirizzo».');
         return $out;
     }
 

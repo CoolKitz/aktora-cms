@@ -22,6 +22,18 @@ final class Crawlers
         'search_engine' => 'Motori di ricerca',
     ];
 
+    /** A purpose in the language of the panel (PURPOSES stays the list of the purposes). */
+    public static function purposeLabel(string $purpose): string
+    {
+        return match ($purpose) {
+            'training' => \Aktora\I18n\PanelText::t('Addestramento dei modelli'),
+            'search' => \Aktora\I18n\PanelText::t('Ricerca con AI'),
+            'user' => \Aktora\I18n\PanelText::t('Richieste degli utenti'),
+            'search_engine' => \Aktora\I18n\PanelText::t('Motori di ricerca'),
+            default => $purpose,
+        };
+    }
+
     /**
      * id => [robots.txt token, owner, purpose, user-agent token or null when the token only exists in robots.txt].
      * Order matters for recognition: the first user-agent token found wins.

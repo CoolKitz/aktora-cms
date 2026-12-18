@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace Aktora\Backup;
 
+use Aktora\I18n\PanelText;
+
 /** Incremental parser for the decompressed record stream; streams file records straight to disk. */
 final class RecordParser
 {
@@ -32,7 +34,7 @@ final class RecordParser
     public function feed(string $data): void
     {
         if ($this->ended && $data !== '') {
-            throw new BackupException('Dati inattesi dopo la fine del backup.');
+            throw new BackupException(PanelText::t('Dati inattesi dopo la fine del backup.'));
         }
         $this->buf .= $data;
         while (true) {
@@ -43,7 +45,7 @@ final class RecordParser
                 $pos = strpos($this->buf, "\n");
                 if ($pos === false) {
                     if (strlen($this->buf) > ArchiveReader::maxHeader()) {
-                        throw new BackupException('Backup danneggiato (intestazione).');
+                        throw new BackupException(PanelText::t('Backup danneggiato (intestazione).'));
                     }
                     return;
                 }
@@ -57,7 +59,7 @@ final class RecordParser
                 $this->remaining -= $take;
                 if ($this->sink !== null) {
                     if (fwrite($this->sink, $part) !== $take) {
-                        throw new BackupException('Spazio su disco insufficiente per il ripristino.');
+                        throw new BackupException(PanelText::t('Spazio su disco insufficiente per il ripristino.'));
                     }
                 } else {
                     $this->memory .= $part;
@@ -79,7 +81,7 @@ final class RecordParser
     public function manifest(): array
     {
         if ($this->manifest === null) {
-            throw new BackupException('Manifest mancante.');
+            throw new BackupException(PanelText::t('Manifest mancante.'));
         }
         return $this->manifest;
     }
@@ -87,21 +89,21 @@ final class RecordParser
     private function open(string $line): void
     {
         if ($this->ended) {
-            throw new BackupException('Dati inattesi dopo la fine del backup.');
+            throw new BackupException(PanelText::t('Dati inattesi dopo la fine del backup.'));
         }
         $h = json_decode($line, true);
         if (!is_array($h) || !is_string($h['t'] ?? null) || !is_int($h['s'] ?? null) || $h['s'] < 0) {
-            throw new BackupException('Backup danneggiato (record).');
+            throw new BackupException(PanelText::t('Backup danneggiato (record).'));
         }
         if (++$this->records > ArchiveReader::maxRecords()) {
-            throw new BackupException('Backup con troppi elementi.');
+            throw new BackupException(PanelText::t('Backup con troppi elementi.'));
         }
         $this->total += $h['s'];
         if ($this->total > ArchiveReader::maxTotal()) {
-            throw new BackupException('Backup troppo grande.');
+            throw new BackupException(PanelText::t('Backup troppo grande.'));
         }
         if ($this->manifest === null && $h['t'] !== 'manifest') {
-            throw new BackupException('Backup danneggiato (manca il manifest).');
+            throw new BackupException(PanelText::t('Backup danneggiato (manca il manifest).'));
         }
         $this->header = $h;
         $this->remaining = $h['s'];
@@ -109,18 +111,18 @@ final class RecordParser
         switch ($h['t']) {
             case 'manifest':
                 if ($this->manifest !== null || $h['s'] > 1024 * 1024) {
-                    throw new BackupException('Manifest non valido.');
+                    throw new BackupException(PanelText::t('Manifest non valido.'));
                 }
                 break;
             case 'end':
                 if ($h['s'] !== 0) {
-                    throw new BackupException('Record finale non valido.');
+                    throw new BackupException(PanelText::t('Record finale non valido.'));
                 }
                 break;
             case 'table':
                 $name = (string)($h['n'] ?? '');
                 if (preg_match('/^[a-z_][a-z0-9_]{0,63}$/', $name) !== 1 || $h['s'] > 64 * 1024 * 1024) {
-                    throw new BackupException('Tabella non valida nel backup.');
+                    throw new BackupException(PanelText::t('Tabella non valida nel backup.'));
                 }
                 $n = $this->tableChunks[$name] = ($this->tableChunks[$name] ?? 0) + 1;
                 $this->sink = $this->openSink('tables/' . $name . '.' . str_pad((string)$n, 6, '0', STR_PAD_LEFT) . '.json');
@@ -128,12 +130,12 @@ final class RecordParser
             case 'file':
                 $path = (string)($h['p'] ?? '');
                 if (!self::isSafePath($path)) {
-                    throw new BackupException('Percorso non sicuro nel backup: ' . mb_substr($path, 0, 100));
+                    throw new BackupException(PanelText::t('Percorso non sicuro nel backup: {path}', ['path' => mb_substr($path, 0, 100)]));
                 }
                 $this->sink = $this->openSink('files/' . $path);
                 break;
             default:
-                throw new BackupException('Tipo di record sconosciuto.');
+                throw new BackupException(PanelText::t('Tipo di record sconosciuto.'));
         }
     }
 
@@ -147,7 +149,7 @@ final class RecordParser
         if ($h['t'] === 'manifest') {
             $m = json_decode($this->memory, true);
             if (!is_array($m) || ($m['format'] ?? null) !== 1) {
-                throw new BackupException('Versione del backup non supportata.');
+                throw new BackupException(PanelText::t('Versione del backup non supportata.'));
             }
             $this->manifest = $m;
         } elseif ($h['t'] === 'end') {
@@ -163,11 +165,11 @@ final class RecordParser
         $target = $this->dir . '/' . $relative;
         $parent = dirname($target);
         if (!is_dir($parent) && !@mkdir($parent, 0750, true)) {
-            throw new BackupException('Impossibile creare la cartella di ripristino.');
+            throw new BackupException(PanelText::t('Impossibile creare la cartella di ripristino.'));
         }
         $fh = @fopen($target, 'xb');
         if ($fh === false) {
-            throw new BackupException('File duplicato o non scrivibile nel backup.');
+            throw new BackupException(PanelText::t('File duplicato o non scrivibile nel backup.'));
         }
         return $fh;
     }
