@@ -348,6 +348,11 @@ final class PluginScanner
             return;
         }
         $wraps = $tokens[$nx] === '(' || (is_array($tokens[$nx]) && $tokens[$nx][0] === T_DOUBLE_COLON);
+        if ($wraps && $prevId === '$') {
+            // $$f(...): the name is a variable variable, the wrapper cannot go around it (same as ${...}()).
+            $this->block((int)$tokens[$i][2], 'dynamic-call', PanelText::t('Chiamata tramite variabile variabile ($$f()) non supportata: usa call_user_func($f).'));
+            return;
+        }
         if ($wraps && $prevId === T_CURLY_OPEN) {
             // "{$f()}" cannot be rewritten inside string interpolation.
             $this->block((int)$tokens[$i][2], 'interpolated-call', PanelText::t('Chiamata dinamica dentro una stringa interpolata non supportata.'));

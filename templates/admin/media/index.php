@@ -124,9 +124,9 @@ $folderOptions = static function (?int $selected) use ($tree, $e, $t): string {
           <details><summary><?= $e(count($uses) === 1 ? $t('1 punto') : $t('{n} punti', ['n' => count($uses)])) ?></summary>
             <ul><?php foreach ($uses as $u): ?><li><a href="<?= $e($url($u['url'])) ?>"><?= $e($u['label']) ?></a></li><?php endforeach; ?></ul>
           </details><?php endif; ?></td>
-        <?php $locked = $uses !== [] && !$can('publish_pages'); ?>
+        <?php $locked = ($uses !== [] || $m['visibility'] !== 'public') && !$can('publish_pages'); ?>
         <td>
-          <?php if ($locked): ?><span class="badge <?= $m['visibility'] === 'public' ? 'badge-ok' : 'badge-warn' ?>" title="<?= $e($t('Usato nel sito: lo cambia chi può pubblicare')) ?>"><?= $e($m['visibility'] === 'public' ? $t('pubblico') : $t('privato')) ?></span>
+          <?php if ($locked): ?><span class="badge <?= $m['visibility'] === 'public' ? 'badge-ok' : 'badge-warn' ?>" title="<?= $e($uses !== [] ? $t('Usato nel sito: lo cambia chi può pubblicare') : $t('Lo rende pubblico chi può pubblicare')) ?>"><?= $e($m['visibility'] === 'public' ? $t('pubblico') : $t('privato')) ?></span>
           <?php else: ?>
           <form method="post" action="<?= $e($url('/admin/media/' . $m['id'] . '/visibility')) ?>">
             <input type="hidden" name="_token" value="<?= $e($csrf) ?>"><input type="hidden" name="from" value="<?= $e($from) ?>">

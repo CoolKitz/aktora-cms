@@ -143,7 +143,8 @@ declare(strict_types=1);
             $deny(401, 'hub');
             return;
         }
-        // Each signed request once: the nonces of the last ten minutes are kept.
+        // Each signed request once: a nonce is kept for ten minutes and one second, longer than a signature can
+        // stay valid (first use at t-300, last at t+300: kept until t+301, so the boundary second cannot replay).
         $fresh = $update('hub-nonces.json', static function (array $all) use ($nonce): array {
             $now = time();
             $all = array_filter($all, static fn(mixed $until): bool => is_int($until) && $until > $now);
@@ -155,7 +156,7 @@ declare(strict_types=1);
                 asort($all);
                 $all = array_slice($all, count($all) - 19999, null, true);
             }
-            $all[$nonce] = $now + 600;
+            $all[$nonce] = $now + 601;
             return [$all, true];
         }, false, true);
         if ($fresh !== true) {

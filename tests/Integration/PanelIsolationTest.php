@@ -23,10 +23,15 @@ final class PanelIsolationTest extends AppTestCase
         $this->app->pages()->create(['slug' => 'chi-siamo', 'title' => 'Chi siamo', 'status' => 'published', 'html' => '<p>chi</p>', 'css' => '', 'js' => '', 'head' => ''], null);
     }
 
-    /** @param array<string,string> $headers @param array<string,mixed> $post */
+    /**
+     * A request to one of the two https addresses. The test requests are plain http: the forwarded header stands
+     * for the https the browser used, so the panel's address does not send them to https (tested on its own in
+     * AttackGlobalProductionTest).
+     * @param array<string,string> $headers @param array<string,mixed> $post
+     */
     private function on(string $host, string $method, string $path, array $headers = [], array $post = []): Response
     {
-        return $this->request($method, $path, $post, ['Host' => $host] + $headers);
+        return $this->request($method, $path, $post, ['Host' => $host, 'X-Forwarded-Proto' => 'https'] + $headers);
     }
 
     public function testScriptsOfPublicPagesCannotUseThePanel(): void

@@ -22,7 +22,8 @@ final class PageRenderer
      * @param list<array{lang:string, url:string}> $alternates hreflang links (including the page itself)
      * @param array<string, array{html:string, css:string, js:string}> $snippets what the markers in $page['html']
      *        point to: `<!--snippet:key-->` looks up "key", `<!--form:slug-->` looks up "form:slug" (see
-     *        Composer::fragmentsFor). Markers inside a fragment are left as literal text (one level only: no
+     *        Composer::fragmentsFor). Markers inside a fragment, inside an attribute value or inside raw text (style, textarea…) are
+     *        left as literal text, and a fragment whose HTML is left open at its end is not inserted (one level only: no
      *        recursion, so no cycles are possible)
      * @param list<array{key:string, html:string}> $seoTags canonical, Open Graph, Twitter and JSON-LD (see Seo::tags)
      */
@@ -200,6 +201,14 @@ final class PageRenderer
         if (preg_match_all('/<!--\s*(snippet|form|elenco)\s*:\s*([a-z0-9][a-z0-9\-\/]{0,119})(?:\s+(\d{1,3}|tutti))?\s*-->/i', $html, $matches, PREG_OFFSET_CAPTURE) === 0) {
             return [$html, '', ''];
         }
+        // Only a marker that is a real comment in plain text is replaced: inside an attribute value or a raw-text
+        // element (style, textarea…) a fragment would be read as part of it, not as the HTML that was checked.
+        $comments = [];
+        foreach (HtmlScan::walk($html) as $t) {
+            if ($t['type'] === 'comment') {
+                $comments[$t['offset']] = $t['length'];
+            }
+        }
         $usedCss = [];
         $usedJs = [];
         $spent = 0;
@@ -208,6 +217,10 @@ final class PageRenderer
         foreach ($matches[0] as $i => [$full, $offset]) {
             $out .= substr($html, $cursor, $offset - $cursor);
             $cursor = $offset + strlen($full);
+            if (($comments[$offset] ?? -1) !== strlen($full)) {
+                $out .= $full;
+                continue;
+            }
             $kind = strtolower($matches[1][$i][0]);
             $isForm = $kind === 'form';
             $name = strtolower($matches[2][$i][0]);
@@ -228,6 +241,12 @@ final class PageRenderer
             $spent += strlen($snippet['html']);
             if ($spent > self::MAX_SNIPPET_EXPANSION) {
                 $out .= '<!-- troppi frammenti inclusi: pagina troppo grande -->';
+                continue;
+            }
+            if (HtmlScan::openAtEnd($snippet['html']) !== null) {
+                // Left open at its end (a tag, an attribute, a comment…): the page after it would be read as part
+                // of it, so text that was checked as text could become an attribute or a tag.
+                $out .= '<!-- ' . ($isForm ? 'modulo' : 'frammento') . ' "' . $name . '" non inserito: il suo HTML resta aperto alla fine -->';
                 continue;
             }
             if ($snippet['css'] !== '') {

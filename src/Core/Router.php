@@ -27,7 +27,10 @@ final class Router
         }, $pattern);
         $this->routes[] = [
             'method' => strtoupper($method),
-            'regex' => '#^' . $regex . '$#u',
+            // D: "$" is the very end. Without it "$" also matches before a final newline, so "/admin%0A" opened the
+            // dashboard while every check that reads the path whole (isolationGuard, "/install" once installed) saw
+            // another address.
+            'regex' => '#^' . $regex . '$#uD',
             'params' => $params,
             'handler' => $handler,
             'auth' => $opts['auth'] ?? false,

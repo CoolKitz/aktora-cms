@@ -94,7 +94,7 @@ use Aktora\Users\UserRepository;
 
 final class App
 {
-    public const VERSION = '0.60.0';
+    public const VERSION = '0.61.0';
 
     /** What a user who must add a passkey may still reach: the page that adds it, the password confirmation, exit. */
     private const PASSKEY_FREE_PATHS = ['/admin/passkey/setup', '/admin/passkey/options', '/admin/passkey', '/admin/logout',
@@ -138,8 +138,10 @@ final class App
             return $browser === '' || str_starts_with($browser, 'it') ? 'it' : 'en';
         }
         try {
-            // The AI assistant (MCP) speaks the site's language, whoever's token it uses.
-            if ($this->request?->path === '/mcp') {
+            // The AI assistant (MCP) speaks the site's language, whoever's token it uses. Without the session cookie
+            // nobody is signed in: asking auth() would open a session for every visitor of the public site.
+            $request = $this->request;
+            if ($request === null || $request->path === '/mcp' || (!$this->testSession && !isset($request->cookies[$this->sessionCookieName()]))) {
                 return self::panelLanguageOf(null, $this->settings());
             }
             return self::panelLanguageOf($this->auth()->user(), $this->settings());
@@ -198,6 +200,17 @@ final class App
     public function config(): array
     {
         return $this->config;
+    }
+
+    /**
+     * The cache-busting token of the panel's own files (?v=…): it changes with every version, so a new release is
+     * downloaded at once, without telling the version to whoever opens the sign-in page. Keyed with app_key (the
+     * folder before installation), so it cannot be matched against the list of releases.
+     */
+    public function assetVersion(): string
+    {
+        $key = (string)($this->config['app_key'] ?? '');
+        return substr(hash_hmac('sha256', 'assets|' . self::VERSION, $key !== '' ? $key : $this->rootDir()), 0, 12);
     }
 
     public function rootDir(): string
@@ -1169,8 +1182,13 @@ final class App
         // A script's request: fetch()/XHR in any mode (even "no-cors": same-origin answers stay readable) has
         // destination "empty"; cors/same-origin modes come only from scripts too.
         if ($isPanel && self::scriptRequest($request)) {
-            $referer = (string)$request->header('referer');
-            $fromPanel = PanelAddress::isPanelPath((string)parse_url($referer, PHP_URL_PATH));
+            // The referrer's path carries the folder of a site installed in a subfolder ("/sito/admin/…"): the panel's
+            // own scripts are recognised after it, and a page outside the folder (another application on the same
+            // host) never counts as the panel.
+            $refPath = (string)parse_url((string)$request->header('referer'), PHP_URL_PATH);
+            $base = $request->basePath;
+            $fromPanel = ($base === '' || str_starts_with($refPath, $base . '/'))
+                && PanelAddress::isPanelPath($base === '' ? $refPath : substr($refPath, strlen($base)));
             if ($request->isMethodSafe() || !$fromPanel) {
                 $this->logger()->warning('Panel request from a script refused', ['path' => mb_substr($request->path, 0, 191), 'method' => $request->method]);
                 return Response::text('Richiesta al pannello non consentita da uno script.', 403);
@@ -1181,6 +1199,17 @@ final class App
         }
         $query = $request->query !== [] ? '?' . http_build_query($request->query, '', '&', PHP_QUERY_RFC3986) : '';
         if ($panel->onPanelHost($request)) {
+            // The panel's own address is https (only a local one may be http): a plain http request is sent there,
+            // so the sign-in form and the session never travel in clear. A proxy that already speaks https to the
+            // browser (X-Forwarded-Proto, CF-Visitor) without being declared in config.php is left alone: the
+            // redirect would come back to it as http again, forever.
+            if (!$request->secure && str_starts_with($panel->url(), 'https://')
+                && strtolower((string)$request->header('x-forwarded-proto')) !== 'https'
+                && !str_contains((string)$request->header('cf-visitor'), 'https')) {
+                return $request->isMethodSafe()
+                    ? Response::redirect($panel->url() . $request->path . $query, 301)
+                    : $this->errorResponse(403, \Aktora\I18n\PanelText::t('Il pannello è su {url}.', ['url' => $panel->url()]));
+            }
             if ($isPanel || PanelAddress::isSharedPath($request->path)) {
                 return null;
             }
@@ -1564,7 +1593,7 @@ final class App
      */
     public static function publicReturnPath(string $path): ?string
     {
-        if (strlen($path) > 500 || preg_match('#^/(?!/)[A-Za-z0-9._~\-/]*(\?[A-Za-z0-9._~\-=&%+]*)?$#', $path) !== 1
+        if (strlen($path) > 500 || preg_match('#^/(?!/)[A-Za-z0-9._~\-/]*(\?[A-Za-z0-9._~\-=&%+]*)?$#D', $path) !== 1
             || str_contains($path, '//') || str_contains($path, '/.') || $path === '/admin' || str_starts_with($path, '/admin/') || str_starts_with($path, '/admin?')) {
             return null;
         }
@@ -1644,6 +1673,9 @@ final class App
         $request = Request::fromGlobals($_SERVER, $_GET, $_POST, $_COOKIE, $_FILES, $this->config);
         register_shutdown_function(fn() => $this->afterFatal($request));
         $response = $this->handle($request);
+        if (($this->services['session'] ?? null) instanceof SessionManager) {
+            $this->services['session']->commit();
+        }
         // Known before answering, so that the visitor never waits for it (see mustCloseConnection).
         try {
             $this->updateDue = $this->isInstalled() && $this->autoUpdater()->due();
@@ -1718,8 +1750,8 @@ final class App
         if (!$this->isInstalled() || (!$admin && $this->deferred === [] && !$tick)) {
             return;
         }
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_write_close();
+        if (($this->services['session'] ?? null) instanceof SessionManager) {
+            $this->services['session']->commit();
         }
         if (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();

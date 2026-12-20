@@ -426,6 +426,10 @@ final class MediaController extends BaseController
         if (($refused = $this->refuseUsed([$id])) !== null) {
             return $refused;
         }
+        // Making a private file public puts it on the site's address for anyone: that is publishing.
+        if ($m['visibility'] !== 'public' && !$this->app->auth()->can('publish_pages')) {
+            return $this->app->errorResponse(403, PanelText::t('Un file privato lo rendono pubblico solo le persone che possono pubblicare.'));
+        }
         $new = $m['visibility'] === 'public' ? 'private' : 'public';
         $this->app->mediaRepo()->setVisibility($id, $new);
         $this->audit($request, 'media.visibility', 'media', (string)$id, ['visibility' => $new]);

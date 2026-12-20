@@ -43,7 +43,7 @@ final class FormSubmitController extends BaseController
         if ((int)$form['turnstile'] === 1) {
             $secret = $this->app->turnstileSecret();
             $token = $request->postString('cf-turnstile-response');
-            if ($secret === '' || !$this->app->turnstile()->verify($secret, $token)) {
+            if ($secret === '' || !$this->app->turnstile()->verify($secret, $token, '', $this->turnstileHosts())) {
                 $reason = $secret === '' ? 'no-secret' : $this->app->turnstile()->lastError();
                 $this->app->logger()->warning('Turnstile refused', ['where' => 'form ' . (string)$form['slug'], 'reason' => $reason]);
                 $this->auditVisitor($request, 'form.turnstile_failed', (string)$form['id'], ['configured' => $secret !== '', 'reason' => $reason]);
@@ -192,16 +192,59 @@ final class FormSubmitController extends BaseController
         return $page !== null ? $languages->forPage((string)$page['lang']) : $languages->main();
     }
 
-    /** Requests must come from the site itself (Origin/Referer) to keep third-party pages from posting into our forms. */
+    /**
+     * Requests must come from the site itself (Origin/Referer) to keep third-party pages from posting into our forms:
+     * the same scheme, host and port as the site's address, or as the address this request came to (with the
+     * site's scheme). Another port or plain http on the same host is another origin.
+     */
     private function sameSite(Request $request): bool
     {
         $source = $request->header('origin') ?? $request->header('referer');
         if ($source === null || $source === 'null') {
             return false;
         }
-        $host = parse_url($source, PHP_URL_HOST);
-        $expected = strtolower(explode(':', $request->header('host') ?? $request->host)[0]);
-        return is_string($host) && strtolower($host) === $expected;
+        $from = self::origin($source);
+        if ($from === null) {
+            return false;
+        }
+        $site = self::origin($this->app->settings()->get('site_url', ''));
+        $scheme = $site !== null ? $site[0] : ($request->secure ? 'https' : 'http');
+        $allowed = [self::origin($scheme . '://' . ($request->header('host') ?? $request->host)), $site];
+        return in_array($from, $allowed, true);
+    }
+
+    /** @return array{0:string, 1:string, 2:int}|null scheme, host, port (the default one when not written) */
+    private static function origin(string $url): ?array
+    {
+        $p = parse_url($url);
+        if (!is_array($p) || !isset($p['scheme'], $p['host'])) {
+            return null;
+        }
+        $scheme = strtolower($p['scheme']);
+        if ($scheme !== 'http' && $scheme !== 'https') {
+            return null;
+        }
+        return [$scheme, rtrim(strtolower($p['host']), '.'), $p['port'] ?? ($scheme === 'https' ? 443 : 80)];
+    }
+
+    /**
+     * The host names a Turnstile check of a public form may have been solved on: the site's own (and its www twin)
+     * and the panel's, when it has an address of its own.
+     * @return list<string>
+     */
+    private function turnstileHosts(): array
+    {
+        $hosts = [];
+        $site = self::origin($this->app->settings()->get('site_url', ''));
+        if ($site !== null) {
+            $hosts[] = $site[1];
+            $hosts[] = str_starts_with($site[1], 'www.') ? substr($site[1], 4) : 'www.' . $site[1];
+        }
+        $panel = $this->app->panelAddress();
+        if ($panel->active() && $panel->host() !== '') {
+            $hosts[] = $panel->host();
+        }
+        return $hosts;
     }
 
     /**

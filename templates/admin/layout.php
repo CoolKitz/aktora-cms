@@ -60,16 +60,16 @@ $themeColor = ['light' => '#F5F2FE', 'dark' => '#12102A'];
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title><?= $e($title) ?> · <?= htmlspecialchars(\Aktora\Core\Brand::NAME) ?></title>
-<link rel="icon" href="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/favicon.svg?v=' . ($version ?? ''))) ?>" type="image/svg+xml">
-<link rel="icon" href="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/favicon.ico?v=' . ($version ?? ''))) ?>" sizes="48x48">
-<link rel="apple-touch-icon" href="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/apple-touch-icon-180.png?v=' . ($version ?? ''))) ?>">
+<link rel="icon" href="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/favicon.svg?v=' . ($assetVersion ?? ''))) ?>" type="image/svg+xml">
+<link rel="icon" href="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/favicon.ico?v=' . ($assetVersion ?? ''))) ?>" sizes="48x48">
+<link rel="apple-touch-icon" href="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/apple-touch-icon-180.png?v=' . ($assetVersion ?? ''))) ?>">
 <?php if ($panel['appearance'] === 'auto'): ?>
 <meta name="theme-color" content="<?= $themeColor['light'] ?>" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="<?= $themeColor['dark'] ?>" media="(prefers-color-scheme: dark)">
 <?php else: ?>
 <meta name="theme-color" content="<?= $themeColor[$panel['appearance'] === 'dark' ? 'dark' : 'light'] ?>">
 <?php endif; ?>
-<link rel="stylesheet" href="<?= $e($url('/assets/admin.css?v=' . ($version ?? ''))) ?>">
+<link rel="stylesheet" href="<?= $e($url('/assets/admin.css?v=' . ($assetVersion ?? ''))) ?>">
 </head>
 <body class="<?= $plain ? 'plain' : ($bare ? 'bare' : 'shell') ?>">
 <?php if ($plain): ?>
@@ -77,10 +77,10 @@ $themeColor = ['light' => '#F5F2FE', 'dark' => '#12102A'];
 <?php elseif ($bare): ?>
 <main class="auth-wrap">
   <?php if (!empty($mascot)): ?><div class="auth-stack">
-  <div class="auth-mascot" aria-hidden="true"><img class="mascot-open" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/mascot-open.webp?v=' . ($version ?? ''))) ?>" alt="" width="176" height="146"><img class="mascot-shy" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/mascot-shy.webp?v=' . ($version ?? ''))) ?>" alt="" width="176" height="146"></div>
+  <div class="auth-mascot" aria-hidden="true"><img class="mascot-open" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/mascot-open.webp?v=' . ($assetVersion ?? ''))) ?>" alt="" width="176" height="146"><img class="mascot-shy" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/mascot-shy.webp?v=' . ($assetVersion ?? ''))) ?>" alt="" width="176" height="146"></div>
   <?php endif; ?>
   <div class="auth-card">
-    <div class="brand"><img class="logo-on-light" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/aktora-logo.svg?v=' . ($version ?? ''))) ?>" alt="<?= htmlspecialchars(\Aktora\Core\Brand::NAME) ?>" width="203" height="46"><img class="logo-on-dark" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/aktora-logo-dark.svg?v=' . ($version ?? ''))) ?>" alt="<?= htmlspecialchars(\Aktora\Core\Brand::NAME) ?>" width="203" height="46"></div>
+    <div class="brand"><img class="logo-on-light" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/aktora-logo.svg?v=' . ($assetVersion ?? ''))) ?>" alt="<?= htmlspecialchars(\Aktora\Core\Brand::NAME) ?>" width="203" height="46"><img class="logo-on-dark" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/aktora-logo-dark.svg?v=' . ($assetVersion ?? ''))) ?>" alt="<?= htmlspecialchars(\Aktora\Core\Brand::NAME) ?>" width="203" height="46"></div>
     <?php foreach ($flashes as $f): ?><div class="flash flash-<?= $e($f['type']) ?>"><?= $e($f['message']) ?></div><?php endforeach; ?>
     <?= $content ?>
   </div>
@@ -88,7 +88,7 @@ $themeColor = ['light' => '#F5F2FE', 'dark' => '#12102A'];
 </main>
 <?php else: ?>
 <aside class="sidebar">
-  <a class="brand" href="<?= $e($url('/admin')) ?>" aria-label="<?= htmlspecialchars(\Aktora\Core\Brand::NAME) ?>, <?= $e($t('dashboard')) ?>"><img class="logo-on-light" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/aktora-logo.svg?v=' . ($version ?? ''))) ?>" alt="" width="132" height="30"><img class="logo-on-dark" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/aktora-logo-dark.svg?v=' . ($version ?? ''))) ?>" alt="" width="132" height="30"></a>
+  <a class="brand" href="<?= $e($url('/admin')) ?>" aria-label="<?= htmlspecialchars(\Aktora\Core\Brand::NAME) ?>, <?= $e($t('dashboard')) ?>"><img class="logo-on-light" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/aktora-logo.svg?v=' . ($assetVersion ?? ''))) ?>" alt="" width="132" height="30"><img class="logo-on-dark" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/aktora-logo-dark.svg?v=' . ($assetVersion ?? ''))) ?>" alt="" width="132" height="30"></a>
   <button type="button" class="nav-toggle<?= $todo !== [] ? ' has-todo' : '' ?>" aria-expanded="false" aria-controls="panel-nav"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><?= $e($t('Menu')) ?><?php if ($todo !== []): ?><span class="todo-dot" aria-hidden="true"></span><?php endif; ?></button>
   <nav id="panel-nav" aria-label="<?= $e($t('Menu del pannello')) ?>">
     <?php foreach ($navGroups as [$groupTitle, $items]):
@@ -125,8 +125,8 @@ $themeColor = ['light' => '#F5F2FE', 'dark' => '#12102A'];
 <?php endif; ?>
 <?php if (!empty($restoreForm)): ?><script type="application/json" id="aktora-restore"><?= \Aktora\Core\View::jsonScript((string)json_encode(['action' => $restoreForm['action'], 'fields' => json_decode($restoreForm['fields'], true), 'auto' => !empty($restoreForm['auto'])])) ?></script><?php endif; ?>
 <?php $scriptTexts = \Aktora\I18n\PanelText::scriptTexts(); if ($scriptTexts !== []): ?><script type="application/json" id="aktora-text"><?= \Aktora\Core\View::jsonScript((string)json_encode($scriptTexts, JSON_UNESCAPED_UNICODE)) ?></script><?php endif; ?>
-<script nonce="<?= $e($nonce) ?>" src="<?= $e($url('/assets/admin.js?v=' . ($version ?? ''))) ?>"></script>
-<?php if (!empty($codeEditor)): ?><script nonce="<?= $e($nonce) ?>" src="<?= $e($url('/assets/editor.js?v=' . $version)) ?>"></script><?php endif; ?>
-<?php if (!empty($formBuilder)): ?><script nonce="<?= $e($nonce) ?>" src="<?= $e($url('/assets/form-builder.js?v=' . $version)) ?>"></script><?php endif; ?>
+<script nonce="<?= $e($nonce) ?>" src="<?= $e($url('/assets/admin.js?v=' . ($assetVersion ?? ''))) ?>"></script>
+<?php if (!empty($codeEditor)): ?><script nonce="<?= $e($nonce) ?>" src="<?= $e($url('/assets/editor.js?v=' . ($assetVersion ?? ''))) ?>"></script><?php endif; ?>
+<?php if (!empty($formBuilder)): ?><script nonce="<?= $e($nonce) ?>" src="<?= $e($url('/assets/form-builder.js?v=' . ($assetVersion ?? ''))) ?>"></script><?php endif; ?>
 </body>
 </html>

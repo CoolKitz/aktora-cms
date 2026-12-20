@@ -175,8 +175,11 @@ final class UsersController extends BaseController
         if ($this->app->users()->find($id) === null) {
             return $this->notFound();
         }
+        // Who acted is read first: an administrator resetting their own two-factor authentication is no longer
+        // signed in once it is gone (their role requires it), and the record would have no author.
+        $actor = $this->currentUserId();
         $this->app->auth()->resetTotp($id);
-        $this->audit($request, 'user.2fa_reset', 'user', (string)$id);
+        $this->app->audit()->record($actor, 'user.2fa_reset', 'user', (string)$id, $request->ip, $request->userAgent());
         $this->flash('success', PanelText::t('2FA azzerata: l\'utente dovrà riconfigurarla al prossimo accesso.'));
         return $this->redirect('/admin/users/' . $id . '/edit');
     }

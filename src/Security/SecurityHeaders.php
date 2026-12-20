@@ -54,6 +54,12 @@ final class SecurityHeaders
         }
         $r->withHeader('Cache-Control', 'no-store, max-age=0');
         $r->withHeader('Pragma', 'no-cache');
+        // Nothing of the panel is meant to be embedded by another origin (an <img>/<script> of another site, or a
+        // sandboxed preview, whose origin is opaque). Not on the site: its media may be shown by other sites, and
+        // the previews load them from their opaque origin.
+        if ($r->header('Cross-Origin-Resource-Policy') === null) {
+            $r->withHeader('Cross-Origin-Resource-Policy', 'same-origin');
+        }
         return self::applyCommon($r, $secure);
     }
 

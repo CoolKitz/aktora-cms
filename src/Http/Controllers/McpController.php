@@ -21,6 +21,12 @@ final class McpController extends BaseController
     private const AUTH_FAILURES = 20;
     private const AUTH_WINDOW = 900;
     private const CALLS_PER_MINUTE = 120;
+    /**
+     * Past SMALL_BODY a legitimate message is a few long strings (a file in base64, a page's code), never many values:
+     * json_decode spends tens of bytes on each value, so 9 MB of numbers would need more than 128 MB of memory.
+     */
+    private const SMALL_BODY = 1024 * 1024;
+    private const MAX_VALUES = 10_000;
 
     /** @param array<string,string> $params */
     public function handle(Request $request, array $params): Response
@@ -77,7 +83,7 @@ final class McpController extends BaseController
             return self::error(415, 'Il corpo deve essere JSON (Content-Type: application/json).');
         }
         $body = $request->rawBody($this->maxBodyBytes());
-        if ($body === null) {
+        if ($body === null || (strlen($body) > self::SMALL_BODY && self::tooManyValues($body))) {
             return self::error(413, 'Richiesta troppo grande.');
         }
         $this->app->tokens()->touch($tokenId, $request->ip, $token['last_used_at'] !== null ? (string)$token['last_used_at'] : null);
@@ -134,6 +140,45 @@ final class McpController extends BaseController
         $port = parse_url($origin, PHP_URL_PORT);
         $expected = $request->header('host', '') ?? '';
         return is_string($host) && strcasecmp($host . ($port !== null && $port !== false ? ':' . $port : ''), $expected) === 0;
+    }
+
+    /**
+     * Whether the JSON holds more than MAX_VALUES values, counted cheaply before decoding: the separators outside
+     * strings plus the strings themselves. Stops as soon as the limit is passed.
+     */
+    private static function tooManyValues(string $body): bool
+    {
+        $values = 0;
+        $pos = 0;
+        $len = strlen($body);
+        while ($pos < $len) {
+            $quote = strpos($body, '"', $pos);
+            $end = $quote === false ? $len : $quote;
+            foreach ([',', '[', '{'] as $c) {
+                $values += substr_count($body, $c, $pos, $end - $pos);
+            }
+            if ($values > self::MAX_VALUES) {
+                return true;
+            }
+            if ($quote === false) {
+                return false;
+            }
+            // Skip the string: it ends at the first quote not escaped by an odd run of backslashes.
+            $pos = $quote + 1;
+            do {
+                $close = strpos($body, '"', $pos);
+                if ($close === false) {
+                    return false; // broken JSON: json_decode reports it
+                }
+                $slashes = 0;
+                while ($close - 1 - $slashes >= $pos && $body[$close - 1 - $slashes] === '\\') {
+                    $slashes++;
+                }
+                $pos = $close + 1;
+            } while ($slashes % 2 === 1);
+            $values++;
+        }
+        return $values > self::MAX_VALUES;
     }
 
     /** Enough for the largest MCP upload in base64, and for a page with all four code fields full. */

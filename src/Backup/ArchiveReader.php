@@ -18,6 +18,9 @@ final class ArchiveReader
     private const MAX_HEADER = 8192;
     private const MAX_TOTAL = 4 * 1024 * 1024 * 1024;
     private const MAX_RECORDS = 200000;
+    /** Compressed bytes inflated per call, and the most one call may give back (deflate's limit is ~1032:1). */
+    private const INFLATE_SLICE = 4096;
+    private const MAX_INFLATED_SLICE = 4096 * 1040;
 
     public static function mode(string $path): ?int
     {
@@ -99,11 +102,18 @@ final class ArchiveReader
                     $final = $tag === SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL;
                 }
                 $first = false;
-                $plain = inflate_add($inflate, $chunk, $final ? ZLIB_FINISH : ZLIB_SYNC_FLUSH);
-                if ($plain === false) {
-                    throw new BackupException(PanelText::t('Backup danneggiato (decompressione).'));
+                // Inflated a slice at a time: deflate expands at most ~1032:1, so one call never yields more than a
+                // few MB, whatever the chunk holds (a 1 MB "bomb" chunk would otherwise expand to 1 GB in memory).
+                // The parser's own limits (record sizes, MAX_TOTAL, MAX_RECORDS) bound the total.
+                $size = strlen($chunk);
+                for ($off = 0; $off < $size || ($off === 0 && $final); $off += self::INFLATE_SLICE) {
+                    $last = $off + self::INFLATE_SLICE >= $size;
+                    $plain = inflate_add($inflate, substr($chunk, $off, self::INFLATE_SLICE), $final && $last ? ZLIB_FINISH : ZLIB_SYNC_FLUSH);
+                    if ($plain === false || strlen($plain) > self::MAX_INFLATED_SLICE) {
+                        throw new BackupException(PanelText::t('Backup danneggiato (decompressione).'));
+                    }
+                    $parser->feed($plain);
                 }
-                $parser->feed($plain);
                 if ($final) {
                     break;
                 }

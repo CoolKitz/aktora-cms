@@ -239,7 +239,7 @@ final class SchedulingTest extends AppTestCase
         $this->assertFalse($s['error'], $s['text']);
         $this->assertStringContainsString('andrà online il', $s['data']['message']);
         $this->assertStringEndsWith(':00', (string)$s['data']['publish_at']);
-        $this->assertNotNull($this->call($publisher, 'list_pages')['data'][0]['publish_at']);
+        $this->assertNotNull($this->call($publisher, 'list_pages')['data']['items'][0]['publish_at']);
 
         // Scheduled: a direct edit would go online unapproved, so it becomes a proposal.
         $u = $this->call($writer, 'update_page', ['id' => $id, 'html' => '<p>saldi v2</p>']);

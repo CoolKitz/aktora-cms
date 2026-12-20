@@ -45,7 +45,8 @@ final class OAuthServer
      */
     public function redirectAllowed(string $uri): bool
     {
-        if (strlen($uri) > 500 || preg_match('/[\x00-\x20\x7F"<>\\\\^`{|}]/', $uri) === 1) {
+        // Printable ASCII only: a non-ASCII character (U+2028 in a loopback path…) is never part of a real callback.
+        if (strlen($uri) > 500 || preg_match('/[^\x21-\x7E]|["<>\\\\^`{|}]/', $uri) === 1) {
             return false;
         }
         $p = parse_url($uri);
@@ -98,8 +99,7 @@ final class OAuthServer
     /** @return array<string,mixed>|null */
     public function client(string $clientId): ?array
     {
-        // aegc_: clients registered before 0.57. TODO(rimozione 0.58.0).
-        if (preg_match('/^(?:aktc|aegc)_[a-f0-9]{32}$/', $clientId) !== 1) {
+        if (preg_match('/^aktc_[a-f0-9]{32}$/', $clientId) !== 1) {
             return null;
         }
         $row = $this->db->fetch('SELECT * FROM {oauth_clients} WHERE client_id = ?', [$clientId]);
@@ -255,8 +255,7 @@ final class OAuthServer
     /** @return array<string,mixed> */
     public function refresh(string $refreshToken, string $clientId, ?string $resource, ?string $scope): array
     {
-        // aegr_: refresh tokens issued before 0.57. TODO(rimozione 0.58.0).
-        if (preg_match('/^(?:aktr|aegr)_[a-f0-9]{64}$/', $refreshToken) !== 1) {
+        if (preg_match('/^aktr_[a-f0-9]{64}$/', $refreshToken) !== 1) {
             return self::err('invalid_grant', 'Refresh token non valido.');
         }
         $row = $this->db->fetch('SELECT * FROM {oauth_refresh_tokens} WHERE token_hash = ?', [hash('sha256', $refreshToken)]);
@@ -387,9 +386,9 @@ final class OAuthServer
     public function revokeToken(string $token, string $clientId): void
     {
         $grantId = null;
-        if (str_starts_with($token, 'aktr_') || str_starts_with($token, 'aegr_')) {
+        if (str_starts_with($token, 'aktr_')) {
             $grantId = $this->db->value('SELECT grant_id FROM {oauth_refresh_tokens} WHERE token_hash = ?', [hash('sha256', $token)]);
-        } elseif (str_starts_with($token, TokenRepository::PREFIX) || str_starts_with($token, TokenRepository::LEGACY_PREFIX)) {
+        } elseif (str_starts_with($token, TokenRepository::PREFIX)) {
             $grantId = $this->db->value('SELECT grant_id FROM {api_tokens} WHERE token_hash = ? AND grant_id IS NOT NULL', [hash('sha256', $token)]);
         }
         if ($grantId === null) {

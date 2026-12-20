@@ -39,6 +39,9 @@ final class DashboardController extends BaseController
             'pluginAttention' => $this->app->auth()->can('manage_settings') && $this->app->plugins()->anyEnabled() ? $this->app->plugins()->needingAttention() : 0,
             'brokenLinks' => $this->app->tools()->enabled('links') && $this->app->auth()->can('manage_pages') ? $this->app->linkChecker()->counts()['broken'] : 0,
             'recent' => $this->app->auth()->can('view_audit') ? $this->app->audit()->recent(8) : [],
+            // Content saved before the stricter check of active content (0.60.1) that it would refuse today: listed
+            // for the administrators, never changed by itself.
+            'storedCode' => $this->app->auth()->can('manage_settings') ? \Aktora\Pages\StoredCode::find($this->app) : [],
         ]);
     }
 

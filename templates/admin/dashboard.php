@@ -22,6 +22,13 @@
 <?php endif; ?>
 <?php if (!empty($brokenLinks)): ?><div class="flash flash-warn"><?= $brokenLinks === 1 ? $th('C\'è {b}1 link rotto{/b} nelle pagine del sito.', ['b' => '<strong>', '/b' => '</strong>']) : $th('Ci sono {b}{n} link rotti{/b} nelle pagine del sito.', ['b' => '<strong>', '/b' => '</strong>', 'n' => (string)(int)$brokenLinks]) ?> <a href="<?= $e($url('/admin/links')) ?>"><?= $e($t('Vedi dove')) ?></a></div><?php endif; ?>
 <?php if (!empty($pluginAttention)): ?><div class="flash flash-warn"><?= $pluginAttention === 1 ? $th('Un plugin attivo ha {b}permessi da rivedere{/b} (permessi nuovi, azioni bloccate o file cambiati).', ['b' => '<strong>', '/b' => '</strong>']) : $th('{n} plugin attivi hanno {b}permessi da rivedere{/b} (permessi nuovi, azioni bloccate o file cambiati).', ['b' => '<strong>', '/b' => '</strong>', 'n' => (string)(int)$pluginAttention]) ?> <a href="<?= $e($url('/admin/plugins')) ?>"><?= $e($t('Vai ai plugin')) ?></a></div><?php endif; ?>
+<?php if (!empty($storedCode)): ?>
+<div class="flash flash-warn">
+  <?= $e(count($storedCode) === 1 ? $t('Un contenuto salvato contiene HTML che oggi verrebbe rifiutato a chi non può scrivere codice (salvato prima di un controllo più severo, versione 0.60.1). Aprilo e correggilo; le proposte si possono solo scartare. Nessuno lo ha cambiato da solo.') : $t('{n} contenuti salvati contengono HTML che oggi verrebbe rifiutato a chi non può scrivere codice (salvati prima di un controllo più severo, versione 0.60.1). Aprili e correggili; le proposte si possono solo scartare. Nessuno li ha cambiati da soli.', ['n' => count($storedCode)])) ?>
+  <ul><?php foreach (array_slice($storedCode, 0, 20) as $c): ?><li><a href="<?= $e($url($c['url'])) ?>"><?= $e($c['label']) ?></a>: <?= $e($c['what']) ?></li><?php endforeach; ?></ul>
+  <?php if (count($storedCode) > 20): ?><small><?= $e($t('e altri {n}', ['n' => count($storedCode) - 20])) ?></small><?php endif; ?>
+</div>
+<?php endif; ?>
 <?php if (!empty($maintenance)): ?><div class="flash flash-warn"><?= $th('Il sito è in {b}modalità manutenzione{/b}: i visitatori vedono la pagina di manutenzione.', ['b' => '<strong>', '/b' => '</strong>']) ?> <?php if ($can('manage_settings')): ?><a href="<?= $e($url('/admin/tools/maintenance')) ?>"><?= $e($t('Strumenti')) ?></a><?php endif; ?></div><?php endif; ?>
 <?php if (!empty($homeProblem)): ?>
 <div class="flash flash-error"><?= $e($homeProblem) ?>

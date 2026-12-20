@@ -9,16 +9,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title><?= $e($t('Installazione completata')) ?> · <?= htmlspecialchars(\Aktora\Core\Brand::NAME) ?></title>
-<link rel="icon" href="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/favicon.svg?v=' . ($version ?? ''))) ?>" type="image/svg+xml">
-<link rel="icon" href="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/favicon.ico?v=' . ($version ?? ''))) ?>" sizes="48x48">
-<link rel="apple-touch-icon" href="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/apple-touch-icon-180.png?v=' . ($version ?? ''))) ?>">
+<link rel="icon" href="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/favicon.svg?v=' . ($assetVersion ?? ''))) ?>" type="image/svg+xml">
+<link rel="icon" href="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/favicon.ico?v=' . ($assetVersion ?? ''))) ?>" sizes="48x48">
+<link rel="apple-touch-icon" href="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/apple-touch-icon-180.png?v=' . ($assetVersion ?? ''))) ?>">
 <meta name="theme-color" content="#F5F2FE">
 <link rel="stylesheet" href="<?= $e($url('/assets/admin.css')) ?>">
 </head>
 <body class="bare">
 <main class="auth-wrap">
   <div class="auth-card">
-    <div class="brand"><img src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/aktora-logo.svg?v=' . ($version ?? ''))) ?>" alt="<?= htmlspecialchars(\Aktora\Core\Brand::NAME) ?>" width="203" height="46"></div>
+    <div class="brand"><img src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/aktora-logo.svg?v=' . ($assetVersion ?? ''))) ?>" alt="<?= htmlspecialchars(\Aktora\Core\Brand::NAME) ?>" width="203" height="46"></div>
     <?php if (!empty($restored)): ?>
     <h1><?= $e($t('Sito ripristinato')) ?></h1>
     <p><?= $e($t('Il backup è stato ripristinato su questo hosting. Accedi con un utente del backup: password e verifica in due passaggi sono quelle di prima.')) ?></p>

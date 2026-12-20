@@ -38,6 +38,8 @@ abstract class BaseController
             'siteName' => $installed ? $this->app->settings()->get('site_name', \Aktora\Core\Brand::NAME) : \Aktora\Core\Brand::NAME,
             'can' => fn(string $cap) => $installed && $this->app->auth()->can($cap),
             'version' => App::VERSION,
+            // ?v= of the panel's files: not the version, which the sign-in page would show to anyone.
+            'assetVersion' => $this->app->assetVersion(),
             // Dates are stored in UTC and shown in the site's time zone: $time->format($row['created_at']).
             'time' => $this->app->time(),
             'restoreForm' => $restore,

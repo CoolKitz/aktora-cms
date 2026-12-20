@@ -11,6 +11,7 @@ use Aktora\Diff\Comparison;
 use Aktora\Http\LivePreview;
 use Aktora\I18n\PanelText;
 use Aktora\Pages\ActiveContent;
+use Aktora\Pages\ProposalCode;
 use Aktora\Snippets\SnippetRepository;
 
 final class SnippetsController extends BaseController
@@ -132,9 +133,18 @@ final class SnippetsController extends BaseController
         if ($snippet === null) {
             return $this->notFound();
         }
+        $revisions = $this->app->snippets()->revisions($id);
+        $codeRefused = [];
+        foreach ($revisions as $r) {
+            if ((int)$r['pending'] === 1 && ($full = $this->app->snippets()->revision($id, (int)$r['id'])) !== null
+                && ($refused = ProposalCode::refused($this->app, $full, (string)$snippet['html'])) !== []) {
+                $codeRefused[(int)$r['id']] = ProposalCode::message($refused);
+            }
+        }
         return $this->render('admin/snippets/revisions', [
             'snippet' => $snippet,
-            'revisions' => $this->app->snippets()->revisions($id),
+            'revisions' => $revisions,
+            'codeRefused' => $codeRefused,
             'usedBy' => $usedBy = $this->app->snippets()->referencingPublishedPages((string)$snippet['snippet_key']),
             'canDecide' => $this->canPublish() || $usedBy === [],
             'publisher' => $this->canPublish(),
@@ -161,6 +171,10 @@ final class SnippetsController extends BaseController
         if ((int)$rev['pending'] === 1 && !$this->app->auth()->can('write_code')
             && ((string)$rev['js'] !== (string)$snippet['js'] || ActiveContent::added((string)$snippet['html'], (string)$rev['html']) !== [])) {
             return $this->app->errorResponse(403, PanelText::t('Questa proposta contiene codice JavaScript: può applicarla solo chi può scriverlo.'));
+        }
+        // Whoever applies it: the code its author could not write never goes in (proposals saved before 0.60.1).
+        if (($refused = ProposalCode::refused($this->app, $rev, (string)$snippet['html'])) !== []) {
+            return $this->app->errorResponse(403, ProposalCode::message($refused));
         }
         $this->app->snippets()->applyRevision($id, $rid, $this->currentUserId());
         $this->invalidate();
@@ -198,6 +212,7 @@ final class SnippetsController extends BaseController
             'liveNote' => PanelText::t('Usato da {pages}: applicando, quelle pagine cambiano subito.', ['pages' => implode(', ', array_map(fn($p) => $p['title'], $usedBy))]),
             'canDecide' => $this->canPublish() || $usedBy === [],
             'canDiscard' => $this->canPublish() || (int)($rev['user_id'] ?? 0) === (int)$this->currentUserId(),
+            'codeRefused' => ($refused = ProposalCode::refused($this->app, $rev, (string)$snippet['html'])) !== [] ? ProposalCode::message($refused) : null,
         ]);
     }
 

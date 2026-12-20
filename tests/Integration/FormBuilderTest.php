@@ -198,7 +198,7 @@ final class FormBuilderTest extends AppTestCase
         $snippet = $call('get_form_snippet', ['id' => $id]);
         $this->assertSame('<!--form:contatti-->', $snippet['tag']);
         $this->assertStringContainsString('aktora-form--contatti', $snippet['html']);
-        $this->assertSame(['mode' => 'all', 'position' => 'bottom'], $call('list_forms', [])[0]['automatic']);
+        $this->assertSame(['mode' => 'all', 'position' => 'bottom'], $call('list_forms', [])['items'][0]['automatic']);
         $this->assertSame(['top' => [], 'bottom' => ['contatti']], $call('get_page', ['id' => $home])['automatic_forms']);
     }
 }

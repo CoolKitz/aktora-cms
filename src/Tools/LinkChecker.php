@@ -446,6 +446,7 @@ final class LinkChecker
             'porta o credenziali nell\'indirizzo: non controllato' => PanelText::t('porta o credenziali nell\'indirizzo: non controllato'),
             'dominio inesistente' => PanelText::t('dominio inesistente'),
             'indirizzo interno o riservato: non controllato' => PanelText::t('indirizzo interno o riservato: non controllato'),
+            'dominio con caratteri speciali: non controllato' => PanelText::t('dominio con caratteri speciali: non controllato'),
             'reindirizzamento circolare' => PanelText::t('reindirizzamento circolare'),
             'troppi reindirizzamenti' => PanelText::t('troppi reindirizzamenti'),
             'estensione cURL non disponibile sul server' => PanelText::t('estensione cURL non disponibile sul server'),

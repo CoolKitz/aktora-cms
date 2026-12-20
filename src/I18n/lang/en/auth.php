@@ -155,7 +155,7 @@ return [
     '({size} MB, senza password)' => '({size} MB, no password)',
     'Oppure carica il file qui sotto.' => 'Or upload the file below.',
     'File del backup (.aktorabak)' => 'Backup file (.aktorabak)',
-    'Se il file è grande e il caricamento non riesce, mettilo via FTP nella cartella {dir} e ricarica questa pagina: comparirà nell\'elenco.' => 'If the file is large and the upload fails, put it via FTP in the folder {dir} and reload this page: it will appear in the list.',
+    'Se il file è grande e il caricamento non riesce, mettilo via FTP nella cartella {dir}, scrivi il codice di installazione e premi «Ripristina il sito» senza scegliere un file: comparirà nell\'elenco.' => 'If the file is large and the upload fails, put it via FTP in the folder {dir}, type the installation code and press «Restore the site» without choosing a file: it will appear in the list.',
     'Password del backup' => 'Backup password',
     'Ripristina il sito' => 'Restore the site',
 

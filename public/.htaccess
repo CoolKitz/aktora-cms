@@ -30,6 +30,10 @@ DirectoryIndex index.php
 <IfModule mod_headers.c>
     Header always set X-Content-Type-Options "nosniff"
     Header always unset X-Powered-By
+    # The same HSTS policy the pages send (SecurityHeaders::applyCommon), also on the static files Apache serves by
+    # itself, and only over https. Behind a proxy that does the https, Apache sees http and adds nothing here.
+    # "set" without "always" replaces the header PHP already sent, so a page never carries it twice.
+    Header set Strict-Transport-Security "max-age=31536000; includeSubDomains" "expr=%{HTTPS} == 'on'"
 </IfModule>
 
 # Static files of the panel and the site: compressed, and kept by the browser (a day; a year for versioned ones),

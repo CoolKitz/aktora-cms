@@ -6,6 +6,49 @@ La data è quella in cui la versione è stata completata nel codice. Le versioni
 
 ## [Non ancora pubblicato]
 
+## [0.61.0] - 2026-12-20
+
+### Sicurezza
+Correzioni del giro d'attacco globale (gravità media e bassa; le alte sono nella 0.60.1, tranne la prima qui sotto).
+- Plugin WordPress in sandbox: mentre gira il loro codice non possono più leggere né cambiare la sessione di chi visita la loro pagina. Trovato nel giro d'attacco globale (combinazioni fra aree).
+- Accesso: il blocco dopo troppi tentativi conta i tentativi sull'account, comunque sia scritto il nome.
+- Le pubblicazioni programmate dall'assistente AI collegato con OAuth decadono quando cambiano le credenziali, come già succedeva per i token.
+- L'assistente AI riceve indirizzi non trovati, titoli e nomi dei file marcati come dati del sito, con i caratteri invisibili resi visibili.
+- Il filtro di rete dei plugin blocca le stesse reti private dell'importazione da WordPress.
+- Pagine e frammenti salvati prima della 0.60.1 vengono ricontrollati: le proposte con codice non ammesso si fermano e gli amministratori ne vedono l'elenco.
+- Dopo un ripristino da backup tutti rifanno l'accesso al pannello, non solo chi l'ha fatto.
+- Backup: il ripristino decomprime a pezzi con un tetto, pulisce le cartelle temporanee e non lascia archivi in chiaro.
+- L'aggiornamento automatico segue i redirect solo sullo stesso sito.
+- MCP: le richieste molto grandi vengono rifiutate prima di essere lette per intero.
+- Pagine protette da password: i tentativi da IPv6 si contano per rete.
+- Plugin: il tetto di dimensione dello zip vale sui byte estratti; le capacità di WordPress (pubblicazione, HTML non filtrato) seguono i ruoli di Aktora.
+- Media: un file privato può renderlo pubblico solo chi può pubblicare.
+- Pannello su un indirizzo proprio: in http rimanda a https; intestazioni più strette (CORP nel pannello, HSTS anche sui file statici).
+- Installazione: prima del codice di verifica non mostra percorsi del server né nomi dei backup.
+- La cartella `update-server/` non risponde sui siti dei clienti, anche se caricata per sbaglio.
+- Moduli pubblici: controllo dell'origine più preciso (schema e porta) e del nome del sito restituito da Turnstile.
+- OAuth: gli indirizzi di ritorno accettano solo caratteri ASCII stampabili.
+
+### Rimosso
+- I vecchi prefissi dei token del nome precedente del prodotto (`aeg_`, `aegc_`, `aegr_`) non sono più accettati: i token vanno rigenerati dal pannello.
+
+### Corretto
+- Il registro delle attività e i messaggi dei moduli non danno più errore con un numero di pagina troppo alto.
+- Chi azzera la propria verifica in due passaggi resta registrato come autore dell'azione.
+- Link rotti: i domini scritti con lettere accentate si controllano nella forma ASCII (punycode).
+- Gli strumenti MCP dichiarano tutte e quattro le indicazioni per l'assistente (sola lettura, distruttivo, ripetibile, mondo esterno). «Elimina un redirect» ora risulta davvero distruttivo: prima veniva dichiarato non distruttivo per un errore nell'ordine delle impostazioni.
+
+## [0.60.1] - 2026-12-19
+
+### Sicurezza
+- Gli indirizzi del pannello e dell'installazione si riconoscono solo scritti esattamente: un carattere invisibile in fondo all'indirizzo non fa più passare le pagine del pannello per pagine diverse. Trovato nel giro d'attacco globale.
+- Il controllo dei link rotti non contatta più indirizzi scritti in forme che lo strumento di rete riscrive a modo suo (caratteri codificati, lettere Unicode al posto di quelle normali, indirizzi numerici abbreviati): quei link vengono segnalati come «non controllato». Trovato nel giro d'attacco globale.
+- Il controllo del codice per chi non può scrivere JavaScript (ruolo Autore) legge l'HTML come il browser anche nei casi meno comuni (SVG e MathML, HTML lasciato aperto alla fine, frammenti richiamati dentro un attributo o uno stile): l'HTML ambiguo viene rifiutato, e un frammento lasciato aperto non viene inserito nella pagina. Trovato nel giro d'attacco globale.
+
+### Corretto
+- Le visite al sito pubblico non aprono più una sessione (dalla 0.58 ogni visitatore riceveva un cookie, un file di sessione sul server e pagine non memorizzabili nella cache del browser).
+- Con il sito installato in una sottocartella e in https, le richieste del pannello venivano rifiutate: tra l'altro non si poteva creare la passkey obbligatoria per gli amministratori.
+
 ## [0.60.0] - 2026-12-18
 
 ### Aggiunto

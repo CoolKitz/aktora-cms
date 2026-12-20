@@ -14,6 +14,8 @@ use Aktora\I18n\PanelText;
  */
 final class PluginManager
 {
+    /** Largest plugin archive, counted on the bytes extracted. */
+    private const MAX_ZIP_BYTES = 100 * 1024 * 1024;
     public const ALLOWED_ASSET_EXT = ['css', 'js', 'map', 'json', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'ico', 'woff', 'woff2', 'ttf', 'eot', 'mp3', 'mp4', 'webm', 'txt', 'html'];
 
     public function __construct(
@@ -492,7 +494,7 @@ final class PluginManager
                 $zip->close();
                 return ['error' => PanelText::t('Archivio non sicuro (percorsi non validi).')];
             }
-            if ($zip->numFiles > 5000 || $total > 100 * 1024 * 1024) {
+            if ($zip->numFiles > 5000 || $total > self::MAX_ZIP_BYTES) {
                 $zip->close();
                 return ['error' => PanelText::t('Archivio troppo grande.')];
             }
@@ -517,13 +519,66 @@ final class PluginManager
             $zip->close();
             return ['error' => PanelText::t('Cartella plugin non scrivibile.')];
         }
-        $ok = $zip->extractTo($this->pluginsDir);
+        $ok = $this->extract($zip, $this->pluginsDir);
         $zip->close();
+        if ($ok === null) {
+            self::rrmdir($target);
+            return ['error' => PanelText::t('Archivio troppo grande.')];
+        }
         if (!$ok || $this->header($root) === null) {
             self::rrmdir($target);
             return ['error' => PanelText::t('Lo zip non contiene un plugin WordPress valido (manca l\'intestazione "Plugin Name").')];
         }
         return ['slug' => $root];
+    }
+
+    /**
+     * Extracts the archive (names already checked) counting the bytes really written: the sizes an archive declares
+     * can be forged, so the cap is enforced on the data itself. Null when it goes over the cap.
+     */
+    private function extract(\ZipArchive $zip, string $dir): ?bool
+    {
+        $written = 0;
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = (string)$zip->getNameIndex($i);
+            $path = $dir . '/' . $name;
+            if (str_ends_with($name, '/')) {
+                if (!is_dir($path) && !@mkdir($path, 0750, true)) {
+                    return false;
+                }
+                continue;
+            }
+            if (!is_dir(dirname($path)) && !@mkdir(dirname($path), 0750, true)) {
+                return false;
+            }
+            $in = $zip->getStreamIndex($i);
+            $out = @fopen($path, 'wb');
+            if ($in === false || $out === false) {
+                return false;
+            }
+            try {
+                while (!feof($in)) {
+                    $chunk = fread($in, 65536);
+                    if ($chunk === false) {
+                        return false;
+                    }
+                    if ($chunk === '') {
+                        break;
+                    }
+                    $written += strlen($chunk);
+                    if ($written > self::MAX_ZIP_BYTES) {
+                        return null;
+                    }
+                    if (fwrite($out, $chunk) !== strlen($chunk)) {
+                        return false;
+                    }
+                }
+            } finally {
+                fclose($in);
+                fclose($out);
+            }
+        }
+        return true;
     }
 
     public static function isValidSlug(string $slug): bool

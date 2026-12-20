@@ -270,12 +270,12 @@ final class RedirectsTest extends AppTestCase
         $this->assertFalse($this->call($publisher, 'save_redirect', ['source' => '/partner', 'target' => 'https://partner.it', 'external' => true])['error']);
         $this->assertTrue($this->call($publisher, 'save_redirect', ['source' => '/servizi', 'page_id' => $id])['error'], 'a published page is there');
 
-        $list = $this->call($reader, 'list_redirects')['data'];
+        $list = $this->call($reader, 'list_redirects')['data']['items'];
         $this->assertCount(2, $list);
         $this->assertSame('ai', $this->app->db()->value("SELECT origin FROM {redirects} WHERE source = '/partner'"));
         $this->logout();
         $this->get('/pagina-sparita');
-        $this->assertSame('/pagina-sparita', $this->call($reader, 'list_not_found')['data'][0]['path']);
+        $this->assertSame('/pagina-sparita', $this->call($reader, 'list_not_found')['data']['items'][0]['path']);
         $this->assertFalse($this->call($publisher, 'delete_redirect', ['id' => $list[0]['id']])['error']);
         $this->assertSame(1, $this->app->redirects()->count());
     }
