@@ -28,3 +28,7 @@ __pycache__/
 
 # Packages built by tools/release.php (AKTORA_UPDATES_DIR not set)
 /build/
+
+# Reports of the ZAP scan (.github/zap/run.sh)
+/.github/zap/out/
+/.github/zap/.plan.run.yaml

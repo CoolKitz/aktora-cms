@@ -12,6 +12,7 @@ use Aktora\Http\LivePreview;
 use Aktora\I18n\PanelText;
 use Aktora\Pages\ActiveContent;
 use Aktora\Pages\PageRepository;
+use Aktora\Pages\ProposalCode;
 use Aktora\Pages\ScheduleInput;
 use Aktora\Seo\Seo;
 
@@ -198,13 +199,17 @@ final class PagesController extends BaseController
         // For each proposal, what the fragments it calls are now: the apply form carries it (snippetsChanged()).
         $seen = [];
         $changed = [];
+        $codeRefused = [];
         foreach ($revisions as $r) {
             if ((int)$r['pending'] === 1 && ($full = $this->app->pages()->revision($id, (int)$r['id'])) !== null) {
                 $seen[(int)$r['id']] = $this->app->snippets()->fingerprintFor((string)$full['html']);
                 $changed[(int)$r['id']] = $this->snippetsChangedAfter($full);
+                if (($refused = ProposalCode::refused($this->app, $full, (string)$page['html'])) !== []) {
+                    $codeRefused[(int)$r['id']] = ProposalCode::message($refused);
+                }
             }
         }
-        return $this->render('admin/pages/revisions', ['page' => $page, 'revisions' => $revisions, 'snippetsSeen' => $seen, 'snippetsChanged' => $changed,
+        return $this->render('admin/pages/revisions', ['page' => $page, 'revisions' => $revisions, 'snippetsSeen' => $seen, 'snippetsChanged' => $changed, 'codeRefused' => $codeRefused,
             'canDecide' => $this->canPublish() || !$this->isLive($page), 'me' => (int)$this->currentUserId(), 'publisher' => $this->canPublish()]);
     }
 
@@ -226,6 +231,10 @@ final class PagesController extends BaseController
         if ((int)$rev['pending'] === 1 && !$this->app->auth()->can('write_code')
             && ((string)$rev['js'] !== (string)$page['js'] || (string)$rev['head'] !== (string)$page['head'] || ActiveContent::added((string)$page['html'], (string)$rev['html']) !== [])) {
             return $this->app->errorResponse(403, PanelText::t('Questa proposta contiene codice JavaScript: può applicarla solo chi può scriverlo.'));
+        }
+        // Whoever applies it: the code its author could not write never goes in (proposals saved before 0.60.1).
+        if (($refused = ProposalCode::refused($this->app, $rev, (string)$page['html'])) !== []) {
+            return $this->app->errorResponse(403, ProposalCode::message($refused));
         }
         if ((int)$rev['pending'] === 1 && $this->fragmentsMoved($request, $rev)) {
             return $this->redirect('/admin/pages/' . $id . '/revisions/' . $rid . '/diff');
@@ -292,6 +301,7 @@ final class PagesController extends BaseController
             'snippetsChanged' => $pendingRev ? $this->snippetsChangedAfter($rev) : [],
             'canDecide' => $this->canPublish() || !$this->isLive($page),
             'canDiscard' => $this->canPublish() || (int)($rev['user_id'] ?? 0) === (int)$this->currentUserId(),
+            'codeRefused' => ($refused = ProposalCode::refused($this->app, $rev, (string)$page['html'])) !== [] ? ProposalCode::message($refused) : null,
         ]);
     }
 

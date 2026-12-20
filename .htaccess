@@ -18,3 +18,10 @@
     RewriteCond %{ENV:REDIRECT_STATUS} ^$
     RewriteRule ^(.*)$ %{ENV:BASE}/public/$1 [L]
 </IfModule>
+
+# The update server's folder (present when the whole repository is uploaded) has its own .htaccess turning the
+# rewrite engine on, so the rules above never run inside it and its index.php would answer: it is not found here.
+# Outside mod_rewrite on purpose, and only while the folder exists, so a page of the site with that name still works.
+<If "%{REQUEST_FILENAME} =~ m#^(.*/update-server)(/|$)#i && -d '$1'">
+    Redirect 404
+</If>

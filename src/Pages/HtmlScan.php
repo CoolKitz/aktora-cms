@@ -87,6 +87,44 @@ final class HtmlScan
         }
     }
 
+    /**
+     * What is still open where $html ends: "tag" (a tag, an attribute value, an end tag), "comment", or the name of a
+     * raw-text element (script, style, textarea…); null when the browser is back in plain text. Whatever comes next
+     * (the next fragment, the layout) would otherwise be read as part of what was left open.
+     */
+    public static function openAtEnd(string $html): ?string
+    {
+        $n = strlen($html);
+        $last = null;
+        foreach (self::walk($html) as $t) {
+            $last = $t;
+        }
+        $end = $last === null ? 0 : $last['offset'] + $last['length'];
+        if ($end < $n) {
+            // The walk stops only at a tag it cannot finish ("<x", "</x", "<!", "<?" without its end).
+            return preg_match('/<[a-z!?\/]/i', $html, $m, 0, $end) === 1 ? 'tag' : null;
+        }
+        if ($last === null) {
+            return null;
+        }
+        if ($last['type'] === 'comment') {
+            $text = substr($html, $last['offset'], $last['length']);
+            return str_ends_with($text, '-->') || str_ends_with($text, '--!>') ? null : 'comment';
+        }
+        if ($last['type'] !== 'raw') {
+            return null;
+        }
+        // Where the text of the element ends: at the end of the input (never closed), or before an end tag that
+        // must itself be finished.
+        $nameEnd = $last['offset'] + 1 + strlen($last['name']);
+        $open = ScriptScan::tagEnd($html, $nameEnd);
+        $contentEnd = ($open === null ? $n : $open[1]) + strlen($last['content']);
+        if ($contentEnd >= $n) {
+            return $last['name'];
+        }
+        return ScriptScan::tagEnd($html, $contentEnd + 2 + strlen($last['name'])) === null ? 'tag' : null;
+    }
+
     /** @return list<array{offset:int, length:int, type:string, name:string, attrs:string, content:string}> */
     public static function tokens(string $html): array
     {

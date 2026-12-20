@@ -183,6 +183,13 @@ final class HubTest extends AppTestCase
         $this->assertStringNotContainsString(hash('sha256', self::KEY_A), $r['body'], 'never the key hashes');
         $this->assertStringNotContainsString('"hash"', $r['body']);
         $this->assertSame(401, $this->call('GET', '/v1/hub/sites', $headers)['status'], 'the same request twice');
+
+        // Fixed (informative, 0.61): a request signed 300 s ahead (Hub clock ahead) and used at once stays valid
+        // until t+300 included, so its nonce must be kept past t+300 (it was kept until exactly t+300 and dropped
+        // in that very second, when the same request was valid again).
+        $t = time() + 300;
+        $this->assertSame(200, $this->call('GET', '/v1/hub/sites', $this->signed('GET', '/v1/hub/sites', $t, 'nonce-at-the-edge-of-time'))['status']);
+        $this->assertGreaterThan($t + 300, $this->stored('hub-nonces.json')['nonce-at-the-edge-of-time'] ?? 0);
     }
 
     public function testFromTheSiteToTheHub(): void

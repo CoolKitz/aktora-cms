@@ -82,7 +82,7 @@
   <?php endif; ?>
   <label for="r_backup"><?= $e($t('File del backup (.aktorabak)')) ?></label>
   <input type="file" id="r_backup" name="backup" accept=".aktorabak">
-  <p class="help"><?= $th('Se il file è grande e il caricamento non riesce, mettilo via FTP nella cartella {dir} e ricarica questa pagina: comparirà nell\'elenco.', ['dir' => '<code>' . $e($backupDir ?? 'storage/backups') . '</code>']) ?></p>
+  <p class="help"><?= $th('Se il file è grande e il caricamento non riesce, mettilo via FTP nella cartella {dir}, scrivi il codice di installazione e premi «Ripristina il sito» senza scegliere un file: comparirà nell\'elenco.', ['dir' => '<code>' . $e($backupDir ?? 'storage/backups') . '</code>']) ?></p>
   <label for="r_backup_password"><?= $e($t('Password del backup')) ?></label>
   <input type="password" id="r_backup_password" name="backup_password" required autocomplete="off">
   <button class="btn btn-block mt-m" type="submit"><?= $e($t('Ripristina il sito')) ?></button>

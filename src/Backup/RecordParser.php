@@ -37,38 +37,45 @@ final class RecordParser
             throw new BackupException(PanelText::t('Dati inattesi dopo la fine del backup.'));
         }
         $this->buf .= $data;
-        while (true) {
-            if ($this->header === null) {
-                if ($this->buf === '') {
+        // Records are consumed by moving an offset; the buffer is cut once per call, not once per record (many tiny
+        // records in one large piece would otherwise copy the rest of the buffer every time).
+        $off = 0;
+        try {
+            while (true) {
+                if ($this->header === null) {
+                    if ($off >= strlen($this->buf)) {
+                        return;
+                    }
+                    $pos = strpos($this->buf, "\n", $off);
+                    if ($pos === false) {
+                        if (strlen($this->buf) - $off > ArchiveReader::maxHeader()) {
+                            throw new BackupException(PanelText::t('Backup danneggiato (intestazione).'));
+                        }
+                        return;
+                    }
+                    $this->open(substr($this->buf, $off, $pos - $off));
+                    $off = $pos + 1;
+                }
+                $take = min($this->remaining, strlen($this->buf) - $off);
+                if ($take > 0) {
+                    $part = substr($this->buf, $off, $take);
+                    $off += $take;
+                    $this->remaining -= $take;
+                    if ($this->sink !== null) {
+                        if (fwrite($this->sink, $part) !== $take) {
+                            throw new BackupException(PanelText::t('Spazio su disco insufficiente per il ripristino.'));
+                        }
+                    } else {
+                        $this->memory .= $part;
+                    }
+                }
+                if ($this->remaining > 0) {
                     return;
                 }
-                $pos = strpos($this->buf, "\n");
-                if ($pos === false) {
-                    if (strlen($this->buf) > ArchiveReader::maxHeader()) {
-                        throw new BackupException(PanelText::t('Backup danneggiato (intestazione).'));
-                    }
-                    return;
-                }
-                $this->open(substr($this->buf, 0, $pos));
-                $this->buf = substr($this->buf, $pos + 1);
+                $this->finish();
             }
-            $take = min($this->remaining, strlen($this->buf));
-            if ($take > 0) {
-                $part = substr($this->buf, 0, $take);
-                $this->buf = substr($this->buf, $take);
-                $this->remaining -= $take;
-                if ($this->sink !== null) {
-                    if (fwrite($this->sink, $part) !== $take) {
-                        throw new BackupException(PanelText::t('Spazio su disco insufficiente per il ripristino.'));
-                    }
-                } else {
-                    $this->memory .= $part;
-                }
-            }
-            if ($this->remaining > 0) {
-                return;
-            }
-            $this->finish();
+        } finally {
+            $this->buf = $off > 0 ? substr($this->buf, $off) : $this->buf;
         }
     }
 

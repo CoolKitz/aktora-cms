@@ -31,7 +31,7 @@
           <?php if (!$isCurrent): ?><a class="btn btn-ghost btn-sm" href="<?= $e($url('/admin/pages/' . $page['id'] . '/revisions/' . $r['id'] . '/diff')) ?>"><?= $e($t('Confronta')) ?></a><?php endif; ?>
           <a class="btn btn-ghost btn-sm" href="<?= $e($url('/admin/preview/' . $page['id'] . '/revisions/' . $r['id'])) ?>" target="_blank" rel="noopener"><?= $e($t('Anteprima')) ?></a>
           <?php if ($pending): ?>
-          <?php if (!empty($canDecide)): ?>
+          <?php if (!empty($canDecide) && !isset($codeRefused[(int)$r['id']])): ?>
           <form method="post" action="<?= $e($url('/admin/pages/' . $page['id'] . '/revisions/' . $r['id'] . '/restore')) ?>">
             <input type="hidden" name="_token" value="<?= $e($csrf) ?>">
             <input type="hidden" name="snippets_seen" value="<?= $e($snippetsSeen[(int)$r['id']] ?? '') ?>">
@@ -51,6 +51,7 @@
           </form>
           <?php endif; ?>
         </div>
+        <?php if ($pending && isset($codeRefused[(int)$r['id']])): ?><p class="help"><?= $e($codeRefused[(int)$r['id']]) ?></p><?php endif; ?>
         <?php if ($pending && ($snippetsChanged[(int)$r['id']] ?? []) !== []): ?><p class="help"><?= $e($t('Cambiati dopo questa proposta: {names} (frammenti che richiama). L\'anteprima li mostra come sono ora.', ['names' => implode(', ', $snippetsChanged[(int)$r['id']])])) ?></p><?php endif; ?>
         <?php if ($pending && $can('publish_pages')): ?>
         <div class="schedule-form">

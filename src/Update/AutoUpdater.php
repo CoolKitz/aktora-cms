@@ -218,20 +218,48 @@ final class AutoUpdater
         if ($home === '' || !function_exists('curl_init')) {
             return;
         }
-        $ch = curl_init($home);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 5,
-            CURLOPT_CONNECTTIMEOUT => 3,
-            CURLOPT_NOSIGNAL => true,
-            // The site's own address may redirect once or twice (http → https, www).
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_MAXREDIRS => 2,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            CURLOPT_USERAGENT => \Aktora\Core\Brand::USER_AGENT,
-        ]);
-        curl_exec($ch);
+        // The site's own address may redirect once or twice (http -> https, www): followed by hand and only towards
+        // the same site, never to another host (a redirect rule on "/" could otherwise aim this request anywhere).
+        $url = $home;
+        for ($hop = 0; $hop <= 2; $hop++) {
+            $ch = curl_init($url);
+            if ($ch === false) {
+                return;
+            }
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 5,
+                CURLOPT_CONNECTTIMEOUT => 3,
+                CURLOPT_NOSIGNAL => true,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+                CURLOPT_USERAGENT => \Aktora\Core\Brand::USER_AGENT,
+            ]);
+            curl_exec($ch);
+            $next = curl_getinfo($ch, CURLINFO_REDIRECT_URL);
+            if (!is_string($next) || !self::sameSite($home, $next)) {
+                return;
+            }
+            $url = $next;
+        }
+    }
+
+    /**
+     * Whether a redirect of the home page stays on this site: http(s), the same host or its www twin, the same port
+     * (none, or the one in the site's address), no credentials, nothing cURL would read differently.
+     */
+    private static function sameSite(string $home, string $next): bool
+    {
+        if (preg_match('#^https?://[A-Za-z0-9.\-]+(:\d+)?(/[^\s\\\\]*)?$#D', $next) !== 1) {
+            return false;
+        }
+        $a = parse_url($home);
+        $b = parse_url($next);
+        if (!is_array($a) || !is_array($b)) {
+            return false;
+        }
+        $bare = static fn(string $host): string => (string)preg_replace('/^www\./', '', rtrim(strtolower($host), '.'));
+        return $bare($a['host'] ?? '') === $bare($b['host'] ?? '') && ($a['port'] ?? null) === ($b['port'] ?? null);
     }
 
     /**

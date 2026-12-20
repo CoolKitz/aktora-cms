@@ -31,7 +31,7 @@
           <?php if (!$isCurrent): ?><a class="btn btn-ghost btn-sm" href="<?= $e($url('/admin/snippets/' . $snippet['id'] . '/revisions/' . $r['id'] . '/diff')) ?>"><?= $e($t('Confronta')) ?></a><?php endif; ?>
           <a class="btn btn-ghost btn-sm" href="<?= $e($url('/admin/snippets/' . $snippet['id'] . '/revisions/' . $r['id'] . '/preview')) ?>" target="_blank" rel="noopener"><?= $e($t('Anteprima')) ?></a>
           <?php if ($pending): ?>
-          <?php if (!empty($canDecide)): ?>
+          <?php if (!empty($canDecide) && !isset($codeRefused[(int)$r['id']])): ?>
           <form method="post" action="<?= $e($url('/admin/snippets/' . $snippet['id'] . '/revisions/' . $r['id'] . '/restore')) ?>">
             <input type="hidden" name="_token" value="<?= $e($csrf) ?>">
             <button class="btn btn-sm" type="submit" data-confirm="<?= $e($usedBy ? $t('Cambia pagine già online. Applicare?') : $t('Applicare?')) ?>" title="<?= $e($usedBy ? $t('Usato da pagine pubblicate: la modifica è visibile subito') : $t('Applica la proposta')) ?>"><?= $e($t('Applica')) ?></button>
@@ -49,7 +49,8 @@
             <button class="btn btn-ghost btn-sm" type="submit" data-confirm="<?= $e($t('Ripristinare?')) ?>"><?= $e($t('Ripristina')) ?></button>
           </form>
           <?php endif; ?>
-        </div></td>
+        </div>
+        <?php if ($pending && isset($codeRefused[(int)$r['id']])): ?><p class="help"><?= $e($codeRefused[(int)$r['id']]) ?></p><?php endif; ?></td>
       </tr>
     <?php endforeach; ?>
     </tbody>

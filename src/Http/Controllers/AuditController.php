@@ -14,12 +14,14 @@ final class AuditController extends BaseController
     public function index(Request $request, array $params): Response
     {
         $perPage = 50;
-        $page = max(1, (int)$request->queryString('p', '1'));
         $total = $this->app->audit()->count();
+        $pages = max(1, (int)ceil($total / $perPage));
+        // Clamped to the last page: a huge ?p= would turn the offset into a float (TypeError, 500).
+        $page = min($pages, max(1, (int)$request->queryString('p', '1')));
         return $this->render('admin/audit', [
             'entries' => $this->app->audit()->recent($perPage, ($page - 1) * $perPage),
             'page' => $page,
-            'pages' => max(1, (int)ceil($total / $perPage)),
+            'pages' => $pages,
             'total' => $total,
         ]);
     }

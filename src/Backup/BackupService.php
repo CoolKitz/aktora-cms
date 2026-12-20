@@ -179,6 +179,12 @@ final class BackupService
         if ($path === null) {
             throw new BackupException(PanelText::t('Backup non trovato.'));
         }
+        // Every backup made here is sealed (local key or password): a plain archive was made by hand, and would make
+        // the authentication of local backups pointless for whoever can drop a file into storage/backups.
+        if (ArchiveReader::mode($path) === ArchiveWriter::MODE_PLAIN) {
+            throw new BackupException(PanelText::t('Questo backup non è cifrato e non si può ripristinare: i backup di {brand} sono sempre cifrati.', ['brand' => \Aktora\Core\Brand::NAME]));
+        }
+        $this->sweepStaging();
         $staging = $this->app->storageDir() . '/.restore-' . bin2hex(random_bytes(6));
         @mkdir($staging, 0700, true);
         try {
@@ -209,6 +215,9 @@ final class BackupService
             if (!$afterUpdate) {
                 $this->app->tokens()->revokeAll();
                 $this->app->oauth()->revokeAll();
+                // The same goes for the sessions open in the panel: a user id may now be someone else (a backup of
+                // another site), so whoever was signed in signs in again. One second ahead: AuthService compares with ">".
+                $this->app->db()->run('UPDATE {users} SET auth_changed_at = ?', [gmdate('Y-m-d H:i:s', time() + 1)]);
             }
             $this->app->pageCache()->clear();
             // The restored schedules replace the current ones: look at them again on the next request.
@@ -217,6 +226,19 @@ final class BackupService
             return $summary;
         } finally {
             self::rrmdir($staging);
+        }
+    }
+
+    /**
+     * Removes the staging folders that a restore killed half-way (a fatal error or a timeout skips its "finally")
+     * left behind. Only old ones: a restore running right now in another request keeps its folder.
+     */
+    private function sweepStaging(): void
+    {
+        foreach (glob($this->app->storageDir() . '/.restore-*', GLOB_ONLYDIR) ?: [] as $dir) {
+            if (!is_link($dir) && (int)@filemtime($dir) < time() - 3600) {
+                self::rrmdir($dir);
+            }
         }
     }
 

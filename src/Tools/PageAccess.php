@@ -99,6 +99,21 @@ final class PageAccess
     }
 
     /**
+     * The per-page counter: the address and the page. An IPv6 address counts as its /64, like every other counter
+     * (RateLimiter does that only for a bare address), so rotating addresses inside one block gives no new tries.
+     * @param array<string,mixed> $page
+     */
+    private static function counterKey(Request $request, array $page): string
+    {
+        $ip = $request->ip;
+        $bin = @inet_pton($ip);
+        if ($bin !== false && strlen($bin) === 16) {
+            $ip = bin2hex(substr($bin, 0, 8)) . '::/64';
+        }
+        return $ip . '|' . (int)$page['id'];
+    }
+
+    /**
      * Seconds to wait before another try (0 = may try now), for this address on this page and on the site.
      * @param array<string,mixed> $page
      */
@@ -106,7 +121,7 @@ final class PageAccess
     {
         $limiter = $this->app->limiter();
         return max(
-            $limiter->retryAfter('page-access', $request->ip . '|' . (int)$page['id'], self::PAGE_ATTEMPTS, self::WINDOW, self::LOCKOUT),
+            $limiter->retryAfter('page-access', self::counterKey($request, $page), self::PAGE_ATTEMPTS, self::WINDOW, self::LOCKOUT),
             $limiter->retryAfter('page-access-site', $request->ip, self::SITE_ATTEMPTS, self::WINDOW, self::LOCKOUT)
         );
     }
@@ -120,11 +135,11 @@ final class PageAccess
     {
         $hash = (string)($page['access_hash'] ?? '');
         if ($hash === '' || !$this->app->hasher()->verify($password, $hash)) {
-            $this->app->limiter()->hit('page-access', $request->ip . '|' . (int)$page['id'], self::WINDOW);
+            $this->app->limiter()->hit('page-access', self::counterKey($request, $page), self::WINDOW);
             $this->app->limiter()->hit('page-access-site', $request->ip, self::WINDOW);
             return null;
         }
-        $this->app->limiter()->clear('page-access', $request->ip . '|' . (int)$page['id']);
+        $this->app->limiter()->clear('page-access', self::counterKey($request, $page));
         $expires = time() + self::DAYS * 86400;
         return self::cookieName($page) . '=' . $expires . '.' . $this->signature($page, $expires)
             . '; Max-Age=' . (self::DAYS * 86400) . '; Path=' . ($request->basePath !== '' ? $request->basePath : '/')

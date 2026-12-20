@@ -95,8 +95,10 @@ final class FormsController extends BaseController
             return $this->notFound();
         }
         $perPage = 50;
-        $page = max(1, (int)$request->queryString('p', '1'));
         $total = $this->app->forms()->countSubmissions($id);
+        $pages = max(1, (int)ceil($total / $perPage));
+        // Clamped to the last page: a huge ?p= would turn the offset into a float (TypeError, 500).
+        $page = min($pages, max(1, (int)$request->queryString('p', '1')));
         $rows = $this->app->forms()->submissions($id, $perPage, ($page - 1) * $perPage);
         $this->app->forms()->markRead($id);
         [$fields] = FormFields::parse((string)$form['fields']);
@@ -105,7 +107,7 @@ final class FormsController extends BaseController
             'fields' => $fields,
             'rows' => $rows,
             'page' => $page,
-            'pages' => max(1, (int)ceil($total / $perPage)),
+            'pages' => $pages,
             'total' => $total,
         ]);
     }

@@ -1,0 +1,63 @@
+# SPDX-FileCopyrightText: 2026-present Mauro Vallotti
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# ZAP Automation Framework plan of the weekly scan: the public site, then the panel signed in as an editor (session
+# cookie put in place of ZAP_SESSION_COOKIE by run.sh, taken with a normal sign-in). Only the test container.
+env:
+  contexts:
+    - name: aktora
+      urls: ['https://sito.aktora.test/']
+      includePaths: ['https://sito\.aktora\.test/.*']
+      excludePaths:
+        - 'https://sito\.aktora\.test/admin/logout.*'
+        - 'https://sito\.aktora\.test/admin/profile.*'
+  parameters:
+    failOnError: true
+    progressToStdout: true
+jobs:
+  - type: spider
+    parameters:
+      context: aktora
+      url: 'https://sito.aktora.test/'
+      maxDuration: 2
+  - type: replacer
+    parameters:
+      deleteAllRules: true
+    rules:
+      - description: editor session
+        url: 'https://sito\.aktora\.test/.*'
+        matchType: req_header
+        matchString: Cookie
+        matchRegex: false
+        replacementString: '${ZAP_SESSION_COOKIE}'
+  - type: requestor
+    requests:
+      - url: 'https://sito.aktora.test/admin'
+        method: GET
+        responseCode: 200
+  - type: spider
+    parameters:
+      context: aktora
+      url: 'https://sito.aktora.test/admin'
+      maxDuration: 3
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+  - type: activeScan
+    parameters:
+      context: aktora
+      maxScanDurationInMins: 15
+      maxRuleDurationInMins: 2
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk/out
+      reportFile: zap-report.json
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: /zap/wrk/out
+      reportFile: zap-report.html

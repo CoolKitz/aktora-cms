@@ -90,7 +90,16 @@ final class InstallRestoreTest extends TestCase
         $key = $this->key();
         $page = $this->hit('GET')->body();
         $this->assertStringContainsString('Ripristinalo da un backup', $page);
-        $this->assertStringContainsString($name, $page, 'backups put there by FTP are listed');
+        // Before the installation anyone can open this page: no backup names and no path on the server (global
+        // attack round, sistema I2): the folders are shown as the owner finds them via FTP.
+        $this->assertStringNotContainsString($name, $page, 'backups are listed only with the installation code');
+        $this->assertStringNotContainsString($this->root, $page, 'no absolute path of the server');
+        $this->assertStringContainsString('<code>storage/install.key</code>', $page);
+        $this->assertStringContainsString('<code>storage/backups</code>', $page);
+        $this->assertStringNotContainsString($name, $this->hit('POST', ['mode' => 'restore', 'install_key' => 'AAAAAAAAAAAAAAAA', 'driver' => 'sqlite', 'backup_password' => 'x'])->body(), 'a wrong code does not list them');
+        $listed = $this->hit('POST', ['mode' => 'restore', 'install_key' => $key, 'driver' => 'sqlite', 'backup_password' => 'x'])->body();
+        $this->assertStringContainsString($name, $listed, 'backups put there by FTP are listed once the code is given');
+        $this->assertStringNotContainsString($this->root, $listed);
 
         $post = ['mode' => 'restore', 'install_key' => $key, 'driver' => 'sqlite', 'backup_name' => $name];
         $this->assertSame(422, $this->hit('POST', $post + ['backup_password' => 'sbagliata-sbagliata'])->status());

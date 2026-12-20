@@ -33,7 +33,9 @@ final class Attack053Test extends AppTestCase
     /** @param array<string,string> $headers @param array<string,mixed> $post */
     private function on(string $host, string $method, string $path, array $headers = [], array $post = []): Response
     {
-        return $this->request($method, $path, $post, ['Host' => $host] + $headers);
+        // Both addresses are https: the forwarded header stands for it, so the panel's address does not first send
+        // these plain-http test requests to https (AttackGlobalProductionTest::testPanelOnItsOwnAddressGoesToHttps).
+        return $this->request($method, $path, $post, ['Host' => $host, 'X-Forwarded-Proto' => 'https'] + $headers);
     }
 
     private function activatePanel(): void

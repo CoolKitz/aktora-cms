@@ -10,8 +10,6 @@ use Aktora\Core\Database;
 final class TokenRepository
 {
     public const PREFIX = 'akt_';
-    /** Tokens made before 0.57. TODO(rimozione 0.58.0): from then they must be created again. */
-    public const LEGACY_PREFIX = 'aeg_';
     public const MAX_PER_USER = 20;
 
     public function __construct(private Database $db)
@@ -47,7 +45,7 @@ final class TokenRepository
      */
     public function findUsable(string $token): ?array
     {
-        if (preg_match('/^(?:' . self::PREFIX . '|' . self::LEGACY_PREFIX . ')[a-f0-9]{48}$/', $token) !== 1) {
+        if (preg_match('/^' . self::PREFIX . '[a-f0-9]{48}$/', $token) !== 1) {
             return null;
         }
         $row = $this->db->fetch(

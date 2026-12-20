@@ -118,18 +118,20 @@ final class AuthService
         $window = (int)($this->security['login_window'] ?? 900);
         $lockout = (int)($this->security['login_lockout'] ?? 900);
 
+        $user = $login !== '' ? $this->users->findByLogin($login) : null;
+        $throttleKey = $this->loginThrottleKey($login, $user);
+
         // Per-IP and per-(user, IP) limits stop brute force; the per-user limit is deliberately high so that
         // an attacker cannot lock a legitimate user out with a handful of failed attempts.
-        $userIpKey = $login . '|' . $request->ip;
+        $userIpKey = $throttleKey . '|' . $request->ip;
         $ipWait = $this->limiter->retryAfter('login-ip', $request->ip, $max * 4, $window, $lockout);
         $userIpWait = $login !== '' ? $this->limiter->retryAfter('login-user-ip', $userIpKey, $max, $window, $lockout) : 0;
-        $userWait = $login !== '' ? $this->limiter->retryAfter('login-user', $login, $max * 10, $window, $lockout) : 0;
+        $userWait = $login !== '' ? $this->limiter->retryAfter('login-user', $throttleKey, $max * 10, $window, $lockout) : 0;
         if ($ipWait > 0 || $userIpWait > 0 || $userWait > 0) {
             $this->audit->record(null, 'login.locked', 'user', $login, $request->ip, $request->userAgent());
             return ['status' => 'locked', 'retry_after' => max($ipWait, $userIpWait, $userWait)];
         }
 
-        $user = $login !== '' ? $this->users->findByLogin($login) : null;
         $valid = $user !== null && $this->hasher->verify($password, (string)$user['password_hash']);
         if ($user === null) {
             $this->hasher->dummyVerify($password);
@@ -139,7 +141,7 @@ final class AuthService
             $this->limiter->hit('login-ip', $request->ip, $window);
             if ($login !== '') {
                 $this->limiter->hit('login-user-ip', $userIpKey, $window);
-                $this->limiter->hit('login-user', $login, $window);
+                $this->limiter->hit('login-user', $throttleKey, $window);
             }
             $this->audit->record($user['id'] ?? null, 'login.failed', 'user', $login, $request->ip, $request->userAgent());
             return ['status' => 'invalid'];
@@ -150,6 +152,32 @@ final class AuthService
         }
 
         return ['status' => $this->identified($user, $request, 'password')];
+    }
+
+    /**
+     * The identity the per-user login counters are kept under. MySQL/MariaDB compare names with an accent- and
+     * case-insensitive collation, so "edïtör" finds the account "editor": keying on the typed text would give every
+     * spelling of one account a counter of its own. A known account counts under the name (or address) it was found
+     * by, as stored; an unknown one under the typed text lower-cased and stripped of accents, so that the spellings of
+     * a name that does not exist share a counter too, exactly like those of one that does, and the throttle does not
+     * tell which accounts exist. Username and email keep separate counters, as before: merging them would reveal
+     * which address belongs to which name.
+     * @param array<string,mixed>|null $user
+     */
+    private function loginThrottleKey(string $login, ?array $user): string
+    {
+        if ($user !== null) {
+            // Usernames are ASCII without "@": a login with "@" can only have matched the email.
+            return mb_strtolower(str_contains($login, '@') ? (string)$user['email'] : (string)$user['username']);
+        }
+        $key = mb_strtolower($login);
+        if (class_exists(\Normalizer::class)) {
+            $decomposed = \Normalizer::normalize($key, \Normalizer::FORM_KD);
+            if (is_string($decomposed)) {
+                $key = (string)preg_replace('/\p{Mn}+/u', '', $decomposed);
+            }
+        }
+        return $key;
     }
 
     /**

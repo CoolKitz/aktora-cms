@@ -21,8 +21,12 @@ final class Turnstile
     /** Why the last verification failed: Cloudflare's error codes, or no-secret, no-response, unreachable, bad-answer. */
     private string $lastError = '';
 
-    /** $ip is optional for Cloudflare: the form of a visitor does not send it (the anonymised IP goes nowhere). */
-    public function verify(string $secret, string $token, string $ip = ''): bool
+    /**
+     * $ip is optional for Cloudflare: the form of a visitor does not send it (the anonymised IP goes nowhere).
+     * $hostnames: when given, the page the check was solved on (Cloudflare's "hostname") must be one of them.
+     * @param list<string> $hostnames
+     */
+    public function verify(string $secret, string $token, string $ip = '', array $hostnames = []): bool
     {
         $this->lastError = '';
         if ($secret === '') {
@@ -40,6 +44,13 @@ final class Turnstile
         }
         $json = json_decode($body, true);
         if (is_array($json) && ($json['success'] ?? false) === true) {
+            $host = $json['hostname'] ?? null;
+            if ($hostnames !== [] && is_string($host) && !in_array(rtrim(strtolower($host), '.'), array_map('strtolower', $hostnames), true)) {
+                // A token solved on another site that shows our site key (Cloudflare lets a key be used on several
+                // domains): not a visitor of this site.
+                $this->lastError = 'hostname-mismatch';
+                return false;
+            }
             return true;
         }
         $codes = is_array($json) && is_array($json['error-codes'] ?? null) ? array_filter($json['error-codes'], 'is_string') : [];

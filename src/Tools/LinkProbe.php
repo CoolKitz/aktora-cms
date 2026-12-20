@@ -47,8 +47,24 @@ final class LinkProbe
                 return ['state' => 'warning', 'detail' => 'porta o credenziali nell\'indirizzo: non controllato'];
             }
             $host = strtolower(trim($p['host'], '[]'));
+            if (preg_match('/[^\x00-\x7F]/', $host) === 1) {
+                // A domain written in Unicode (città.it) is checked under its punycode name, and that is the name
+                // given to cURL too: nothing left for cURL to convert, so the name resolved and pinned here is the one
+                // it connects to. The ASCII form then goes through the same rules as any other name.
+                $ascii = self::punycode($host);
+                if ($ascii === null) {
+                    return ['state' => 'warning', 'detail' => 'dominio con caratteri speciali: non controllato'];
+                }
+                $url = $scheme . '://' . $ascii . (isset($p['port']) ? ':' . $p['port'] : '') . ($p['path'] ?? '/') . (isset($p['query']) ? '?' . $p['query'] : '');
+                $host = $ascii;
+            }
             if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
                 $ips = [$host];
+            } elseif (preg_match('/^[a-z0-9_\-]+(\.[a-z0-9_\-]+)*\.?$/D', $host) !== 1 || preg_match('/(^|\.)(0x[0-9a-f]*|[0-9]+)\.?$/D', $host) === 1) {
+                // cURL decodes "%xx", converts IDN names (ⓛ → l) and reads "127.1" or "0x7f000001" as addresses before
+                // resolving: its host would no longer be the name checked here and pinned below, and it would look it
+                // up by itself (internal addresses).
+                return ['state' => 'warning', 'detail' => 'dominio con caratteri speciali: non controllato'];
             } else {
                 $ips = array_values(array_filter(($this->resolve)($host), static fn(string $ip): bool => filter_var($ip, FILTER_VALIDATE_IP) !== false));
             }
@@ -80,6 +96,29 @@ final class LinkProbe
             return self::judge($status);
         }
         return ['state' => 'broken', 'detail' => 'troppi reindirizzamenti'];
+    }
+
+    /**
+     * The punycode form of a Unicode domain, or null when it cannot be had (no intl extension, an invalid name) or
+     * when the name is not already in its normal form: a mapping that changes characters (ⓡ → r, fullwidth letters,
+     * "。" → ".") is what fooled the pinning before, and real sites are not written that way.
+     */
+    private static function punycode(string $host): ?string
+    {
+        if (!function_exists('idn_to_ascii') || !function_exists('idn_to_utf8')) {
+            return null;
+        }
+        $name = rtrim($host, '.');
+        $flags = IDNA_CHECK_BIDI | IDNA_CHECK_CONTEXTJ;
+        $ascii = idn_to_ascii($name, IDNA_NONTRANSITIONAL_TO_ASCII | $flags, INTL_IDNA_VARIANT_UTS46);
+        if (!is_string($ascii) || $ascii === '') {
+            return null;
+        }
+        $back = idn_to_utf8($ascii, IDNA_NONTRANSITIONAL_TO_UNICODE | $flags, INTL_IDNA_VARIANT_UTS46);
+        if (!is_string($back) || $back !== mb_strtolower($name, 'UTF-8')) {
+            return null;
+        }
+        return strtolower($ascii) . (str_ends_with($host, '.') ? '.' : '');
     }
 
     /** @return array{state: 'ok'|'broken'|'warning', detail: string} */

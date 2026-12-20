@@ -11,6 +11,7 @@ final class SessionManager
     /** @var array<string,mixed> */
     private array $data = [];
     private bool $testMode = false;
+    private bool $commitRegistered = false;
 
     public function __construct(
         private string $name,
@@ -60,8 +61,28 @@ final class SessionManager
         ]);
         session_start();
         $this->started = true;
-        $this->data = &$_SESSION;
+        // The data lives here, not in $_SESSION: plugin code runs in the same request and can read and write any
+        // superglobal (a plugin could otherwise sign whoever views its shortcode in as someone else). $_SESSION is
+        // filled again only by commit(), right before PHP writes it.
+        $this->data = is_array($_SESSION ?? null) ? $_SESSION : [];
+        $_SESSION = [];
+        if (!$this->commitRegistered) {
+            $this->commitRegistered = true;
+            register_shutdown_function(fn() => $this->commit());
+        }
         $this->enforceTimeouts();
+    }
+
+    /** Writes the session and closes it: what anyone puts in $_SESSION afterwards is never saved. */
+    public function commit(): void
+    {
+        if ($this->testMode || !$this->started || session_status() !== PHP_SESSION_ACTIVE) {
+            return;
+        }
+        $_SESSION = $this->data;
+        session_write_close();
+        $_SESSION = [];
+        $this->started = false;
     }
 
     private function enforceTimeouts(): void

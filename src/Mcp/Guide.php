@@ -335,8 +335,8 @@ final class Guide
         return trim((string)preg_replace('/\s+/u', ' ', $s));
     }
 
-    /** A name written by people using the site, marked as data: «…». */
-    private static function name(string $s): string
+    /** A name written by people using the site, marked as data: «…». Also used by Server::initialize. */
+    public static function name(string $s): string
     {
         return '«' . str_replace(['«', '»'], ['"', '"'], self::line($s)) . '»';
     }

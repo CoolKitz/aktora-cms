@@ -101,6 +101,10 @@ final class Scheduler
                 // a fragment it calls in a version nobody approved.
                 $reason = 'page_changed';
             }
+            if ($reason === null && ProposalCode::refused($this->app, $rev, (string)$page['html']) !== []) {
+                // Code its author could not write (a proposal saved before 0.60.1): never applied, also when scheduled.
+                $reason = 'proposal_code';
+            }
             if ($reason !== null) {
                 $this->record($uid, 'page.schedule_cancelled', $pageId, ['revision' => $rid, 'reason' => $reason]);
                 $done['cancelled']++;
@@ -193,8 +197,16 @@ final class Scheduler
         }
         if ($t['grant_id'] !== null) {
             // OAuth access tokens live an hour and are replaced on refresh: what lasts is the connection.
-            $g = $db->fetch('SELECT scopes, revoked_at FROM {oauth_grants} WHERE id = ?', [(int)$t['grant_id']]);
-            return $g !== null && $g['revoked_at'] === null && in_array('pages:publish', explode(' ', (string)$g['scopes']), true);
+            // Same rule as OAuthServer::usableGrant: changed credentials make the connection unusable, so what it
+            // scheduled must not go online either.
+            $g = $db->fetch('SELECT scopes, revoked_at, created_at FROM {oauth_grants} WHERE id = ?', [(int)$t['grant_id']]);
+            if ($g === null || $g['revoked_at'] !== null) {
+                return false;
+            }
+            if ($t['auth_changed_at'] !== null && (string)$t['auth_changed_at'] >= (string)$g['created_at']) {
+                return false;
+            }
+            return in_array('pages:publish', explode(' ', (string)$g['scopes']), true);
         }
         if ($t['revoked_at'] !== null) {
             return false;

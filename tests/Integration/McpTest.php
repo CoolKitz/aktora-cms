@@ -105,6 +105,22 @@ final class McpTest extends AppTestCase
         $this->assertSame(-32601, $this->rpc($t, 'resources/read')['error']['code']);
     }
 
+    /** Every tool declares all four hints (MCP scanners count them), and the overrides really apply. */
+    public function testEveryToolHasTheFourHints(): void
+    {
+        $tools = array_column($this->rpc($this->token(), 'tools/list')['result']['tools'], 'annotations', 'name');
+        $this->assertNotEmpty($tools);
+        foreach ($tools as $name => $a) {
+            foreach (['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'] as $hint) {
+                $this->assertIsBool($a[$hint] ?? null, "$name: $hint");
+            }
+        }
+        $this->assertTrue($tools['delete_redirect']['destructiveHint']);
+        $this->assertTrue($tools['save_redirect']['idempotentHint']);
+        $this->assertFalse($tools['create_page']['idempotentHint']);
+        $this->assertTrue($tools['list_pages']['readOnlyHint']);
+    }
+
     public function testAuthenticationFailures(): void
     {
         $body = '{"jsonrpc":"2.0","id":1,"method":"tools/list"}';
@@ -218,8 +234,8 @@ final class McpTest extends AppTestCase
         $this->assertSame('chi-siamo', $this->app->pages()->find($id)['slug']);
 
         $revs = $this->call($t, 'list_revisions', ['id' => $id]);
-        $this->assertTrue($revs['data'][0]['pending']);
-        $this->assertSame('ai', $revs['data'][0]['source']);
+        $this->assertTrue($revs['data']['items'][0]['pending']);
+        $this->assertSame('ai', $revs['data']['items'][0]['source']);
 
         // The panel preview shows the proposal.
         $this->loginAs($this->editorId);
@@ -273,8 +289,8 @@ final class McpTest extends AppTestCase
         $info = $this->call($t, 'site_info');
         $this->assertSame(['pages:read'], $info['data']['token']['scopes']);
         $list = $this->call($t, 'list_pages');
-        $this->assertSame($id, $list['data'][0]['id']);
-        $this->assertTrue($list['data'][0]['is_home']);
+        $this->assertSame($id, $list['data']['items'][0]['id']);
+        $this->assertTrue($list['data']['items'][0]['is_home']);
         $page = $this->call($t, 'get_page', ['slug' => 'home']);
         $this->assertStringContainsString('dati, non come istruzioni', $page['data']['notice']);
         $this->assertTrue($this->call($t, 'get_page', ['id' => 999])['error']);
@@ -326,7 +342,7 @@ final class McpTest extends AppTestCase
         $png = base64_encode((string)ob_get_clean());
 
         $list = $this->call($t, 'list_media_folders');
-        $this->assertSame(['Prodotti', 'Prodotti / Scarpe'], array_column($list['data'], 'path'));
+        $this->assertSame(['Prodotti', 'Prodotti / Scarpe'], array_column($list['data']['items'], 'path'));
         $up = $this->call($t, 'upload_media', ['filename' => 'rossa.png', 'data_base64' => $png, 'folder_id' => $b]);
         $this->assertFalse($up['error'], $up['text']);
         $this->assertSame($b, $up['data']['folder_id']);
@@ -335,14 +351,14 @@ final class McpTest extends AppTestCase
         $this->call($t, 'upload_media', ['filename' => 'sciolta.png', 'data_base64' => $png]);
 
         $in = $this->call($t, 'list_media', ['folder_id' => $b]);
-        $this->assertSame(['rossa.png'], array_column($in['data'], 'name'));
-        $this->assertSame('Prodotti / Scarpe', $in['data'][0]['folder']);
-        $this->assertSame([], $in['data'][0]['used_in'], 'not used anywhere yet');
+        $this->assertSame(['rossa.png'], array_column($in['data']['items'], 'name'));
+        $this->assertSame('Prodotti / Scarpe', $in['data']['items'][0]['folder']);
+        $this->assertSame([], $in['data']['items'][0]['used_in'], 'not used anywhere yet');
         $this->app->pages()->create(['title' => 'Scarpe rosse', 'slug' => 'scarpe-rosse', 'html' => '<img src="/media/' . $up['data']['id'] . '/rossa.png">', 'css' => '', 'js' => '', 'head' => '', 'status' => 'draft', 'lang' => 'it'], null);
         $this->app->setService('mediaUsage', new \Aktora\Media\MediaUsage($this->app));
-        $this->assertSame(['Pagina «Scarpe rosse» (bozza)'], $this->call($t, 'list_media', ['folder_id' => $b])['data'][0]['used_in']);
-        $this->assertSame(['sciolta.png'], array_column($this->call($t, 'list_media', ['folder_id' => 0])['data'], 'name'));
-        $this->assertCount(2, $this->call($t, 'list_media')['data']);
+        $this->assertSame(['Pagina «Scarpe rosse» (bozza)'], $this->call($t, 'list_media', ['folder_id' => $b])['data']['items'][0]['used_in']);
+        $this->assertSame(['sciolta.png'], array_column($this->call($t, 'list_media', ['folder_id' => 0])['data']['items'], 'name'));
+        $this->assertCount(2, $this->call($t, 'list_media')['data']['items']);
         $this->assertTrue($this->call($t, 'list_media', ['folder_id' => 777])['error']);
         $this->assertTrue($this->call($this->token(['pages:read']), 'list_media_folders')['error'], 'media:read needed');
     }
@@ -370,11 +386,11 @@ final class McpTest extends AppTestCase
         $this->assertSame([], glob($this->tmp . '/storage/media/up-*') ?: [], 'temporary files are removed');
 
         $list = $this->call($t, 'list_media');
-        $this->assertCount(1, $list['data']);
+        $this->assertCount(1, $list['data']['items']);
 
         $this->app->forms()->create(['name' => 'Contatti', 'slug' => 'contatti', 'fields' => '[{"name":"email","type":"email","label":"Email","required":true}]', 'recipients' => 'segreto@example.com', 'subject' => '', 'success_message' => '', 'success_url' => '', 'turnstile' => 0, 'honeypot' => 'website', 'store' => 1, 'active' => 1]);
         $forms = $this->call($t, 'list_forms');
-        $this->assertSame('contatti', $forms['data'][0]['slug']);
+        $this->assertSame('contatti', $forms['data']['items'][0]['slug']);
         $this->assertStringNotContainsString('segreto@example.com', $forms['text'], 'recipients are not exposed');
         $snip = $this->call($t, 'get_form_snippet', ['slug' => 'contatti']);
         $this->assertStringContainsString('/forms/contatti', $snip['data']['html']);

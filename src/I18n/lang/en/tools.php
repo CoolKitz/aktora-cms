@@ -569,6 +569,7 @@ return [
     'porta o credenziali nell\'indirizzo: non controllato' => 'port or credentials in the address: not checked',
     'dominio inesistente' => 'domain does not exist',
     'indirizzo interno o riservato: non controllato' => 'internal or reserved address: not checked',
+    'dominio con caratteri speciali: non controllato' => 'domain with special characters: not checked',
     'reindirizzamento circolare' => 'redirect loop',
     'troppi reindirizzamenti' => 'too many redirects',
     'estensione cURL non disponibile sul server' => 'cURL extension not available on the server',

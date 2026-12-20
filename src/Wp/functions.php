@@ -1684,8 +1684,12 @@ function current_user_can(string $capability, mixed ...$args): bool
     $can = fn(string $cap) => \Aktora\Users\Roles::can((string)$u['role'], $cap);
     return match ($capability) {
         'administrator' => $u['role'] === 'admin',
-        'manage_options', 'unfiltered_html', 'manage_network', 'update_core', 'edit_theme_options', 'switch_themes' => $can('manage_settings'),
-        'edit_posts', 'edit_pages', 'publish_posts', 'publish_pages', 'edit_others_posts', 'edit_others_pages', 'edit_published_posts', 'delete_posts', 'delete_pages', 'manage_categories', 'edit_post', 'edit_page', 'editor', 'author' => $can('manage_pages'),
+        'manage_options', 'manage_network', 'update_core', 'edit_theme_options', 'switch_themes' => $can('manage_settings'),
+        // Raw HTML and scripts: who may write code in the pages (an author's code is checked by ActiveContent).
+        'unfiltered_html' => $can('write_code'),
+        // Publishing and touching what is online or someone else's: who may publish, never the author.
+        'publish_posts', 'publish_pages', 'edit_others_posts', 'edit_others_pages', 'edit_published_posts', 'edit_published_pages' => $can('publish_pages'),
+        'edit_posts', 'edit_pages', 'delete_posts', 'delete_pages', 'manage_categories', 'edit_post', 'edit_page', 'editor', 'author' => $can('manage_pages'),
         'upload_files' => $can('manage_media'),
         'list_users', 'edit_users', 'create_users', 'delete_users', 'promote_users', 'remove_users' => $can('manage_users'),
         'install_plugins', 'activate_plugins', 'update_plugins', 'delete_plugins', 'edit_plugins', 'edit_files', 'install_themes', 'edit_themes' => false,
@@ -2088,8 +2092,10 @@ function wp_remote_request(string $url, array $args = []): array|WP_Error
     if ($ips === []) {
         return new WP_Error('http_request_failed', 'Host non risolvibile');
     }
+    // Same list as the importer: besides private and reserved ranges it also refuses CGNAT, NAT64, 6to4, benchmark,
+    // multicast and the other ranges that filter_var() lets through.
     foreach ($ips as $candidate) {
-        if (filter_var($candidate, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+        if (!\Aktora\Import\SafeFetcher::isPublicIp($candidate)) {
             return new WP_Error('http_request_failed', 'Destinazione non consentita');
         }
     }

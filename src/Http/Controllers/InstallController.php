@@ -34,13 +34,23 @@ final class InstallController extends BaseController
     }
 
     /**
+     * Anyone can open the installer until the site is installed: the paths it shows are relative to the site's
+     * folder (never where it sits on the server), and the backups already on the server are listed only to whoever
+     * gave the installation code.
      * @param array<string,mixed> $values
      * @param list<string> $errors
      */
-    private function page(array $values, array $errors = [], int $status = 200): Response
+    private function page(array $values, array $errors = [], int $status = 200, bool $keyGiven = false): Response
     {
-        return $this->render('admin/install', ['checks' => $this->checks(), 'values' => $values, 'errors' => $errors, 'keyFile' => $this->installKeyPath(),
-            'backups' => $this->app->backups()->list(), 'backupDir' => $this->app->backups()->dir()], $status);
+        return $this->render('admin/install', ['checks' => $this->checks(), 'values' => $values, 'errors' => $errors, 'keyFile' => $this->shown($this->installKeyPath()),
+            'backups' => $keyGiven ? $this->app->backups()->list() : [], 'backupDir' => $this->shown($this->app->backups()->dir()), 'keyGiven' => $keyGiven], $status);
+    }
+
+    /** A path as the owner finds it via FTP: relative to the site's folder when inside it. */
+    private function shown(string $path): string
+    {
+        $root = rtrim($this->app->rootDir(), '/') . '/';
+        return str_starts_with($path, $root) ? substr($path, strlen($root)) : $path;
     }
 
     private function installKeyPath(): string
@@ -89,7 +99,8 @@ final class InstallController extends BaseController
         $errors = [];
         $key = $this->installKey();
         $given = strtoupper(trim($request->postString('install_key')));
-        if ($key === null || !hash_equals($key, $given)) {
+        $keyGiven = $key !== null && hash_equals($key, $given);
+        if (!$keyGiven) {
             $errors[] = PanelText::t('Codice di installazione mancante o errato: lo trovi via FTP nel file storage/install.key.');
         }
         foreach ($this->checks() as $check) {
@@ -114,7 +125,7 @@ final class InstallController extends BaseController
 
         if ($errors || $db === null) {
             unset($v['password'], $v['db_pass']);
-            return $this->page($v, $errors, 422);
+            return $this->page($v, $errors, 422, $keyGiven);
         }
 
         $appKey = Crypto::generateKey();
@@ -208,6 +219,7 @@ final class InstallController extends BaseController
             'nonce' => $this->app->nonce(),
             'url' => fn(string $p = '/') => $this->app->url($p),
             'version' => App::VERSION,
+            'assetVersion' => $this->app->assetVersion(),
             'restored' => $restored,
             'moved' => $moved,
         ]));
@@ -283,7 +295,8 @@ final class InstallController extends BaseController
         $password = $request->postString('backup_password');
         $errors = [];
         $key = $this->installKey();
-        if ($key === null || !hash_equals($key, strtoupper(trim($request->postString('install_key'))))) {
+        $keyGiven = $key !== null && hash_equals($key, strtoupper(trim($request->postString('install_key'))));
+        if (!$keyGiven) {
             $errors[] = PanelText::t('Codice di installazione mancante o errato: lo trovi via FTP nel file storage/install.key.');
         }
         foreach ($this->checks() as $check) {
@@ -304,7 +317,7 @@ final class InstallController extends BaseController
         if (!$errors) {
             if ($uploaded) {
                 if ((int)$file['error'] !== UPLOAD_ERR_OK || !is_string($file['tmp_name'] ?? null)) {
-                    $errors[] = PanelText::t('Il file non è arrivato (forse è più grande del limite del server): mettilo via FTP nella cartella {dir} e sceglilo dall\'elenco.', ['dir' => $backups->dir()]);
+                    $errors[] = PanelText::t('Il file non è arrivato (forse è più grande del limite del server): mettilo via FTP nella cartella {dir} e sceglilo dall\'elenco.', ['dir' => $this->shown($backups->dir())]);
                 } else {
                     try {
                         $name = $backups->import($file['tmp_name'], (string)($file['name'] ?? 'backup'));
@@ -336,12 +349,12 @@ final class InstallController extends BaseController
         $db = $errors ? null : $this->openDatabase($dbConfig, $errors);
         if ($errors || $db === null || $path === null) {
             unset($v['db_pass']);
-            return $this->page($v, $errors, 422);
+            return $this->page($v, $errors, 422, $keyGiven);
         }
 
         $config = self::config(Crypto::generateKey(), $dbConfig);
         if (!$this->writeConfig($config)) {
-            return $this->page($v, [PanelText::t('Impossibile scrivere config/config.php. Rendi scrivibile la cartella config/.')], 500);
+            return $this->page($v, [PanelText::t('Impossibile scrivere config/config.php. Rendi scrivibile la cartella config/.')], 500, $keyGiven);
         }
         $config['storage_dir'] = $this->app->storageDir();
         $moved = null;
@@ -365,7 +378,7 @@ final class InstallController extends BaseController
             $this->app->logger()->error('Installer restore failed: ' . $e->getMessage());
             $this->undo($db, $dbConfig);
             unset($v['db_pass']);
-            return $this->page($v, [$e instanceof BackupException ? $e->getMessage() : PanelText::t('Ripristino non riuscito: niente è stato lasciato a metà, puoi riprovare (dettagli in storage/logs).')], 500);
+            return $this->page($v, [$e instanceof BackupException ? $e->getMessage() : PanelText::t('Ripristino non riuscito: niente è stato lasciato a metà, puoi riprovare (dettagli in storage/logs).')], 500, $keyGiven);
         }
         $this->finish();
         return $this->done(true, $moved);
@@ -440,8 +453,8 @@ final class InstallController extends BaseController
             $checks[] = ['label' => PanelText::t('Estensione {name}', ['name' => $ext]), 'ok' => extension_loaded($ext), 'required' => true, 'detail' => extension_loaded($ext) ? 'ok' : PanelText::t('mancante')];
         }
         $checks[] = ['label' => 'Argon2id', 'ok' => defined('PASSWORD_ARGON2ID'), 'required' => true, 'detail' => defined('PASSWORD_ARGON2ID') ? 'ok' : PanelText::t('PHP compilato senza Argon2')];
-        $checks[] = ['label' => PanelText::t('Cartella config/ scrivibile'), 'ok' => is_writable($root . '/config'), 'required' => true, 'detail' => $root . '/config'];
-        $checks[] = ['label' => PanelText::t('Cartella storage/ scrivibile'), 'ok' => is_writable($this->app->storageDir()), 'required' => true, 'detail' => $this->app->storageDir()];
+        $checks[] = ['label' => PanelText::t('Cartella config/ scrivibile'), 'ok' => is_writable($root . '/config'), 'required' => true, 'detail' => 'config/'];
+        $checks[] = ['label' => PanelText::t('Cartella storage/ scrivibile'), 'ok' => is_writable($this->app->storageDir()), 'required' => true, 'detail' => $this->shown($this->app->storageDir())];
         $checks[] = ['label' => PanelText::t('HTTPS attivo'), 'ok' => (bool)$this->app->request()?->secure, 'required' => false, 'detail' => PanelText::t('Consigliato: attiva un certificato SSL sul dominio')];
         return $checks;
     }

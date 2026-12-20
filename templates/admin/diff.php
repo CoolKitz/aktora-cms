@@ -50,11 +50,12 @@ $line = static function (array $l) use ($e): string {
 <?php if (in_array('HTML', array_column($changed, 'label'), true)): ?><p class="help"><?= $e($t('Per rendere leggibile il confronto, le righe di codice molto lunghe sono mostrate andando a capo tra un tag e l\'altro: il contenuto salvato non cambia.')) ?></p><?php endif; ?>
 
 <?php if (!empty($snippetsChanged)): ?><div class="flash flash-warn"><?= $e($t('Cambiati dopo questa proposta: {names} (frammenti che richiama). Il confronto qui sopra non li comprende: guarda l\'anteprima, che li mostra come sono ora.', ['names' => implode(', ', $snippetsChanged)])) ?></div><?php endif; ?>
+<?php if (!empty($codeRefused)): ?><div class="flash flash-error"><?= $e($codeRefused) ?></div><?php endif; ?>
 <?php if ($changed): ?>
 <div class="actions">
   <a class="btn btn-ghost" href="<?= $e($url($previewUrl)) ?>" target="_blank" rel="noopener"><?= $e($t('Anteprima')) ?></a>
   <?php if ($pending): ?>
-  <?php if ($canDecide ?? true): ?>
+  <?php if (($canDecide ?? true) && empty($codeRefused)): ?>
   <form method="post" action="<?= $e($url($base . '/revisions/' . (int)$rev['id'] . '/restore')) ?>">
     <input type="hidden" name="_token" value="<?= $e($csrf) ?>">
     <input type="hidden" name="snippets_seen" value="<?= $e($snippetsSeen ?? '') ?>">
