@@ -169,10 +169,10 @@ final class BackupService
     /**
      * Restores a backup: everything is extracted and authenticated first, then the database is replaced in one
      * transaction and file folders are swapped. Returns a short summary. $afterUpdate: the backup the updater took
-     * just before a failed update (see Update\Updater).
+     * just before a failed update (see Update\Updater). $sameSite: a way back of an update on this site (its own backup
+     * of minutes before), so the sessions stay.
      * @return array{tables:int, rows:int, files:int}
      */
-    /** @param bool $sameSite a way back of an update on this site (its own backup of minutes before): sessions stay */
     public function restore(string $name, ?string $password, bool $afterUpdate = false, bool $sameSite = false): array
     {
         @set_time_limit(900);
