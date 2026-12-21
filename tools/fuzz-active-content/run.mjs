@@ -23,8 +23,13 @@ const cases = readFileSync(`${DIR}/cases.jsonl`, 'utf8').trim().split('\n').map(
 const chrome = spawn(process.env.AKTORA_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     ['--headless=new', '--remote-debugging-port=' + CDP, '--user-data-dir=' + mkdtempSync(`${DIR}/chrome-`), '--no-first-run',
         '--autoplay-policy=no-user-gesture-required', ...(process.env.AKTORA_CHROME ? ['--no-sandbox'] : []), 'about:blank'], { stdio: 'ignore' });
-await wait(1500);
-const list = await (await fetch(`http://127.0.0.1:${CDP}/json`)).json();
+// Chrome takes longer to start on a CI runner: ask until it answers (at most 30 s).
+let list = null;
+for (let i = 0; i < 60 && list === null; i++) {
+    await wait(500);
+    list = await fetch(`http://127.0.0.1:${CDP}/json`).then((r) => r.json()).catch(() => null);
+}
+if (list === null) throw new Error(`Chrome non risponde sulla porta ${CDP}`);
 const ws = new WebSocket(list.find((t) => t.type === 'page').webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
 let id = 0;
