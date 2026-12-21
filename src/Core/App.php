@@ -94,7 +94,7 @@ use Aktora\Users\UserRepository;
 
 final class App
 {
-    public const VERSION = '0.61.0';
+    public const VERSION = '0.61.1';
 
     /** What a user who must add a passkey may still reach: the page that adds it, the password confirmation, exit. */
     private const PASSKEY_FREE_PATHS = ['/admin/passkey/setup', '/admin/passkey/options', '/admin/passkey', '/admin/logout',
@@ -1187,8 +1187,11 @@ final class App
             // host) never counts as the panel.
             $refPath = (string)parse_url((string)$request->header('referer'), PHP_URL_PATH);
             $base = $request->basePath;
+            $refPanelPath = $base === '' ? $refPath : substr($refPath, strlen($base));
             $fromPanel = ($base === '' || str_starts_with($refPath, $base . '/'))
-                && PanelAddress::isPanelPath($base === '' ? $refPath : substr($refPath, strlen($base)));
+                && PanelAddress::isPanelPath($refPanelPath)
+                // A plugin's page runs the plugin's script: from there only the plugins' own actions.
+                && (!PanelAddress::isPluginPage($refPanelPath) || PanelAddress::isPluginAction($request->path));
             if ($request->isMethodSafe() || !$fromPanel) {
                 $this->logger()->warning('Panel request from a script refused', ['path' => mb_substr($request->path, 0, 191), 'method' => $request->method]);
                 return Response::text('Richiesta al pannello non consentita da uno script.', 403);
@@ -1352,7 +1355,7 @@ final class App
             $this->session();
         }
 
-        if ($route['csrf'] && !$request->isMethodSafe() && !$this->csrf()->validate($request)) {
+        if ($route['csrf'] && !$request->isMethodSafe() && !$this->csrf()->validate($request, PanelAddress::isPluginAction($request->path))) {
             $this->audit()->record($this->auth()->user()['id'] ?? null, 'csrf.rejected', null, $request->path, $request->ip, $request->userAgent());
             if ($request->header('x-aktora-step') === '1') {
                 return Response::json(['status' => 'login', 'message' => \Aktora\I18n\PanelText::t('La sessione è scaduta: ricarica la pagina e accedi di nuovo.')], 419);

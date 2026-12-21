@@ -600,6 +600,7 @@ final class PublicCsp
                 continue;
             }
             foreach (ScriptScan::attributeValues($t['attrs']) as $name => $value) {
+                $name = (string)$name; // an attribute named "1" is an int key
                 if (preg_match('/^on[a-z]{3,30}$/D', $name) === 1) {
                     $n++;
                 } elseif (in_array($name, ['href', 'src', 'action', 'formaction', 'xlink:href', 'data'], true)

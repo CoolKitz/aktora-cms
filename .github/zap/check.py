@@ -17,6 +17,8 @@ KNOWN = [
      'the previewed public form: public forms use a honeypot and limits, not a session token'),
     ('6', r'/admin/media/', lambda a, i: a.get('confidence') == '1' and not i.get('evidence'),
      'low-confidence guess (same answer with the path as value): folder names and moves are database rows, no file path'),
+    ('6', r'/admin/ai-access/(grants/)?\d+/scopes$', lambda a, i: a.get('confidence') == '1' and not i.get('evidence'),
+     'low-confidence guess (same answer with the path as value): the posted scopes are intersected with the fixed list of the role, never a path'),
     ('40025', r'.*', None, 'Proxy Disclosure inferred from the Server header; TRACE answers 405, no proxy in front'),
 ]
 

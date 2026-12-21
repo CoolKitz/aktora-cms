@@ -501,4 +501,96 @@ final class AttackGlobalContentTest extends AppTestCase
         $this->assertSame(1, preg_match('/data-field-defaults="([^"]*)"/', $r->body(), $m));
         $this->assertIsArray(json_decode(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'), true));
     }
+
+    // ---- differential fuzzing against Chrome (12/2026): what the public page does to the HTML after the check ----
+
+    /**
+     * Event handlers and javascript: addresses of a rendered page as the browser builds them (Dom\HTMLDocument, the
+     * HTML5 parser, from PHP 8.4); null before 8.4, where the string checks of each test stand alone.
+     * @return list<string>|null
+     */
+    private static function liveCode(string $html): ?array
+    {
+        if (!class_exists(\Dom\HTMLDocument::class)) {
+            return null;
+        }
+        $out = [];
+        foreach (\Dom\HTMLDocument::createFromString($html, LIBXML_NOERROR)->querySelectorAll('body *') as $el) {
+            foreach ($el->attributes as $a) {
+                if (str_starts_with($a->name, 'on') || str_contains(strtolower((string)preg_replace('/[\x00-\x20]+/', '', $a->value)), 'javascript:')) {
+                    $out[] = strtolower($el->tagName) . '[' . $a->name . ']';
+                }
+            }
+        }
+        return $out;
+    }
+
+    private function publicImage(): int
+    {
+        $p = $this->tmp . '/fuzz.jpg';
+        imagejpeg(imagecreatetruecolor(900, 600), $p, 90);
+        return (int)$this->app->media()->store(['name' => 'foto.jpg', 'type' => '', 'tmp_name' => $p, 'error' => 0, 'size' => filesize($p)], null, 'public')['id'];
+    }
+
+    private function publicPage(string $slug, string $html): string
+    {
+        $this->app->pages()->create(['slug' => $slug, 'title' => 'T', 'status' => 'published', 'html' => $html, 'css' => '', 'js' => '', 'lang' => 'it'], null);
+        return $this->get('/' . $slug)->body();
+    }
+
+    /**
+     * A tool tag (<!--strumento:ricerca-->, indice, recensioni, lingue) inside an attribute value is text: put there,
+     * the tool's HTML closed the attribute and the text after it (an <img onerror> the check read as text) became a tag.
+     */
+    public function testToolTagsInsideAnAttributeStayText(): void
+    {
+        foreach (['search', 'toc'] as $tool) {
+            $this->app->tools()->save($tool, true, $this->app->tools()->config($tool));
+        }
+        foreach (['ricerca', 'indice'] as $i => $tag) {
+            $html = '<h2>a</h2><p title="<!--strumento:' . $tag . '--><img src=x onerror=alert(1)>">x</p>';
+            $this->assertSame([], ActiveContent::items($html), 'an Author may save it');
+            $out = $this->publicPage('in-attributo-' . $i, $html);
+            $this->assertStringContainsString('title="<!--strumento:' . $tag . '--><img src=x onerror=alert(1)>"', $out, $tag);
+            $this->assertSame([], self::liveCode($out) ?? [], $tag);
+        }
+        $out = $this->publicPage('normale', '<h2>a</h2><!--strumento:indice--><p>x</p><!--strumento:ricerca-->');
+        $this->assertStringContainsString('aktora-toc', $out);
+        $this->assertStringContainsString('aktora-search', $out);
+    }
+
+    /**
+     * An unquoted style may hold a quote after the media address (style=x:url(/media/1/a.jpg)"onload=…): versioned
+     * and put in quotes, that text closed them and became an attribute. Such a value is left as it was written.
+     */
+    public function testAnUnquotedValueWithAQuoteIsNotRewrittenIntoQuotes(): void
+    {
+        $id = $this->publicImage();
+        foreach (['<img src=/media/' . $id . '/foto.jpg style=x:url(/media/' . $id . '/foto.jpg)"onload=alert(1)//>', '<svg style=x:url(/media/' . $id . '/foto.jpg)"onload=alert(1)//></svg>'] as $i => $html) {
+            $this->assertSame([], ActiveContent::items($html), 'an Author may save it');
+            $out = $this->publicPage('stile-' . $i, $html);
+            $this->assertStringContainsString('style=x:url(/media/' . $id . '/foto.jpg)"onload=alert(1)/', $out, 'left as written');
+            $this->assertSame([], self::liveCode($out) ?? []);
+        }
+        $out = $this->publicPage('stile-normale', '<p style=background:url(/media/' . $id . '/foto.jpg)>y</p>');
+        $this->assertSame(1, preg_match('#<p style="background:url\(/media/' . $id . '/foto\.jpg\?v=[0-9a-f]+\)">#', $out), 'an ordinary unquoted style is still versioned');
+    }
+
+    /** Numeric references are read with any number of leading zeros, as browsers read them. */
+    public function testNumericReferencesWithManyZerosAreRead(): void
+    {
+        foreach (['<a href="&#00000106avascript:alert(1)">x</a>', '<a href="javascri&#x00000070t:alert(1)">x</a>', '<a href="&#0000000000000106;avascript:alert(1)">x</a>'] as $html) {
+            $this->assertNotSame([], ActiveContent::items($html), $html);
+        }
+        $this->assertSame([], ActiveContent::items('<a href="/pagina?x=&#00000065;&#x0000000041">x</a>'), 'other characters spelled that way are fine');
+        $this->assertSame([], ActiveContent::items('<a href="&#99999999999106avascript:x">x</a>'), 'too large a number is one character, not a "j"');
+    }
+
+    /** An attribute named with digits (<p 1>) is an int key: the check reads it instead of failing. */
+    public function testAttributesNamedWithDigitsDoNotBreakTheCheck(): void
+    {
+        $this->assertSame([], ActiveContent::items('<p 1 2024="x">y</p>'));
+        $this->assertNotSame([], ActiveContent::items('<p 1 onclick="alert(1)">y</p>'));
+        $this->assertSame(0, PublicCsp::countInlineHandlers('<p 1 2="x">y</p>'));
+    }
 }

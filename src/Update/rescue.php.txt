@@ -77,7 +77,8 @@ declare(strict_types=1);
             \Aktora\Update\SchemaSnapshot::restore($app->db(), $schema['tables'], $schema['added']);
             // During an update nothing changed meanwhile: tokens and OAuth apps are kept. Back from a finished
             // update they are revoked, as in any restore.
-            $app->backups()->restore($backup, null, empty($state['revoke']));
+            // Sessions stay: the backup is this site's own (an older version ignores the fourth argument).
+            $app->backups()->restore($backup, null, empty($state['revoke']), true);
             // The restored settings are those of before the update: the automatic updates must not install this
             // version again by themselves.
             $app->settings()->set('update_auto_skip', (string)($state['to'] ?? ''));

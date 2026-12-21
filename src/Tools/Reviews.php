@@ -343,7 +343,14 @@ final class Reviews
             return '';
         }
         $c = $this->app->tools()->config('reviews');
-        $layout = isset(self::LAYOUTS[$layout]) ? $layout : (string)($c['layout'] ?? 'carousel');
+        $wanted = isset(self::LAYOUTS[$layout]) ? $layout : (string)($c['layout'] ?? 'carousel');
+        // A name from the list, never the stored text: it ends up in a class attribute.
+        $layout = 'carousel';
+        foreach (array_keys(self::LAYOUTS) as $name) {
+            if ($name === $wanted) {
+                $layout = $name;
+            }
+        }
         $e = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $t = $this->app->text();
         $dec = $t->lang() === 'en' ? '.' : ',';

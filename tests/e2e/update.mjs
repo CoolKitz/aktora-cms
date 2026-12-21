@@ -116,9 +116,17 @@ try {
         await ev(`(() => { const i = document.querySelector('input[name=confirm]'); if (i) i.value = 'TORNA INDIETRO'; return 1; })()`);
         if (!(await submit('/updates\\/rollback/'))) fail('"Torna alla versione precedente" non trovato');
         let back = '';
+        let signedInAgain = false;
         for (let i = 0; i < 90 && !back.includes('Aktora ' + from); i++) {
             await wait(2000);
             await go('/admin/updates');
+            // Up to 0.61.0 the older code's restore signs everyone out after a way back from a finished update:
+            // signing in again is fine, being stuck is not.
+            if (!signedInAgain && (await path()) === '/admin/login') {
+                signedInAgain = true;
+                await login();
+                await go('/admin/updates');
+            }
             back = await text();
         }
         if (!back.includes('Aktora ' + from)) fail('dopo il ritorno indietro la pagina non dice Aktora ' + from + ': ' + back.slice(0, 160));

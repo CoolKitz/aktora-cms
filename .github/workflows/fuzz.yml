@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026-present Mauro Vallotti
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# Differential fuzzing, once a week: thousands of generated HTML cases go through the author code check
+# (ActiveContent, HtmlScan, the page and public-site rendering) and through a real headless Chrome. Fails if a case
+# an Author may save runs code in Chrome. A new seed each week, so the cases change; the seed is in the log to
+# reproduce a failure locally with tools/fuzz-active-content/run.sh <dir> <cases> <seed> [full].
+name: Fuzzing del codice degli autori
+
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: Confronto con Chrome
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.2'
+          extensions: gd, mbstring, pdo_sqlite, sodium, zip
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Dipendenze (composer install --no-dev)
+        run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress --prefer-dist
+      - name: Pagina e frammenti
+        env:
+          AKTORA_CHROME: /usr/bin/google-chrome
+        run: |
+          seed=$(date +%G%V)
+          echo "seme: $seed"
+          bash tools/fuzz-active-content/run.sh "$RUNNER_TEMP/fuzz-page" 10000 "$seed"
+      - name: Come il sito pubblico (strumenti e media)
+        env:
+          AKTORA_CHROME: /usr/bin/google-chrome
+        run: |
+          seed=$(( $(date +%G%V) + 1 ))
+          echo "seme: $seed"
+          bash tools/fuzz-active-content/run.sh "$RUNNER_TEMP/fuzz-full" 10000 "$seed" full
+      - name: Casi divergenti
+        if: failure()
+        run: grep -h '^DIVERGENZA' "$RUNNER_TEMP"/fuzz-*/run.log | head -50 || true

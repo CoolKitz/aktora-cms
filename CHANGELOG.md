@@ -6,6 +6,19 @@ La data è quella in cui la versione è stata completata nel codice. Le versioni
 
 ## [Non ancora pubblicato]
 
+## [0.61.1] - 2026-12-21
+
+### Sicurezza
+- Il controllo del codice per chi non può scrivere JavaScript (ruolo Autore) copre anche le trasformazioni che il sito applica dopo: i tag degli strumenti si sostituiscono solo dove sono veri commenti, la riscrittura degli indirizzi dei media non cambia più il significato di un attributo senza virgolette, e i riferimenti numerici scritti con molti zeri si leggono come li legge il browser. Trovato con un confronto automatico contro Chrome su decine di migliaia di casi.
+- Pagine dei plugin nel pannello: il loro codice riceve un token proprio, valido solo per le azioni dei plugin, e non può più agire nel resto del pannello con la sessione dell'amministratore. Trovato provando plugin WordPress veri.
+
+### Corretto
+- Un attributo con un nome fatto di sole cifre non causa più un errore nel salvataggio.
+- La scansione settimanale con OWASP ZAP non fallisce più alla pulizia finale.
+
+### Aggiunto
+- La scansione dei plugin avvisa quando un plugin usa la sessione PHP: in Aktora non ne vede i dati e non può cambiarla, quindi può non funzionare come su WordPress.
+
 ## [0.61.0] - 2026-12-20
 
 ### Sicurezza

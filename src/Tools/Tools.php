@@ -671,11 +671,11 @@ final class Tools
             // tag simply goes away.
             $n = 0;
             $shown = false;
-            $html = (string)preg_replace_callback(self::LANG_TAG, function () use (&$n, &$shown, $page): string {
+            $html = \Aktora\Pages\HtmlScan::replaceComments($html, self::LANG_TAG, function () use (&$n, &$shown, $page): string {
                 $block = $page !== null && $this->enabled('languages') ? $this->app->languages()->switcher($page, ++$n) : '';
                 $shown = $shown || $block !== '';
                 return $block;
-            }, $html, 5);
+            }, 5);
             if ($shown) {
                 $assets[] = '<style>' . Languages::CSS . '</style><script>' . Languages::JS . '</script>';
             }
@@ -687,7 +687,7 @@ final class Tools
             $nav = '<nav class="aktora-toc' . ($c['numbered'] ? ' toc-numbered' : '') . '" aria-label="' . $e($title) . '" data-levels="' . ($c['levels'] === 'h2h3' ? 'h2,h3' : 'h2') . '" hidden>'
                 . ($c['collapsible'] ? '<details open><summary class="toc-title">' . $e($title) . '</summary><ol class="toc-list"></ol></details>' : '<p class="toc-title">' . $e($title) . '</p><ol class="toc-list"></ol>')
                 . '</nav>';
-            $html = (string)preg_replace_callback('/<!--\s*strumento\s*:\s*indice\s*-->/i', static fn(): string => $nav, $html, 1);
+            $html = \Aktora\Pages\HtmlScan::replaceComments($html, '/<!--\s*strumento\s*:\s*indice\s*-->/i', static fn(): string => $nav, 1);
             $assets[] = '<style>' . self::TOC_CSS . '</style><script>' . self::TOC_JS . '</script>';
         }
         if ($this->enabled('gallery') && str_contains($html, 'data-aktora-galleria')) {
@@ -705,19 +705,19 @@ final class Tools
         }
         if ($this->enabled('search') && (str_contains($html, 'data-aktora-search') || preg_match(self::SEARCH_TAG, $html) === 1)) {
             $n = 0;
-            $html = (string)preg_replace_callback(self::SEARCH_TAG, function () use (&$n): string {
+            $html = \Aktora\Pages\HtmlScan::replaceComments($html, self::SEARCH_TAG, function () use (&$n): string {
                 return $this->searchForm('', ++$n);
-            }, $html, 5);
+            }, 5);
             $assets[] = '<style>' . self::SEARCH_CSS . '</style><script>' . self::SEARCH_JS . '</script>';
         }
         if ($this->enabled('reviews') && preg_match(self::REVIEWS_TAG, $html) === 1) {
             $n = 0;
             $used = false;
-            $html = (string)preg_replace_callback(self::REVIEWS_TAG, function (array $m) use (&$n, &$used): string {
+            $html = \Aktora\Pages\HtmlScan::replaceComments($html, self::REVIEWS_TAG, function (array $m) use (&$n, &$used): string {
                 $block = $this->app->reviews()->render(Reviews::TAG_LAYOUTS[strtolower($m[1] ?? '')] ?? '', ++$n);
                 $used = $used || $block !== '';
                 return $block;
-            }, $html, 5);
+            }, 5);
             if ($used) {
                 $assets[] = '<style>' . Reviews::CSS . '</style><script>' . Reviews::JS . '</script>';
             }

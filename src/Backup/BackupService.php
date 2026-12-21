@@ -169,10 +169,11 @@ final class BackupService
     /**
      * Restores a backup: everything is extracted and authenticated first, then the database is replaced in one
      * transaction and file folders are swapped. Returns a short summary. $afterUpdate: the backup the updater took
-     * just before a failed update (see Update\Updater).
+     * just before a failed update (see Update\Updater). $sameSite: a way back of an update on this site (its own backup
+     * of minutes before), so the sessions stay.
      * @return array{tables:int, rows:int, files:int}
      */
-    public function restore(string $name, ?string $password, bool $afterUpdate = false): array
+    public function restore(string $name, ?string $password, bool $afterUpdate = false, bool $sameSite = false): array
     {
         @set_time_limit(900);
         $path = $this->path($name);
@@ -217,7 +218,9 @@ final class BackupService
                 $this->app->oauth()->revokeAll();
                 // The same goes for the sessions open in the panel: a user id may now be someone else (a backup of
                 // another site), so whoever was signed in signs in again. One second ahead: AuthService compares with ">".
-                $this->app->db()->run('UPDATE {users} SET auth_changed_at = ?', [gmdate('Y-m-d H:i:s', time() + 1)]);
+                if (!$sameSite) {
+                    $this->app->db()->run('UPDATE {users} SET auth_changed_at = ?', [gmdate('Y-m-d H:i:s', time() + 1)]);
+                }
             }
             $this->app->pageCache()->clear();
             // The restored schedules replace the current ones: look at them again on the next request.
