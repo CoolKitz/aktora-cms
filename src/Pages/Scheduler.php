@@ -67,6 +67,12 @@ final class Scheduler
         try {
             $this->runDue($now, $done);
         } finally {
+            try {
+                // The proposal emails of assistants that can publish, once their wait is over.
+                $this->app->notifier()->flushDue();
+            } catch (\Throwable $e) {
+                $this->app->logger()->warning('Scheduler: proposal emails: ' . $e->getMessage());
+            }
             // Even if something failed halfway, what did change must not keep being served from the cache.
             if ($done['applied'] + $done['published'] + $done['unpublished'] > 0) {
                 $this->app->pageCache()->clear();
@@ -110,14 +116,18 @@ final class Scheduler
                 $done['cancelled']++;
                 continue;
             }
+            $changes = \Aktora\Notify\ChangeList::compute($page, $rev, \Aktora\Notify\ChangeList::PAGE);
+            $previous = (int)$db->value('SELECT MAX(id) FROM {page_revisions} WHERE page_id = ? AND pending = 0', [$pageId]);
             if ($this->app->pages()->applyRevision($pageId, $rid, $uid)) {
                 $this->record($uid, 'page.proposal_scheduled_apply', $pageId, ['revision' => $rid]);
+                $this->tellAiPublished(self::id($r['apply_token_id']), $pageId, (string)$page['title'], $changes,
+                    $this->app->notifier()->takeSummary('page', $rid), $previous > 0 ? '/admin/pages/' . $pageId . '/revisions/' . $previous . '/diff' : '');
                 $this->app->notifier()->proposalDecided('page', $pageId, (string)$page['title'], $rev['user_id'] !== null ? (int)$rev['user_id'] : null, 'applied', $uid);
                 $done['applied']++;
             }
         }
 
-        $due = $db->fetchAll("SELECT id, slug, schedule_user_id, schedule_token_id FROM {pages} WHERE status = 'draft' AND publish_at IS NOT NULL AND publish_at <= ?", [$now]);
+        $due = $db->fetchAll("SELECT id, slug, title, schedule_user_id, schedule_token_id FROM {pages} WHERE status = 'draft' AND publish_at IS NOT NULL AND publish_at <= ?", [$now]);
         foreach ($due as $p) {
             $id = (int)$p['id'];
             $uid = self::id($p['schedule_user_id']);
@@ -134,6 +144,7 @@ final class Scheduler
             )->rowCount() === 1;
             if ($ok) {
                 $this->record($uid, 'page.scheduled_publish', $id, ['slug' => $p['slug']]);
+                $this->tellAiPublished(self::id($p['schedule_token_id']), $id, (string)($p['title'] ?? $p['slug']), [], '', '');
                 $done['published']++;
             }
         }
@@ -166,6 +177,10 @@ final class Scheduler
             $db->value('SELECT MIN(apply_at) FROM {page_revisions} WHERE pending = 1 AND apply_at IS NOT NULL'),
         ], static fn($v) => is_string($v) && $v !== '');
         $next = time() + self::IDLE_RECHECK;
+        $mail = $this->app->notifier()->nextDue();
+        if ($mail !== null) {
+            $next = min($next, $mail);
+        }
         foreach ($times as $t) {
             $ts = SiteTime::timestamp($t);
             if ($ts !== null) {
@@ -215,6 +230,25 @@ final class Scheduler
             return false;
         }
         return in_array('pages:publish', explode(' ', (string)$t['scopes']), true);
+    }
+
+    /**
+     * A change an assistant had scheduled went online: the approvers get the "published" email (only for assistants;
+     * what a person scheduled from the panel they already know).
+     * @param list<array{field:string, added:int, removed:int, whole:bool}> $changes
+     */
+    private function tellAiPublished(?int $tokenId, int $pageId, string $title, array $changes, string $summary, string $backPath): void
+    {
+        if ($tokenId === null) {
+            return;
+        }
+        try {
+            $t = $this->app->db()->fetch('SELECT t.name, u.username FROM {api_tokens} t JOIN {users} u ON u.id = t.user_id WHERE t.id = ?', [$tokenId]);
+            $this->app->notifier()->aiPublished('page_scheduled', 'page:' . $pageId, $title, (string)($t['name'] ?? ''), (string)($t['username'] ?? ''),
+                $changes, $summary, $backPath, '/admin/pages/' . $pageId . '/revisions');
+        } catch (\Throwable $e) {
+            $this->app->logger()->warning('Scheduler: published email: ' . $e->getMessage());
+        }
     }
 
     private static function id(mixed $v): ?int

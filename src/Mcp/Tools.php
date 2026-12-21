@@ -9,6 +9,8 @@ use Aktora\Core\App;
 use Aktora\Core\Request;
 use Aktora\Forms\FormFields;
 use Aktora\I18n\PanelText;
+use Aktora\Notify\ChangeList;
+use Aktora\Notify\ProposalNotifier;
 use Aktora\Media\MediaService;
 use Aktora\Pages\ActiveContent;
 use Aktora\Pages\PageRepository;
@@ -65,6 +67,7 @@ final class Tools
             'no_index' => ['type' => 'boolean', 'description' => PanelText::t('true per escludere la pagina dai motori di ricerca (meta robots "noindex, follow"): resta online e raggiungibile, solo non indicizzata. Utile per pagine di test o a termine.')],
         ];
         // All four hints on every tool. Overrides go on the left of "+": PHP keeps the left value of a repeated key.
+        $summary = $str(PanelText::t('Facoltativo: in poche frasi, cosa hai cambiato e perché, per le persone che gestiscono il sito. Finisce nella mail di avviso come testo semplice.'), ProposalNotifier::SUMMARY_MAX);
         $ro = ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false];
         $rw = ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false];
         // Calling again with the same arguments changes nothing more (a second call finds nothing left to do).
@@ -121,14 +124,14 @@ final class Tools
                 'description' => PanelText::t('Modifica i campi indicati (gli altri restano invariati). Se la pagina è in bozza la modifica viene salvata subito.') . ' '
                     . PanelText::t('Se è pubblicata, o programmata per la pubblicazione, il sito non cambia: la modifica diventa una proposta da approvare (nel pannello o con publish_page); in questo caso slug e lingua non si possono cambiare.') . ' '
                     . PanelText::t('Ogni salvataggio crea una revisione. Permesso: pages:write.'),
-                'inputSchema' => self::schema(['id' => $id] + $pageProps, ['id']),
+                'inputSchema' => self::schema(['id' => $id] + $pageProps + ['summary' => $summary], ['id']),
                 'annotations' => $rw,
             ],
             [
                 'name' => 'publish_page',
                 'title' => PanelText::t('Pubblica una pagina'),
                 'description' => PanelText::t('Pubblica una pagina in bozza, oppure applica una proposta in attesa (revision_id) rendendola visibile sul sito. Permesso: pages:publish.'),
-                'inputSchema' => self::schema(['id' => $id, 'revision_id' => ['type' => 'integer', 'minimum' => 1, 'description' => PanelText::t('ID della proposta da applicare (vedi list_revisions)')]], ['id']),
+                'inputSchema' => self::schema(['id' => $id, 'revision_id' => ['type' => 'integer', 'minimum' => 1, 'description' => PanelText::t('ID della proposta da applicare (vedi list_revisions)')], 'summary' => $summary], ['id']),
                 'annotations' => $again,
             ],
             [
@@ -291,14 +294,14 @@ final class Tools
                 'title' => PanelText::t('Modifica un frammento'),
                 'description' => PanelText::t('Modifica i campi indicati di un frammento. Se non è ancora richiamato da nessuna pagina pubblicata, la modifica si applica subito.') . ' '
                     . PanelText::t('Se lo è, non cambia nulla sul sito: diventa una proposta da approvare (nel pannello o con publish_snippet); in questo caso la chiave non si può cambiare. Permesso: snippets:write.'),
-                'inputSchema' => self::schema(['id' => $id, 'key' => $str(PanelText::t('Chiave del frammento da modificare'), 60), 'name' => $str(PanelText::t('Nuovo nome'), 100), 'html' => $str(PanelText::t('Nuovo markup'), $code), 'css' => $str(PanelText::t('Nuovo CSS'), $code), 'js' => $str(PanelText::t('Nuovo JavaScript'), $code)], ['id']),
+                'inputSchema' => self::schema(['id' => $id, 'key' => $str(PanelText::t('Chiave del frammento da modificare'), 60), 'name' => $str(PanelText::t('Nuovo nome'), 100), 'html' => $str(PanelText::t('Nuovo markup'), $code), 'css' => $str(PanelText::t('Nuovo CSS'), $code), 'js' => $str(PanelText::t('Nuovo JavaScript'), $code), 'summary' => $summary], ['id']),
                 'annotations' => $rw,
             ],
             [
                 'name' => 'publish_snippet',
                 'title' => PanelText::t('Applica una proposta su un frammento'),
                 'description' => PanelText::t('Applica una proposta in attesa (revision_id, vedi list_snippets/get_snippet) a un frammento già usato da pagine pubblicate, rendendola effettiva subito su quelle pagine. Permesso: snippets:publish.'),
-                'inputSchema' => self::schema(['id' => $id, 'key' => $str(PanelText::t('Chiave del frammento'), 60), 'revision_id' => ['type' => 'integer', 'minimum' => 1, 'description' => PanelText::t('ID della proposta da applicare')]], ['revision_id']),
+                'inputSchema' => self::schema(['id' => $id, 'key' => $str(PanelText::t('Chiave del frammento'), 60), 'revision_id' => ['type' => 'integer', 'minimum' => 1, 'description' => PanelText::t('ID della proposta da applicare')], 'summary' => $summary], ['revision_id']),
                 'annotations' => $again,
             ],
         ];
@@ -631,7 +634,8 @@ final class Tools
         $proposal = array_intersect_key($data, array_flip(self::PROPOSABLE));
         $rid = $this->app->pages()->propose($id, $proposal, $this->principal['user_id'], 'ai');
         $this->app->notifier()->proposalCreated('page', $id, $rid, (string)$page['title'], $this->app->pages()->countPending($id),
-            $this->principal['token_name'], $this->principal['username'], [(string)$page['title']]);
+            $this->principal['token_name'], $this->principal['username'], [(string)$page['title']], $this->summaryArg($args),
+            in_array('pages:publish', $this->principal['scopes'], true));
         return [[
             'id' => $id,
             'status' => (string)$page['status'],
@@ -667,8 +671,14 @@ final class Tools
             if (($refused = ProposalCode::refused($this->app, $rev, (string)$page['html'])) !== []) {
                 throw new ToolError(ProposalCode::message($refused));
             }
+            $changes = ChangeList::compute($page, $rev, ChangeList::PAGE);
+            $previous = $this->previousRevision('page', $id);
             $this->app->pages()->applyRevision($id, $rid, $uid, 'published');
             $this->app->notifier()->proposalDecided('page', $id, (string)$page['title'], $rev['user_id'] !== null ? (int)$rev['user_id'] : null, 'applied', $uid);
+            $summary = $this->app->notifier()->takeSummary('page', $rid);
+            $this->app->notifier()->aiPublished('page_proposal', 'page:' . $id, (string)$page['title'], $this->principal['token_name'], $this->principal['username'],
+                $changes, $this->summaryArg($args) !== '' ? $this->summaryArg($args) : $summary,
+                $previous > 0 ? '/admin/pages/' . $id . '/revisions/' . $previous . '/diff' : '', '/admin/pages/' . $id . '/revisions');
             $message = PanelText::t('Proposta applicata: la pagina è online.');
         } elseif ($page['status'] === 'published') {
             throw new ToolError(PanelText::t('La pagina è già pubblicata. Per applicare una proposta indica revision_id.'));
@@ -678,6 +688,8 @@ final class Tools
             $data['status'] = 'published';
             $data['translation_group'] = $page['translation_group'];
             $this->app->pages()->update($id, $data, $uid, 'ai');
+            $this->app->notifier()->aiPublished('page_draft', 'page:' . $id, (string)$page['title'], $this->principal['token_name'], $this->principal['username'],
+                [], $this->summaryArg($args), '', '/admin/pages/' . $id . '/edit');
             $message = PanelText::t('Pagina pubblicata.');
         }
         // Online now: a publication date still waiting has nothing left to do.
@@ -857,6 +869,8 @@ final class Tools
         }
         $rule = $this->app->redirects()->find($saved) ?? [];
         $this->app->notFoundLog()->forget((string)($rule['source'] ?? ''));
+        $this->app->notifier()->aiPublished('redirect_saved', 'redirect:' . $saved, '', $this->principal['token_name'], $this->principal['username'],
+            [], '', '', '/admin/redirects', $this->redirectDetails($rule));
         return [[
             'id' => $saved,
             'source' => (string)($rule['source'] ?? ''),
@@ -876,6 +890,8 @@ final class Tools
         if ($rule === null || !$this->app->redirects()->delete($id)) {
             throw new ToolError(PanelText::t('Redirect non trovato.'));
         }
+        $this->app->notifier()->aiPublished('redirect_deleted', 'redirect:' . $id, '', $this->principal['token_name'], $this->principal['username'],
+            [], '', '', '/admin/redirects', $this->redirectDetails($rule));
         return [['id' => $id, 'message' => PanelText::t('Redirect da {source} eliminato.', ['source' => (string)$rule['source']])], 'redirect', (string)$id];
     }
 
@@ -1212,7 +1228,8 @@ final class Tools
         $proposal = array_intersect_key($data, array_flip(self::SNIPPET_PROPOSABLE));
         $rid = $this->app->snippets()->propose($id, $proposal, $this->principal['user_id'], 'ai');
         $this->app->notifier()->proposalCreated('snippet', $id, $rid, (string)$snippet['name'], $this->app->snippets()->countPending($id),
-            $this->principal['token_name'], $this->principal['username'], array_map(fn($p) => $p['title'], $usedBy));
+            $this->principal['token_name'], $this->principal['username'], array_map(fn($p) => $p['title'], $usedBy), $this->summaryArg($args),
+            in_array('snippets:publish', $this->principal['scopes'], true));
         $pages = implode(', ', array_map(fn($p) => $p['title'], $usedBy));
         return [[
             'id' => $id,
@@ -1240,8 +1257,14 @@ final class Tools
         if (($refused = ProposalCode::refused($this->app, $rev, (string)$snippet['html'])) !== []) {
             throw new ToolError(ProposalCode::message($refused));
         }
+        $changes = ChangeList::compute($snippet, $rev, ChangeList::SNIPPET);
+        $previous = $this->previousRevision('snippet', $id);
         $this->app->snippets()->applyRevision($id, $rid, $this->principal['user_id']);
         $this->app->notifier()->proposalDecided('snippet', $id, (string)$snippet['name'], $rev['user_id'] !== null ? (int)$rev['user_id'] : null, 'applied', $this->principal['user_id']);
+        $summary = $this->app->notifier()->takeSummary('snippet', $rid);
+        $this->app->notifier()->aiPublished('snippet', 'snippet:' . $id, (string)$snippet['name'], $this->principal['token_name'], $this->principal['username'],
+            $changes, $this->summaryArg($args) !== '' ? $this->summaryArg($args) : $summary,
+            $previous > 0 ? '/admin/snippets/' . $id . '/revisions/' . $previous . '/diff' : '', '/admin/snippets/' . $id . '/revisions');
         $this->app->pageCache()->clear();
         return [[
             'id' => $id,
@@ -1251,6 +1274,41 @@ final class Tools
     }
 
     // ---- helpers -----------------------------------------------------------
+
+    /**
+     * The assistant's optional explanation of its change, for the emails (ProposalNotifier::summary cleans it).
+     * @param array<string,mixed> $args
+     */
+    private function summaryArg(array $args): string
+    {
+        return is_string($args['summary'] ?? null) ? mb_substr($args['summary'], 0, 2 * ProposalNotifier::SUMMARY_MAX) : '';
+    }
+
+    /** The newest saved (not proposed) version: the one in effect before a proposal is applied. 0 = none. */
+    private function previousRevision(string $type, int $id): int
+    {
+        return $type === 'page'
+            ? (int)$this->app->db()->value('SELECT MAX(id) FROM {page_revisions} WHERE page_id = ? AND pending = 0', [$id])
+            : (int)$this->app->db()->value('SELECT MAX(id) FROM {snippet_revisions} WHERE snippet_id = ? AND pending = 0', [$id]);
+    }
+
+    /**
+     * @param array<string,mixed> $rule
+     * @return array<'source'|'target'|'code', string>
+     */
+    private function redirectDetails(array $rule): array
+    {
+        $code = (int)($rule['code'] ?? 301);
+        $target = match ((string)($rule['target_type'] ?? '')) {
+            'gone' => '—',
+            'page' => (function () use ($rule): string {
+                $p = $this->app->pages()->find((int)($rule['target_page_id'] ?? 0));
+                return $p === null ? '—' : (string)$p['title'] . ' (/' . (string)$p['slug'] . ')';
+            })(),
+            default => (string)($rule['target'] ?? ''),
+        };
+        return ['source' => (string)($rule['source'] ?? ''), 'target' => $target, 'code' => (string)$code];
+    }
 
     /** Daily per-token quota from config.php ('mcp' => [...]); 0 or less disables the tool's quota entirely. */
     private function quota(string $key, int $default): int

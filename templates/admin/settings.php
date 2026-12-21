@@ -91,8 +91,8 @@
 
   <div class="card">
   <h2 class="mt-0"><?= $e($t('Notifiche')) ?></h2>
-  <label class="check"><input type="checkbox" name="notify_ai_proposals" value="1" <?= $values['notify_ai_proposals'] === '1' ? 'checked' : '' ?>> <?= $e($t('Avvisami via email quando un assistente AI propone una modifica')) ?></label>
-  <p class="help"><?= $e($t('Arriva quando l\'AI modifica una pagina pubblicata o un frammento in uso: la modifica resta una proposta e l\'email porta direttamente al confronto. Al massimo un\'email ogni 10 minuti per la stessa pagina, e 20 l\'ora in tutto.')) ?></p>
+  <label class="check"><input type="checkbox" name="notify_ai_proposals" value="1" <?= $values['notify_ai_proposals'] === '1' ? 'checked' : '' ?>> <?= $e($t('Avvisami via email quando un assistente AI propone o pubblica una modifica')) ?></label>
+  <p class="help"><?= $e($t('Arriva quando l\'AI propone una modifica a una pagina pubblicata o a un frammento in uso, con il link al confronto. Se l\'AI può pubblicare, l\'email aspetta 10 minuti: se nel frattempo la modifica va online arriva invece un\'email che la conferma, con cosa è cambiato e come tornare indietro (anche per bozze pubblicate, redirect e programmazioni dell\'AI). Al massimo un\'email ogni 10 minuti per la stessa pagina, e 20 l\'ora in tutto.')) ?></p>
   <div class="field-row">
     <div><label for="notify_ai_to"><?= $e($t('Destinatari')) ?></label>
       <select id="notify_ai_to" name="notify_ai_to">

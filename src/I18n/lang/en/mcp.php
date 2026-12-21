@@ -200,4 +200,7 @@ return [
     'L\'inserimento automatico si cambia solo dal pannello.' => 'Automatic placement is changed only from the panel.',
     '{a} e {b}' => '{a} and {b}',
     'Il parametro {name} deve essere un numero intero valido.' => 'The parameter {name} must be a valid whole number.',
+
+    // 0.62
+    'Facoltativo: in poche frasi, cosa hai cambiato e perché, per le persone che gestiscono il sito. Finisce nella mail di avviso come testo semplice.' => 'Optional: in a few sentences, what you changed and why, for the people who run the site. It goes into the notification email as plain text.',
 ];
