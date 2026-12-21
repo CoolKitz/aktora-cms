@@ -134,6 +134,7 @@ final class AuditLog
             'media.visibility' => PanelText::t('Visibilità del file cambiata'),
             'not_found.clear' => PanelText::t('Elenco delle pagine non trovate svuotato'),
             'notify.ai_proposal' => PanelText::t('Email: avviso di proposta dell\'AI'),
+            'notify.ai_published' => PanelText::t('Email: modifica pubblicata dall\'AI'),
             'notify.broken_links' => PanelText::t('Email: avviso di link rotti'),
             'notify.proposal_decided' => PanelText::t('Email: esito della proposta'),
             'notify.stats_monthly' => PanelText::t('Email: statistiche del mese'),

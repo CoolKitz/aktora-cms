@@ -6,6 +6,15 @@ La data è quella in cui la versione è stata completata nel codice. Le versioni
 
 ## [Non ancora pubblicato]
 
+## [0.62.0] - 2026-12-21
+
+### Aggiunto
+- Email di conferma quando un assistente AI pubblica qualcosa: proposta applicata, bozza pubblicata, frammento applicato, redirect salvato o eliminato, programmazione andata online. Dice cosa è cambiato, campo per campo con le righe aggiunte e tolte, e porta al confronto con la versione precedente, da cui si torna indietro.
+- Gli strumenti MCP `update_page`, `update_snippet`, `publish_page` e `publish_snippet` accettano un `summary` facoltativo: la spiegazione della modifica scritta dall'assistente, mostrata nelle email come testo semplice, con gli indirizzi resi non cliccabili e i caratteri invisibili resi visibili.
+
+### Cambiato
+- Se l'assistente può pubblicare, l'email «Proposta di modifica» aspetta 10 minuti: se nel frattempo la modifica va online arriva solo la conferma, altrimenti la proposta come prima. Per gli assistenti che non possono pubblicare non cambia nulla.
+
 ## [0.61.1] - 2026-12-21
 
 ### Sicurezza

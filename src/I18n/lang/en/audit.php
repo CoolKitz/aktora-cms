@@ -90,6 +90,7 @@ return [
     'Email: avviso di proposta dell\'AI' => 'Email: AI proposal notice',
     'Email: avviso di link rotti' => 'Email: broken links notice',
     'Email: esito della proposta' => 'Email: proposal outcome',
+    'Email: modifica pubblicata dall\'AI' => 'Email: change published by the AI',
     'Email: statistiche del mese' => 'Email: monthly statistics',
     'Email: avviso di aggiornamento' => 'Email: update notice',
     'App collegata approvata' => 'Connected app approved',
