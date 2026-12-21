@@ -125,6 +125,38 @@ final class HtmlScan
         return ScriptScan::tagEnd($html, $contentEnd + 2 + strlen($last['name'])) === null ? 'tag' : null;
     }
 
+    /**
+     * Replaces the matches of $pattern (a marker such as <!--strumento:ricerca-->) that are whole comments in plain text,
+     * at most $limit of them (-1: all). Inside an attribute value or a raw-text element the marker is text, and HTML put
+     * there would be read as part of it: the text written after it could become a tag.
+     * @param \Closure(list<string>): string $replace gets the match and its groups
+     */
+    public static function replaceComments(string $html, string $pattern, \Closure $replace, int $limit = -1): string
+    {
+        if (preg_match_all($pattern, $html, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE) < 1) {
+            return $html;
+        }
+        $comments = [];
+        foreach (self::walk($html) as $t) {
+            if ($t['type'] === 'comment') {
+                $comments[$t['offset']] = $t['length'];
+            }
+        }
+        $out = '';
+        $cursor = 0;
+        $done = 0;
+        foreach ($matches as $m) {
+            [$full, $offset] = $m[0];
+            if (($limit >= 0 && $done >= $limit) || ($comments[$offset] ?? -1) !== strlen($full)) {
+                continue;
+            }
+            $out .= substr($html, $cursor, $offset - $cursor) . $replace(array_map(static fn(array $g): string => (string)$g[0], $m));
+            $cursor = $offset + strlen($full);
+            $done++;
+        }
+        return $out . substr($html, $cursor);
+    }
+
     /** @return list<array{offset:int, length:int, type:string, name:string, attrs:string, content:string}> */
     public static function tokens(string $html): array
     {

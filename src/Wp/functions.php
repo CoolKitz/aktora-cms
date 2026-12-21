@@ -1716,14 +1716,14 @@ function wp_logout(): void
 
 function wp_create_nonce(mixed $action = -1): string
 {
-    $sessionToken = aktora_wp()->app->csrf()->token();
+    $sessionToken = aktora_wp()->app->csrf()->pluginToken();
     return substr(hash_hmac('sha256', (string)$action . '|' . intdiv(time(), 43200), $sessionToken), 0, 20);
 }
 
 function wp_verify_nonce(mixed $nonce, mixed $action = -1): int|false
 {
     $nonce = (string)$nonce;
-    $sessionToken = aktora_wp()->app->csrf()->token();
+    $sessionToken = aktora_wp()->app->csrf()->pluginToken();
     foreach ([0, 1] as $tick) {
         $expected = substr(hash_hmac('sha256', (string)$action . '|' . (intdiv(time(), 43200) - $tick), $sessionToken), 0, 20);
         if (hash_equals($expected, $nonce)) {
@@ -1743,10 +1743,10 @@ function aktora_on_panel_page(): bool
 function wp_nonce_field(mixed $action = -1, string $name = '_wpnonce', bool $referer = true, bool $echo = true): string
 {
     $out = '<input type="hidden" id="' . esc_attr($name) . '" name="' . esc_attr($name) . '" value="' . esc_attr(wp_create_nonce($action)) . '">';
-    // The panel's own CSRF token only on panel pages (settings forms posted to Aktora): a public page's script could
-    // read it there and act in the panel as the administrator visiting it. The nonce above is derived, not the token.
+    // The plugin token only on panel pages (settings forms posted to Aktora): a public page's script could read it
+    // there. Never the panel's own token: the plugin's script runs on its page and could act in the whole panel.
     if (aktora_on_panel_page()) {
-        $out .= '<input type="hidden" name="_token" value="' . esc_attr(aktora_wp()->app->csrf()->token()) . '">';
+        $out .= '<input type="hidden" name="_token" value="' . esc_attr(aktora_wp()->app->csrf()->pluginToken()) . '">';
     }
     if ($echo) {
         echo $out;
@@ -1757,7 +1757,7 @@ function wp_nonce_field(mixed $action = -1, string $name = '_wpnonce', bool $ref
 function wp_nonce_url(string $url, mixed $action = -1, string $name = '_wpnonce'): string
 {
     return $url . (str_contains($url, '?') ? '&' : '?') . $name . '=' . wp_create_nonce($action)
-        . (aktora_on_panel_page() ? '&_token=' . rawurlencode(aktora_wp()->app->csrf()->token()) : '');
+        . (aktora_on_panel_page() ? '&_token=' . rawurlencode(aktora_wp()->app->csrf()->pluginToken()) : '');
 }
 
 function check_admin_referer(mixed $action = -1, string $name = '_wpnonce'): int|false

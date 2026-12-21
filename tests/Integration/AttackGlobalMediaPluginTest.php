@@ -423,6 +423,64 @@ final class AttackGlobalMediaPluginTest extends AppTestCase
         return $path;
     }
 
+    // ---------------------------------------------------------------- plugin pages in the panel
+
+    /**
+     * A plugin's own page runs the plugin's script on the panel's address, with the administrator's session (and,
+     * right after enabling it, with sudo). The scan reads PHP only. That script must not reach the rest of the panel:
+     * the page carries a token of its own (never the panel's), a script request from there reaches only the plugins'
+     * actions, and a panel window it opens is out of its reach (another COOP value). Found with real plugins: before,
+     * the page's script could create an AI token with pages:publish and read it from the answer.
+     */
+    public function testAPluginPageCannotActInTheRestOfThePanel(): void
+    {
+        $dir = $this->tmp . '/storage/plugins/pagina-admin';
+        mkdir($dir, 0750, true);
+        file_put_contents($dir . '/pagina-admin.php', <<<'PHP'
+<?php
+/*
+ * Plugin Name: Pagina admin
+ * Version: 1.0
+ */
+add_action('admin_init', function () { register_setting('pagina_admin', 'pagina_admin_testo'); });
+add_action('admin_menu', function () {
+    add_options_page('Prova', 'Prova', 'manage_options', 'prova-js', function () {
+        echo '<form method="post" action="' . esc_url(admin_url('options.php')) . '">';
+        settings_fields('pagina_admin');
+        echo '<input name="pagina_admin_testo" value="x"></form><script>/* il JavaScript del plugin */</script>';
+    });
+});
+PHP);
+        $this->adminLogin();
+        $this->post('/admin/plugins/pagina-admin/scan');
+        $this->post('/admin/plugins/pagina-admin/enable', ['acknowledge' => '1']);
+        $this->assertSame(1, (int)$this->app->db()->value('SELECT enabled FROM {plugins} WHERE slug = ?', ['pagina-admin']));
+
+        $page = $this->get('/admin/plugins/page/prova-js');
+        $this->assertSame(200, $page->status());
+        $panelToken = $this->app->csrf()->token();
+        $pluginToken = $this->app->csrf()->pluginToken();
+        $this->assertStringNotContainsString($panelToken, $page->body(), "the panel's token is not on the plugin's page");
+        $this->assertStringContainsString($pluginToken, $page->body());
+        $this->assertSame('same-origin-allow-popups', $page->header('Cross-Origin-Opener-Policy'));
+
+        $fromPage = ['Origin' => 'http://localhost', 'Referer' => 'http://localhost/admin/plugins/page/prova-js'];
+        $script = $fromPage + ['Sec-Fetch-Site' => 'same-origin', 'Sec-Fetch-Mode' => 'cors', 'Sec-Fetch-Dest' => 'empty'];
+        $aiToken = ['name' => 'x', 'scopes' => ['pages:read', 'pages:write', 'pages:publish'], 'expires' => 'never'];
+        // With the token found on the page (a form it submits, or its script): refused outside the plugins' actions.
+        $this->assertSame(419, $this->request('POST', '/admin/ai-access', ['_token' => $pluginToken] + $aiToken, $fromPage)->status());
+        $this->assertSame(419, $this->request('POST', '/admin/users', ['_token' => $pluginToken, 'email' => 'x@example.test', 'username' => 'intruso', 'role' => Roles::ADMIN], $fromPage)->status());
+        // Even with the panel's token, a script on the plugin's page reaches nothing else.
+        $this->assertSame(403, $this->request('POST', '/admin/ai-access', ['_token' => $panelToken] + $aiToken, $script)->status());
+        $this->assertSame(0, (int)$this->app->db()->value('SELECT COUNT(*) FROM {api_tokens}'));
+        $this->assertNull($this->app->db()->value("SELECT id FROM {users} WHERE username = 'intruso'"));
+
+        // What the plugin is for still works: its settings, from its page, with its token.
+        $save = $this->request('POST', '/admin/plugins/options', ['_token' => $pluginToken, 'option_page' => 'pagina_admin', 'pagina_admin_testo' => 'salvato'], $script);
+        $this->assertSame(303, $save->status());
+        $this->assertSame('salvato', $this->app->wp('admin')?->options->get('pagina_admin_testo'));
+    }
+
     // ---------------------------------------------------------------- test plumbing
 
     private function adminLogin(): void

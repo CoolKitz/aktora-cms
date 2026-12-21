@@ -32,6 +32,7 @@ final class PluginScanner
         '/\bbase64_decode\s*\(/i' => ['base64', 'Uso di base64_decode: spesso usato per offuscare codice.'],
         '/\b(gzinflate|gzuncompress|str_rot13|gzdecode)\s*\(/i' => ['obfuscation', 'Funzioni tipiche di codice offuscato.'],
         '/\$_(GET|POST|REQUEST|COOKIE|SERVER|FILES)\b/' => ['superglobals', 'Accesso diretto alle superglobali: verificare la sanitizzazione.'],
+        '/\$_SESSION\b|\$GLOBALS\s*\[\s*[\'"]_SESSION|\bsession_[a-z_]+\s*\(/i' => ['session', 'Il plugin usa la sessione PHP: mentre gira il suo codice la sessione di chi visita è vuota e quello che ci scrive non viene salvato, quindi può non funzionare come su WordPress.'],
         '/\b(?:FROM|INTO|UPDATE|JOIN|TABLE(?:\s+IF\s+(?:NOT\s+)?EXISTS)?)\s+`?(?:wp|aeg)_[A-Za-z0-9_]+/i' => ['table-prefix', ('Nome di tabella scritto a mano con "wp_" o "aeg_": in ' . \Aktora\Core\Brand::NAME . ' le tabelle dei plugin hanno il prefisso $wpdb->prefix (aktora_wp_ in un\'installazione normale) e questa query verrà rifiutata.')],
     ];
 
@@ -594,6 +595,7 @@ final class PluginScanner
             'base64' => PanelText::t('Uso di base64_decode: spesso usato per offuscare codice.'),
             'obfuscation' => PanelText::t('Funzioni tipiche di codice offuscato.'),
             'superglobals' => PanelText::t('Accesso diretto alle superglobali: verificare la sanitizzazione.'),
+            'session' => PanelText::t('Il plugin usa la sessione PHP: mentre gira il suo codice la sessione di chi visita è vuota e quello che ci scrive non viene salvato, quindi può non funzionare come su WordPress.'),
             'table-prefix' => PanelText::t('Nome di tabella scritto a mano con "wp_" o "aeg_": in {brand} le tabelle dei plugin hanno il prefisso $wpdb->prefix (aktora_wp_ in un\'installazione normale) e questa query verrà rifiutata.', ['brand' => \Aktora\Core\Brand::NAME]),
             default => $message,
         };

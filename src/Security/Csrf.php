@@ -23,14 +23,24 @@ final class Csrf
         return $token;
     }
 
-    public function validate(Request $request): bool
+    /**
+     * The token written on the pages plugins build in the panel: their script runs there, so it must not find the
+     * panel's own token. Derived from it (one-way), accepted only by the plugins' own actions (validate($r, true)).
+     */
+    public function pluginToken(): string
+    {
+        return hash_hmac('sha256', 'aktora-plugin-pages', $this->token());
+    }
+
+    /** @param bool $pluginAction the plugins' own actions (settings, admin-post, admin-ajax, sign out): also the plugin token */
+    public function validate(Request $request, bool $pluginAction = false): bool
     {
         $expected = $this->session->get('_csrf');
         if (!is_string($expected) || $expected === '') {
             return false;
         }
         $given = $request->post['_token'] ?? $request->header('x-csrf-token');
-        if (!is_string($given) || !hash_equals($expected, $given)) {
+        if (!is_string($given) || !(hash_equals($expected, $given) || ($pluginAction && hash_equals($this->pluginToken(), $given)))) {
             return false;
         }
         return $this->originAllowed($request);

@@ -64,6 +64,7 @@ final class ActiveContent
                 $out[] = 'refresh|' . trim($t['attrs']);
             }
             foreach ($attrs as $name => $value) {
+                $name = (string)$name; // an attribute named "1" is an int key
                 if (str_starts_with($name, 'on') || ($name === 'srcdoc' && $t['name'] === 'iframe')) {
                     $out[] = 'attr|' . $t['name'] . '|' . $name . '|' . (string)$value;
                     continue;
@@ -135,9 +136,15 @@ final class ActiveContent
     /** As the browser reads an address: character references decoded, spaces and control characters ignored. */
     private static function dangerousAddress(string $raw): bool
     {
-        // Numeric references count even without their ";" (&#106avascript:), as browsers read them.
-        $raw = (string)preg_replace_callback('/&#(x[0-9a-f]{1,6}|[0-9]{1,7});?/i', static function (array $m): string {
-            $n = str_starts_with(strtolower($m[1]), 'x') ? (int)hexdec(substr($m[1], 1)) : (int)$m[1];
+        // Numeric references count even without their ";" (&#106avascript:) and with any number of leading zeros
+        // (&#00000106avascript:), as browsers read them; too large a number is one character, not a "j".
+        $raw = (string)preg_replace_callback('/&#(x[0-9a-f]+|[0-9]+);?/i', static function (array $m): string {
+            $hex = str_starts_with(strtolower($m[1]), 'x');
+            $digits = ltrim($hex ? substr($m[1], 1) : $m[1], '0');
+            if (strlen($digits) > ($hex ? 6 : 7)) {
+                return "\u{FFFD}";
+            }
+            $n = $hex ? (int)hexdec($digits === '' ? '0' : $digits) : (int)$digits;
             return $n > 0 && $n < 0x110000 ? (string)mb_chr($n, 'UTF-8') : '';
         }, $raw);
         $value = strtolower((string)preg_replace('/[\x00-\x20\x7F]+/', '', html_entity_decode($raw, ENT_QUOTES | ENT_HTML5, 'UTF-8')));

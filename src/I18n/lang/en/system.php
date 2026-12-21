@@ -567,6 +567,7 @@ return [
     'Uso di base64_decode: spesso usato per offuscare codice.' => 'Use of base64_decode: often used to obfuscate code.',
     'Funzioni tipiche di codice offuscato.' => 'Functions typical of obfuscated code.',
     'Accesso diretto alle superglobali: verificare la sanitizzazione.' => 'Direct access to superglobals: check the sanitization.',
+    'Il plugin usa la sessione PHP: mentre gira il suo codice la sessione di chi visita è vuota e quello che ci scrive non viene salvato, quindi può non funzionare come su WordPress.' => 'The plugin uses the PHP session: while its code runs the visitor\'s session is empty and what it writes there is not saved, so it may not work as it does on WordPress.',
     'Nome di tabella scritto a mano con "wp_" o "aeg_": in {brand} le tabelle dei plugin hanno il prefisso $wpdb->prefix (aktora_wp_ in un\'installazione normale) e questa query verrà rifiutata.' => 'Table name written by hand with "wp_" or "aeg_": in {brand} plugin tables have the prefix $wpdb->prefix (aktora_wp_ in a normal installation) and this query will be refused.',
     '{slug}: file principale non trovato' => '{slug}: main file not found',
     'Gruppo di impostazioni sconosciuto.' => 'Unknown settings group.',

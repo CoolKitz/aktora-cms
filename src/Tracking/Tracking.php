@@ -487,6 +487,7 @@ final class Tracking
                 $problems['name-' . $b] = PanelText::t('nome di attributo non valido in <{tag}>.', ['tag' => $name]);
             }
             foreach (array_keys($attrs) as $a) {
+                $a = (string)$a; // an attribute named "1" is an int key
                 if (str_starts_with($a, 'on') || in_array($a, self::IUB_FORBIDDEN_ATTRS, true)) {
                     $problems['attr-' . $a] = PanelText::t('l\'attributo "{attr}" in <{tag}> partirebbe prima del consenso.', ['attr' => $a, 'tag' => $name]);
                 }

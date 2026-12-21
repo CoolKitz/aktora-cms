@@ -218,6 +218,8 @@ final class PluginsController extends BaseController
             'pluginHtml' => $html,
             'pageTitle' => (string)($page['title'] ?? $params['page']),
             'pluginSlug' => (string)($page['plugin'] ?? ''),
+            // The plugin's script runs on this page: the layout's forms (sign out) carry the plugin token.
+            'csrf' => $this->app->csrf()->pluginToken(),
         ]);
         return $this->withPluginCsp($response);
     }
@@ -287,8 +289,8 @@ final class PluginsController extends BaseController
         $loggedIn = $this->app->auth()->user() !== null;
         $given = $request->query['_token'] ?? null;
         $privileged = $loggedIn && ($request->isMethodSafe()
-            ? is_string($given) && hash_equals($this->app->csrf()->token(), $given)
-            : $this->app->csrf()->validate($request));
+            ? is_string($given) && (hash_equals($this->app->csrf()->token(), $given) || hash_equals($this->app->csrf()->pluginToken(), $given))
+            : $this->app->csrf()->validate($request, true));
         $response = $privileged ? ($rt->ajax($action, true) ?? $rt->ajax($action, false)) : $rt->ajax($action, false);
         return $response === null ? Response::text('0', 400) : $response;
     }
@@ -362,7 +364,10 @@ final class PluginsController extends BaseController
 
     private function withPluginCsp(Response $r): Response
     {
-        return $r->withHeader('Content-Security-Policy', self::PLUGIN_PAGE_CSP);
+        // A panel window the plugin's script opens lands in another browsing-context group (the panel's is
+        // "same-origin"): the script cannot read it, nor the panel's token in it.
+        return $r->withHeader('Content-Security-Policy', self::PLUGIN_PAGE_CSP)
+            ->withHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
     }
 
     private function sameSite(Request $request): bool

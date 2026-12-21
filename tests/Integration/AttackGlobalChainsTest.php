@@ -170,6 +170,35 @@ final class AttackGlobalChainsTest extends AppTestCase
     }
 
     /** The same plugin, reading the files where the session and the keys are: refused by the sandbox's paths. */
+    /**
+     * The same, with the session functions (closing the session and saving it again with forged data before Aktora
+     * does, or reading its id): the sandbox never lets plugin code reach them, called directly or built at runtime.
+     */
+    public function testPluginCannotReachTheSessionFunctions(): void
+    {
+        require_once dirname(__DIR__, 2) . '/src/Wp/functions.php';
+        $scanner = new \Aktora\Wp\PluginScanner();
+        foreach (['session_write_close', 'session_start', 'session_id', 'session_decode', 'session_regenerate_id', 'session_reset', 'session_abort', 'session_destroy', 'session_commit', 'session_create_id'] as $fn) {
+            $this->assertStringContainsString("\\aktora_blocked('$fn')", $scanner->transform("<?php $fn();"), $fn);
+            try {
+                \aktora_callable($fn);
+                $this->fail("$fn as a callback");
+            } catch (\Aktora\Wp\BlockedCall) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        // Whoever reviews the plugin is told it uses the session (it will not work as on WordPress).
+        $dir = sys_get_temp_dir() . '/aktora-a12-scan-' . bin2hex(random_bytes(4));
+        mkdir($dir, 0700, true);
+        try {
+            file_put_contents($dir . '/plugin.php', "<?php\n\$GLOBALS['_SESSION']['x'] = 1;\n");
+            $this->assertContains('session', array_column($scanner->scan($dir)['warnings'], 'type'));
+        } finally {
+            @unlink($dir . '/plugin.php');
+            @rmdir($dir);
+        }
+    }
+
     public function testPluginCannotReadSessionFilesOrTheConfiguration(): void
     {
         $root = dirname(__DIR__, 2);
@@ -223,6 +252,19 @@ final class AttackGlobalChainsTest extends AppTestCase
         $this->assertRedirectTo('/admin/login', $this->get('/admin'));
     }
 
+    /** The way back of an update on this site (its own backup): tokens are revoked, the sessions stay. */
+    public function testWayBackOfAnUpdateKeepsTheSessions(): void
+    {
+        $author = $this->createUser(Roles::AUTHOR, 'autore');
+        $token = $this->app->tokens()->create($author, 'claude', ['pages:read'], null)['token'];
+        $path = $this->app->backups()->create(null, 'aggiornamento');
+        $this->loginAs($author);
+
+        $this->app->backups()->restore(basename($path), null, false, true);
+        $this->assertSame(200, $this->get('/admin')->status());
+        $this->assertSame('HTTP 401', $this->mcp($token, 'list_pages')['text']);
+    }
+
     // ---- 5: assistant's connection → change of password, role or status in the panel ------------------------------
 
     /**
@@ -259,6 +301,17 @@ final class AttackGlobalChainsTest extends AppTestCase
             $this->app->scheduler()->run();
             $this->assertSame('draft', $this->app->pages()->find($id)['status'] ?? null, $case . ': what it scheduled stays a draft');
         }
+    }
+
+    /** Scheduled from the panel by an editor who is then suspended: it does not go online either. */
+    public function testPanelScheduleOfASuspendedEditorStaysADraft(): void
+    {
+        $editor = $this->createUser(Roles::EDITOR, 'edo');
+        $id = $this->app->pages()->create(['slug' => 'programmata', 'title' => 'Programmata', 'status' => 'draft', 'html' => '<p>x</p>', 'css' => '', 'js' => '', 'head' => ''], $editor);
+        $this->app->pages()->setSchedule($id, gmdate('Y-m-d H:i:s', time() - 60), null, $editor);
+        $this->app->users()->update($editor, ['status' => 'disabled']);
+        $this->app->scheduler()->run();
+        $this->assertSame('draft', $this->app->pages()->find($id)['status'] ?? null);
     }
 
     // ---- 6: links → redirects → internal addresses ----------------------------------------------------------------

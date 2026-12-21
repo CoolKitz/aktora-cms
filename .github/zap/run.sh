@@ -55,5 +55,6 @@ if [ -s "$OUT/php_errors.log" ]; then
     echo "Avvisi di PHP durante la scansione:"; sort "$OUT/php_errors.log" | cut -c 27- | sort | uniq -c | sort -rn | head -20
     status=1
 fi
-rm -f config/config.php
+# Written by www-data inside the container: removed from there (the runner may not own it).
+docker exec "$P-site" rm -f /var/www/html/config/config.php || true
 exit $status

@@ -103,8 +103,12 @@ final class MediaMarkup
             if ($rewritten === $raw) {
                 return (string)$a[0];
             }
-            // The new text has no quotes of either kind: it stays inside the quotes it had.
+            // The rewritten addresses have no quotes, but an unquoted value may hold some around them
+            // (style=x:url(/media/1/a.jpg)"onload=…): put in quotes, that text would close them and become an attribute.
             $q = $quote !== '' ? $quote : '"';
+            if (str_contains($rewritten, $q)) {
+                return (string)$a[0];
+            }
             return $a[1] . $a[2] . $q . $rewritten . $q;
         }, $attrs, -1, $count, PREG_UNMATCHED_AS_NULL);
         if ($tag !== 'img' || !is_string($seen['src'] ?? null)) {

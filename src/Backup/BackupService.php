@@ -172,7 +172,8 @@ final class BackupService
      * just before a failed update (see Update\Updater).
      * @return array{tables:int, rows:int, files:int}
      */
-    public function restore(string $name, ?string $password, bool $afterUpdate = false): array
+    /** @param bool $sameSite a way back of an update on this site (its own backup of minutes before): sessions stay */
+    public function restore(string $name, ?string $password, bool $afterUpdate = false, bool $sameSite = false): array
     {
         @set_time_limit(900);
         $path = $this->path($name);
@@ -217,7 +218,9 @@ final class BackupService
                 $this->app->oauth()->revokeAll();
                 // The same goes for the sessions open in the panel: a user id may now be someone else (a backup of
                 // another site), so whoever was signed in signs in again. One second ahead: AuthService compares with ">".
-                $this->app->db()->run('UPDATE {users} SET auth_changed_at = ?', [gmdate('Y-m-d H:i:s', time() + 1)]);
+                if (!$sameSite) {
+                    $this->app->db()->run('UPDATE {users} SET auth_changed_at = ?', [gmdate('Y-m-d H:i:s', time() + 1)]);
+                }
             }
             $this->app->pageCache()->clear();
             // The restored schedules replace the current ones: look at them again on the next request.

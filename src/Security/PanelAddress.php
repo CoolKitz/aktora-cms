@@ -73,6 +73,21 @@ final class PanelAddress
         return false;
     }
 
+    /**
+     * Panel addresses whose HTML plugins write (their pages, admin-post answers): their script runs there with the
+     * administrator's session, so they get a token of their own and count as the panel only for plugin actions.
+     */
+    public static function isPluginPage(string $path): bool
+    {
+        return str_starts_with($path, '/admin/plugins/page/') || $path === '/admin/plugins/post' || str_starts_with($path, '/admin/plugins/post?');
+    }
+
+    /** What a plugin page may send to: the plugins' own actions, and signing out. */
+    public static function isPluginAction(string $path): bool
+    {
+        return self::isPluginPage($path) || $path === '/admin/plugins/options' || $path === '/admin/logout';
+    }
+
     public static function isSharedPath(string $path): bool
     {
         foreach (self::SHARED_PREFIXES as $p) {
