@@ -65,8 +65,6 @@ return [
     'Permetti di entrare con un link via email al posto della password' => 'Allow signing in with an email link instead of the password',
     'Nella pagina di accesso compare "Accedi con un link via email". Il link vale 15 minuti, una volta sola e solo nel browser in cui è stato chiesto; l\'email contiene anche un codice di 6 cifre per chi la legge su un altro dispositivo. La verifica in due passaggi resta. Gli amministratori non possono usarlo: entrano con la passkey.' => 'The sign-in page shows "Sign in with an email link". The link is valid for 15 minutes, only once and only in the browser where it was requested; the email also contains a 6-digit code for those who read it on another device. Two-step verification still applies. Administrators cannot use it: they sign in with their passkey.',
     'Istruzioni per l\'AI' => 'Instructions for the AI',
-    'La guida per gli assistenti AI (regole di {brand}, stile, frammenti, moduli) e le regole di questo sito.' => 'The guide for AI assistants ({brand} rules, style, fragments, forms) and the rules of this site.',
-    'Apri le istruzioni per l\'AI' => 'Open the instructions for the AI',
     'Accesso con Google' => 'Google sign-in',
     'impostato' => 'set',
     'lascia vuoto per non cambiarlo' => 'leave empty to keep it',

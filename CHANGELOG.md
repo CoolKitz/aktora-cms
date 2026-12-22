@@ -6,6 +6,16 @@ La data è quella in cui la versione è stata completata nel codice. Le versioni
 
 ## [Non ancora pubblicato]
 
+## [0.63.0] - 2026-12-22
+
+### Cambiato
+- Pannello più ordinato: la stessa distanza tra tutte le card, i pulsanti in fondo alla card a cui si riferiscono, le card affiancate con la stessa altezza e i pulsanti allineati, i pulsanti accanto a un campo alti come il campo, i testi secondari tutti della stessa misura.
+- Impostazioni, SEO e Stile del sito: il pulsante Salva sta in una barra che resta visibile mentre si scorre; le card con un'azione propria (email di prova, indirizzo del pannello, anteprime) stanno sotto un titolo separato.
+- Backup e Redirect: caricamento, esportazione e importazione su righe ordinate, con un titolo ciascuna.
+
+### Rimosso
+- Dalle Impostazioni la card «Istruzioni per l'AI», che ripeteva il pulsante già presente in Accesso AI.
+
 ## [0.62.0] - 2026-12-21
 
 ### Aggiunto

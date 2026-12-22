@@ -1065,3 +1065,27 @@ legend{padding:0;margin-bottom:.35rem;font-weight:600;color:var(--text)}
 
 /* Language of the installer (Italiano · English). */
 .install-lang{display:flex;gap:.9rem;justify-content:center;margin:.25rem 0 1rem;font-size:.9rem}
+
+/* ---- Layout rules (0.63): one rhythm for every screen ---- */
+/* One gap between cards, whatever comes before them (a form, a row of buttons). */
+.actions+.card,form+.card,.actions+form.card{margin-top:0}
+/* The buttons of a card close it, with the same space above them everywhere. */
+.card>.actions:last-child{margin-top:1.5rem}
+/* Cards side by side: same height, and their buttons on the same line at the bottom. */
+.grid>.card{display:flex;flex-direction:column}
+.grid>.card>.actions:last-child{margin-top:auto;padding-top:1.5rem}
+.tool-tile-foot{margin-top:auto}
+/* A small button beside a field takes the field's height; page-header buttons are all the same size. */
+.inline:has(>input:not([type=hidden]):not([type=checkbox]):not([type=radio]),>select) .btn-sm,.toolbar>.btn-sm,.toolbar>div>.btn-sm,.toolbar>.inline>.btn-sm{min-height:2.75rem;padding:.5rem 1.05rem;font-size:.95rem}
+/* Secondary text in cards: one size (the size of the help notes). */
+.card p.muted{font-size:.9rem;line-height:1.55}
+/* The save bar of a long form stays in view while scrolling. */
+.actions.save-bar{position:sticky;bottom:.75rem;z-index:5;margin:1.5rem 0;padding:.75rem 1rem;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius);box-shadow:0 8px 28px rgba(26,20,64,.18);justify-content:space-between}
+.actions.save-bar .help{margin:0}
+/* A group of cards that the save button does not touch. */
+.section-title{font-family:var(--font-title);font-size:.78rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:2.25rem 0 .9rem}
+.section-title+.section-note{margin:-.5rem 0 1rem;color:var(--muted);font-size:.9rem}
+/* A card's own action row (an upload, an import): label, then the controls on one line. */
+.card-row{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin-top:1rem}
+.card-row>strong{flex-basis:100%;font-size:.95rem}
+.card-row .btn-sm{min-height:2.75rem;padding:.5rem 1.05rem;font-size:.95rem}

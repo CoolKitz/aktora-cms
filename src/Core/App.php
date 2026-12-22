@@ -94,7 +94,7 @@ use Aktora\Users\UserRepository;
 
 final class App
 {
-    public const VERSION = '0.62.0';
+    public const VERSION = '0.63.0';
 
     /** What a user who must add a passkey may still reach: the page that adds it, the password confirmation, exit. */
     private const PASSKEY_FREE_PATHS = ['/admin/passkey/setup', '/admin/passkey/options', '/admin/passkey', '/admin/logout',

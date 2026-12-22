@@ -571,4 +571,11 @@ return [
     'Nome di tabella scritto a mano con "wp_" o "aeg_": in {brand} le tabelle dei plugin hanno il prefisso $wpdb->prefix (aktora_wp_ in un\'installazione normale) e questa query verrà rifiutata.' => 'Table name written by hand with "wp_" or "aeg_": in {brand} plugin tables have the prefix $wpdb->prefix (aktora_wp_ in a normal installation) and this query will be refused.',
     '{slug}: file principale non trovato' => '{slug}: main file not found',
     'Gruppo di impostazioni sconosciuto.' => 'Unknown settings group.',
+    // 0.63: layout of the long forms
+    'Salva tutte le sezioni qui sopra.' => 'Save all the sections above.',
+    'Azioni separate' => 'Separate actions',
+    'Queste non usano il pulsante Salva: ognuna ha il suo.' => 'These do not use the Save button: each has its own.',
+    'Carica un backup da questo computer' => 'Upload a backup from this computer',
+    'Esporta' => 'Export',
+    'Salva colori, font, CSS e JavaScript.' => 'Save colors, fonts, CSS and JavaScript.',
 ];
