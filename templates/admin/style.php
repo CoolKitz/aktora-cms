@@ -106,7 +106,7 @@ $familyLabel = static fn(string $f): string => SiteStyle::familyLabel($f);
   </div>
   </div>
 
-  <div class="actions"><button class="btn" type="submit"><?= $e($t('Salva lo stile')) ?></button></div>
+  <div class="actions save-bar"><span class="help"><?= $e($t('Salva colori, font, CSS e JavaScript.')) ?></span><button class="btn" type="submit"><?= $e($t('Salva lo stile')) ?></button></div>
 </form>
 
 <?php if (count($history) > 1): ?>

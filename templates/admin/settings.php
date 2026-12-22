@@ -125,12 +125,6 @@
   <?php endif; ?>
 
   <div class="card">
-  <h2 class="mt-0"><?= $e($t('Istruzioni per l\'AI')) ?></h2>
-  <p class="help"><?= $e($t('La guida per gli assistenti AI (regole di {brand}, stile, frammenti, moduli) e le regole di questo sito.', ['brand' => \Aktora\Core\Brand::NAME])) ?></p>
-  <a class="btn btn-ghost btn-sm" href="<?= $e($url('/admin/ai-guide')) ?>"><?= $e($t('Apri le istruzioni per l\'AI')) ?></a>
-  </div>
-
-  <div class="card">
   <h2 class="mt-0"><?= $e($t('Accesso con Google')) ?></h2>
   <div class="field-row">
     <div><label for="google_client_id">Client ID</label><input type="text" id="google_client_id" name="google_client_id" value="<?= $e($values['google_client_id']) ?>" autocomplete="off" placeholder="…apps.googleusercontent.com" class="mono"></div>
@@ -141,14 +135,16 @@
     <?= $e($t('Con Client ID e secret salvati compare "Accedi con Google" nella pagina di accesso; ogni utente collega il proprio account dal profilo (o dall\'invito). Il secret viene salvato cifrato.')) ?></p>
   </div>
   </div>
-  <div class="actions"><button class="btn" type="submit"><?= $e($t('Salva')) ?></button></div>
+  <div class="actions save-bar"><span class="help"><?= $e($t('Salva tutte le sezioni qui sopra.')) ?></span><button class="btn" type="submit"><?= $e($t('Salva')) ?></button></div>
 </form>
+<h2 class="section-title"><?= $e($t('Azioni separate')) ?></h2>
+<p class="section-note"><?= $e($t('Queste non usano il pulsante Salva: ognuna ha il suo.')) ?></p>
 <div class="flow">
 <form method="post" action="<?= $e($url('/admin/settings/test-email')) ?>" class="card">
   <input type="hidden" name="_token" value="<?= $e($csrf) ?>">
   <strong><?= $e($t('Prova l\'invio email')) ?></strong>
   <p class="muted"><?= $e($t('Invia un\'email di prova al tuo indirizzo ({email}) con le impostazioni salvate.', ['email' => (string)($user['email'] ?? '')])) ?></p>
-  <button class="btn btn-ghost btn-sm" type="submit"><?= $e($t('Invia email di prova')) ?></button>
+  <div class="actions"><button class="btn btn-ghost" type="submit"><?= $e($t('Invia email di prova')) ?></button></div>
 </form>
 <?php $panelUrl ??= ''; $panelCheckLink ??= ''; $panelDisabledByConfig ??= false; $panelInsecure ??= false; ?>
 <div class="card" id="pannello">

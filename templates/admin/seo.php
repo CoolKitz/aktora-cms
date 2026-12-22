@@ -114,8 +114,9 @@ $imageOptions = static function (string $selected) use ($imageGroups, $e, $t): s
   </div>
   </div>
 
-  <div class="actions"><button class="btn" type="submit"><?= $e($t('Salva')) ?></button></div>
+  <div class="actions save-bar"><span class="help"><?= $e($t('Salva tutte le sezioni qui sopra.')) ?></span><button class="btn" type="submit"><?= $e($t('Salva')) ?></button></div>
 </form>
+<h2 class="section-title"><?= $e($t('Anteprima')) ?></h2>
 
 <?php if ($indexNowKeyUrl !== ''): ?>
 <form id="indexnow-rotate" method="post" action="<?= $e($url('/admin/seo/indexnow-key')) ?>" hidden>

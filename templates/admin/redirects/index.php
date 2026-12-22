@@ -64,17 +64,19 @@ $canWrite = $can('publish_pages');
 <div class="card">
   <strong><?= $e($t('Importa ed esporta')) ?></strong>
   <p class="help"><?= $th('File CSV con le colonne {cols} (la prima riga può essere l\'intestazione). "a" può essere un percorso del sito, l\'indirizzo di una pagina o un indirizzo esterno https; vuota o codice 410 = non più disponibile. Gli indirizzi già presenti vengono aggiornati.', ['cols' => '<code>da;a;codice;corrispondenza;aggiungi_resto;nota</code>']) ?></p>
-  <div class="inline">
+  <div class="card-row">
+    <strong><?= $e($t('Esporta')) ?></strong>
     <a class="btn btn-ghost btn-sm" href="<?= $e($url('/admin/redirects/export')) ?>"><?= $e($t('Esporta CSV')) ?></a>
-    <?php if ($canWrite): ?>
-    <form method="post" action="<?= $e($url('/admin/redirects/import')) ?>" enctype="multipart/form-data" class="inline">
-      <input type="hidden" name="_token" value="<?= $e($csrf) ?>">
-      <input type="file" name="csv" accept=".csv,text/csv" required aria-label="<?= $e($t('File CSV')) ?>">
-      <label class="check m-0"><input type="checkbox" name="external_ok" value="1"> <?= $e($t('Il file contiene destinazioni su altri siti: importale')) ?></label>
-      <button class="btn btn-sm" type="submit"><?= $e($t('Importa')) ?></button>
-    </form>
-    <?php endif; ?>
   </div>
+  <?php if ($canWrite): ?>
+  <form method="post" action="<?= $e($url('/admin/redirects/import')) ?>" enctype="multipart/form-data" class="card-row">
+    <strong><?= $e($t('Importa')) ?></strong>
+    <input type="hidden" name="_token" value="<?= $e($csrf) ?>">
+    <input type="file" name="csv" accept=".csv,text/csv" required aria-label="<?= $e($t('File CSV')) ?>">
+    <button class="btn btn-sm" type="submit"><?= $e($t('Importa')) ?></button>
+    <label class="check m-0"><input type="checkbox" name="external_ok" value="1"> <?= $e($t('Il file contiene destinazioni su altri siti: importale')) ?></label>
+  </form>
+  <?php endif; ?>
 </div>
 
 <?php else: ?>
