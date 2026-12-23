@@ -122,4 +122,6 @@ return [
     'Nome del campo nei messaggi salvati' => 'Field name in saved messages',
     'Minuscole, numeri, _ e -, inizia con una lettera.' => 'Lowercase letters, numbers, _ and -, starting with a letter.',
     'Si ricava dall\'etichetta. Cambiarlo su un modulo già in uso separa i nuovi messaggi da quelli vecchi.' => 'It comes from the label. Changing it on a form already in use separates new messages from old ones.',
+    // 0.63: keyboard help under the code editors
+    'Nell\'editor Tab inserisce un rientro: per uscire con la tastiera premi Esc e poi Tab.' => 'In the editor Tab indents: to leave it with the keyboard press Esc, then Tab.',
 ];

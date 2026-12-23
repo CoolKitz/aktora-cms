@@ -81,12 +81,13 @@ $themeColor = ['light' => '#F5F2FE', 'dark' => '#12102A'];
   <?php endif; ?>
   <div class="auth-card">
     <div class="brand"><img class="logo-on-light" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/aktora-logo.svg?v=' . ($assetVersion ?? ''))) ?>" alt="<?= htmlspecialchars(\Aktora\Core\Brand::NAME) ?>" width="203" height="46"><img class="logo-on-dark" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/aktora-logo-dark.svg?v=' . ($assetVersion ?? ''))) ?>" alt="<?= htmlspecialchars(\Aktora\Core\Brand::NAME) ?>" width="203" height="46"></div>
-    <?php foreach ($flashes as $f): ?><div class="flash flash-<?= $e($f['type']) ?>"><?= $e($f['message']) ?></div><?php endforeach; ?>
+    <?php foreach ($flashes as $f): ?><div class="flash flash-<?= $e($f['type']) ?>" role="<?= $f['type'] === 'error' ? 'alert' : 'status' ?>"><?= $e($f['message']) ?></div><?php endforeach; ?>
     <?= $content ?>
   </div>
   <?php if (!empty($mascot)): ?></div><?php endif; ?>
 </main>
 <?php else: ?>
+<a class="skip-link" href="#contenuto"><?= $e($t('Vai al contenuto')) ?></a>
 <aside class="sidebar">
   <a class="brand" href="<?= $e($url('/admin')) ?>" aria-label="<?= htmlspecialchars(\Aktora\Core\Brand::NAME) ?>, <?= $e($t('dashboard')) ?>"><img class="logo-on-light" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/aktora-logo.svg?v=' . ($assetVersion ?? ''))) ?>" alt="" width="132" height="30"><img class="logo-on-dark" src="<?= $e($url('/' . \Aktora\Core\Brand::ASSETS . '/aktora-logo-dark.svg?v=' . ($assetVersion ?? ''))) ?>" alt="" width="132" height="30"></a>
   <button type="button" class="nav-toggle<?= $todo !== [] ? ' has-todo' : '' ?>" aria-expanded="false" aria-controls="panel-nav"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><?= $e($t('Menu')) ?><?php if ($todo !== []): ?><span class="todo-dot" aria-hidden="true"></span><?php endif; ?></button>
@@ -115,10 +116,10 @@ $themeColor = ['light' => '#F5F2FE', 'dark' => '#12102A'];
     <a class="site-link" href="<?= $e($url('/')) ?>" target="_blank" rel="noopener"><?= $e($t('Vedi sito')) ?> ↗</a>
   </div>
 </aside>
-<main class="content">
+<main class="content" id="contenuto" tabindex="-1">
   <?php if (!empty($passkeyWarning)): ?><div class="flash flash-warn"><?= $e($passkeyWarning) ?></div><?php endif; ?>
   <?php if (!empty($domainNotice)): ?><div class="flash flash-warn"><?= $th('Il sito risponde da {to}, ma il suo indirizzo è {from}. Se lo hai spostato, {a}avvia il cambio di dominio{/a}.', ['to' => '<strong>' . $e($domainNotice['to']) . '</strong>', 'from' => '<strong>' . $e($domainNotice['from']) . '</strong>', 'a' => '<a href="' . $e($url('/admin/domain')) . '">', '/a' => '</a>']) ?></div><?php endif; ?>
-  <?php foreach ($flashes as $f): ?><div class="flash flash-<?= $e($f['type']) ?>"><?= $e($f['message']) ?></div><?php endforeach; ?>
+  <?php foreach ($flashes as $f): ?><div class="flash flash-<?= $e($f['type']) ?>" role="<?= $f['type'] === 'error' ? 'alert' : 'status' ?>"><?= $e($f['message']) ?></div><?php endforeach; ?>
   <?= $content ?>
   <footer class="foot"><?= htmlspecialchars(\Aktora\Core\Brand::NAME) ?> <?= $e($version ?? '') ?></footer>
 </main>

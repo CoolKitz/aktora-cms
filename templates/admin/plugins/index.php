@@ -17,7 +17,7 @@
   <?php if ($zipAvailable): ?>
   <form method="post" action="<?= $e($url('/admin/plugins/upload')) ?>" enctype="multipart/form-data" class="inline mt-m">
     <input type="hidden" name="_token" value="<?= $e($csrf) ?>">
-    <input class="grow" type="file" name="file" accept=".zip" required>
+    <input class="grow" type="file" name="file" accept=".zip" required aria-label="<?= $e($t('Pacchetto del plugin (.zip)')) ?>">
     <button class="btn" type="submit"><?= $e($t('Carica zip')) ?></button>
   </form>
   <?php endif; ?>
@@ -126,7 +126,7 @@ $approveForm = function (array $p, array $scan, array $perms, array $checked, ar
       <p class="muted mt-s"><?= $e($t('Ripeti la scansione per vedere i permessi che il plugin chiede.')) ?></p>
     <?php elseif (!$p['enabled'] && !$scan['blocked']): ?>
       <div class="perm-box">
-        <h3><?= $e($t('Permessi che il plugin chiede')) ?></h3>
+        <h2 class="sub-head"><?= $e($t('Permessi che il plugin chiede')) ?></h2>
         <?php if ($scan['permissions'] === []): ?>
           <p class="muted"><?= $e($t('Nessuno: il plugin esegue solo il proprio codice e legge le proprie opzioni.')) ?></p>
         <?php else: ?>
@@ -148,13 +148,13 @@ $approveForm = function (array $p, array $scan, array $perms, array $checked, ar
         <div class="flash flash-warn mt-s"><?= $e($pendingHosts !== [] ? $t('Il plugin ha provato a fare cose non approvate (sono state bloccate), anche collegarsi a {hosts}.', ['hosts' => implode(', ', $pendingHosts)]) : $t('Il plugin ha provato a fare cose non approvate (sono state bloccate).')) ?></div>
       <?php endif; ?>
       <div class="perm-box">
-        <h3><?= $e($t('Permessi approvati')) ?></h3>
+        <h2 class="sub-head"><?= $e($t('Permessi approvati')) ?></h2>
         <?php if ($g['permissions'] === []): ?><p class="muted"><?= $e($t('Nessuno.')) ?></p><?php else: ?><?= $permList($g['permissions']) ?><?php endif; ?>
         <?php if (in_array('network', $g['permissions'], true)): ?>
           <p class="mt-xs"><small class="muted"><?= $e($t('Domini:')) ?></small> <?= $g['hosts'] === [] ? '<small class="muted">' . $e($t('nessuno')) . '</small>' : implode(' ', array_map(fn($h) => '<span class="badge mono">' . $e($h) . '</span>', $g['hosts'])) ?></p>
         <?php endif; ?>
         <?php if ($pendingPerms !== []): ?>
-          <h3 class="mt-m"><?= $e($t('Da approvare')) ?></h3>
+          <h2 class="sub-head mt-m"><?= $e($t('Da approvare')) ?></h2>
           <?= $permList($pendingPerms, 'warn', $attempted) ?>
         <?php endif; ?>
         <?php $allPerms = array_values(array_unique(array_merge($g['permissions'], $pendingPerms))); ?>

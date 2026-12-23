@@ -228,8 +228,10 @@ final class PagesController extends BaseController
             return $this->app->errorResponse(403, PanelText::t('Non puoi pubblicare pagine.'));
         }
         // A proposal applied to a draft by someone who cannot write code must not bring code in with it.
-        if ((int)$rev['pending'] === 1 && !$this->app->auth()->can('write_code')
-            && ((string)$rev['js'] !== (string)$page['js'] || (string)$rev['head'] !== (string)$page['head'] || ActiveContent::added((string)$page['html'], (string)$rev['html']) !== [])) {
+        if (
+            (int)$rev['pending'] === 1 && !$this->app->auth()->can('write_code')
+            && ((string)$rev['js'] !== (string)$page['js'] || (string)$rev['head'] !== (string)$page['head'] || ActiveContent::added((string)$page['html'], (string)$rev['html']) !== [])
+        ) {
             return $this->app->errorResponse(403, PanelText::t('Questa proposta contiene codice JavaScript: può applicarla solo chi può scriverlo.'));
         }
         // Whoever applies it: the code its author could not write never goes in (proposals saved before 0.60.1).
@@ -274,9 +276,14 @@ final class PagesController extends BaseController
             };
             $page['og_image_label'] = $imageName($page['og_image_id'] ?? null);
             $rev['og_image_label'] = $imageName($rev['og_image_id'] ?? null);
-            array_push($fields,
-                ['og_title', PanelText::t('Titolo social'), 'text'], ['og_description', PanelText::t('Descrizione social'), 'text'],
-                ['og_image_label', PanelText::t('Immagine di condivisione'), 'text'], ['og_type', PanelText::t('Tipo'), 'text'], ['jsonld', 'JSON-LD', 'js']);
+            array_push(
+                $fields,
+                ['og_title', PanelText::t('Titolo social'), 'text'],
+                ['og_description', PanelText::t('Descrizione social'), 'text'],
+                ['og_image_label', PanelText::t('Immagine di condivisione'), 'text'],
+                ['og_type', PanelText::t('Tipo'), 'text'],
+                ['jsonld', 'JSON-LD', 'js']
+            );
         }
         // Same idea for no_index (0.15.0): older revisions never touched it.
         if (($rev['no_index'] ?? null) !== null) {

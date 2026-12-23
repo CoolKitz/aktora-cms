@@ -209,7 +209,9 @@ final class MediaVariants
         imagecopyresampled($out, $img, 0, 0, 0, 0, $width, $nh, imagesx($img), imagesy($img));
         unset($img);
         $png = (string)$m['mime'] === 'image/png';
-        $own = match ((string)$m['mime']) { 'image/png' => 'png', 'image/webp' => 'webp', default => 'jpg' };
+        $own = match ((string)$m['mime']) {
+            'image/png' => 'png', 'image/webp' => 'webp', default => 'jpg'
+        };
         $best = null;
         $tries = [];
         if (self::webp()) {

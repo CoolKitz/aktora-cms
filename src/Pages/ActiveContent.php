@@ -49,8 +49,10 @@ final class ActiveContent
             if ($t['type'] === 'raw' && in_array($t['name'], self::FOREIGN_RAW, true) && self::holdsMarkup($t['content'])) {
                 $out[] = 'markup|' . $t['name'] . '|' . $t['content'];
             }
-            if ($t['type'] === 'other' && str_starts_with(substr($html, $t['offset'], 9), '<![CDATA[')
-                && !str_ends_with(substr($html, $t['offset'], $t['length']), ']]>')) {
+            if (
+                $t['type'] === 'other' && str_starts_with(substr($html, $t['offset'], 9), '<![CDATA[')
+                && !str_ends_with(substr($html, $t['offset'], $t['length']), ']]>')
+            ) {
                 $out[] = 'cdata|' . substr($html, $t['offset'], $t['length']);
             }
             if ($t['type'] !== 'open' && $t['type'] !== 'raw') {

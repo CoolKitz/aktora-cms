@@ -92,8 +92,10 @@ final class Passkeys
         $site = parse_url($this->app->settings()->get('site_url', ''));
         $local = ['localhost', '127.0.0.1'];
         // A local address (trying things out) binds only requests that come to this computer.
-        if (is_array($site) && is_string($site['host'] ?? null)
-            && (($site['scheme'] ?? '') === 'https' || (in_array(strtolower($site['host']), $local, true) && in_array(self::rpId($request), $local, true)))) {
+        if (
+            is_array($site) && is_string($site['host'] ?? null)
+            && (($site['scheme'] ?? '') === 'https' || (in_array(strtolower($site['host']), $local, true) && in_array(self::rpId($request), $local, true)))
+        ) {
             // "esempio.it." is the same name, but browsers take the RP ID without the final dot.
             $host = rtrim(strtolower($site['host']), '.');
             return [strtolower($site['scheme']) . '://' . $host . (isset($site['port']) ? ':' . $site['port'] : ''), $host];
@@ -138,8 +140,10 @@ final class Passkeys
     {
         $challenge = random_bytes(32);
         $this->app->session()->set('passkey_create', ['c' => WebAuthn::b64url($challenge), 'u' => (int)$user['id'], 't' => time()]);
-        $exclude = array_map(static fn(array $r): array => ['type' => 'public-key', 'id' => (string)$r['credential_id']],
-            $this->app->db()->fetchAll('SELECT credential_id FROM {passkeys} WHERE user_id = ?', [(int)$user['id']]));
+        $exclude = array_map(
+            static fn(array $r): array => ['type' => 'public-key', 'id' => (string)$r['credential_id']],
+            $this->app->db()->fetchAll('SELECT credential_id FROM {passkeys} WHERE user_id = ?', [(int)$user['id']])
+        );
         return [
             'challenge' => WebAuthn::b64url($challenge),
             'rp' => ['id' => $this->expected($request)[1], 'name' => mb_substr($this->app->settings()->get('site_name', \Aktora\Core\Brand::NAME), 0, 64)],
@@ -207,8 +211,10 @@ final class Passkeys
     {
         $challenge = random_bytes(32);
         $this->app->session()->set('passkey_' . $purpose, ['c' => WebAuthn::b64url($challenge), 'u' => (int)($user['id'] ?? 0), 't' => time()]);
-        $allow = $user === null ? [] : array_map(static fn(array $r): array => ['type' => 'public-key', 'id' => (string)$r['credential_id']],
-            $this->app->db()->fetchAll('SELECT credential_id FROM {passkeys} WHERE user_id = ?', [(int)$user['id']]));
+        $allow = $user === null ? [] : array_map(
+            static fn(array $r): array => ['type' => 'public-key', 'id' => (string)$r['credential_id']],
+            $this->app->db()->fetchAll('SELECT credential_id FROM {passkeys} WHERE user_id = ?', [(int)$user['id']])
+        );
         return [
             'challenge' => WebAuthn::b64url($challenge),
             'rpId' => $this->expected($request)[1],

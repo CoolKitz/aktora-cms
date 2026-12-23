@@ -3,6 +3,7 @@
 [![CI](https://github.com/CoolKitz/aktora-cms/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CoolKitz/aktora-cms/actions/workflows/ci.yml)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18295/badge)](https://www.bestpractices.dev/projects/18295)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/CoolKitz/aktora-cms/badge)](https://scorecard.dev/viewer/?uri=github.com/CoolKitz/aktora-cms)
+[![REUSE status](https://api.reuse.software/badge/github.com/CoolKitz/aktora-cms)](https://api.reuse.software/info/github.com/CoolKitz/aktora-cms)
 [![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-blue)](LICENSE)
 
 *[Italiano](README.md)*
@@ -28,12 +29,13 @@ The panel speaks Italian and English: the site's language is chosen at installat
 - MySQL/MariaDB or SQLite.
 - Apache with `mod_rewrite` (the usual case on shared hosting) or Nginx; https recommended, and required by some protections.
 
-## Installation
+## Installation (quick start)
 
 1. Prepare the files: `composer install --no-dev --optimize-autoloader`, or use a release package (the `aktora-X.Y.Z.zip` of a [release](../../releases), which already contains `vendor/`).
 2. Upload the whole folder to the web space, `vendor/` included. If you can, point the domain to `public/`; otherwise the top-level `.htaccess` takes care of it.
 3. Open `https://yourdomain.example/install`. To prove that the web space is yours, paste the code found in the file `storage/install.key`.
 4. Choose the language of the panel at the top of the page (Italiano · English), the database and the table prefix (default `aktora_`), then create the administrator. At the first sign-in you will set up two-step verification.
+5. Create the first page: **Content → Pages → New page**, write the HTML and publish it. It is at `https://yourdomain.example/` followed by its address.
 
 Already running Aktora on another host? On the same page choose «Restore it from a backup».
 
@@ -47,6 +49,16 @@ The site updates itself from **Sistema → Aggiornamenti** (System → Updates):
 There are two channels: **Anteprima** (preview), with new versions first, and **Stabile** (stable), with versions already tested. The update service uses a key of the site; without a key you update by hand over FTP. Details (in Italian) in [`docs/aggiornamenti.md`](docs/aggiornamenti.md).
 
 Release packages on GitHub come with SHA-256 sums, CycloneDX SBOMs, Sigstore signatures and a SLSA build provenance attestation (`gh attestation verify aktora-X.Y.Z.zip -R CoolKitz/aktora-cms`).
+
+## Uninstalling
+
+Aktora installs nothing outside its folder and its database. To remove it:
+
+1. To keep the site, first download a backup with a password: **System → Backups → Downloadable**.
+2. Delete the whole Aktora folder via FTP. `storage/` holds the media, backups, sessions and, with SQLite, the database (`storage/aktora.sqlite`); `config/config.php` holds the site's keys.
+3. With MySQL/MariaDB delete the tables with the prefix chosen at installation (default `aktora_`), plugin tables included (`aktora_wp_`), or the whole database if it was only for Aktora.
+4. Remove the cron job, if you set one in the hosting panel, and the panel's subdomain, if you used one.
+5. Revoke the external connections you created: the AI assistant's connector (for example in claude.ai), the Google OAuth client, the Cloudflare Turnstile keys.
 
 ## Security
 

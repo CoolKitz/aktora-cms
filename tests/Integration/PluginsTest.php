@@ -286,4 +286,3 @@ final class PluginsTest extends AppTestCase
         $this->assertSame('Ciao', $get['data']['pong'] ?? null);
     }
 }
-

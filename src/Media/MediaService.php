@@ -91,7 +91,9 @@ final class MediaService
         if (preg_match('/^(\d+)\s*([KMG]?)B?$/i', trim($value), $m) !== 1) {
             return 0;
         }
-        return (int)$m[1] * match (strtoupper($m[2])) { 'K' => 1024, 'M' => 1048576, 'G' => 1073741824, default => 1 };
+        return (int)$m[1] * match (strtoupper($m[2])) {
+            'K' => 1024, 'M' => 1048576, 'G' => 1073741824, default => 1
+        };
     }
 
     /**
@@ -226,7 +228,7 @@ final class MediaService
                 if (!self::fitsInMemory($this->memoryNeeded($width, $height, $orientation) + $size * 3)) {
                     return ['error' => \Aktora\I18n\PanelText::t('Immagine troppo grande per la memoria del server: riducine le dimensioni.')];
                 }
-                set_time_limit(60);
+                self::moreTime();
                 $encoded = $this->reencodeImage($tmp, $ext, $orientation);
                 if ($encoded === null) {
                     return ['error' => \Aktora\I18n\PanelText::t('Impossibile elaborare l\'immagine.')];
@@ -435,6 +437,17 @@ final class MediaService
     }
 
     /**
+     * A fresh minute for one heavy image. Never lowers an unlimited run (the command line, a long import): there
+     * set_time_limit(60) would put a limit where there was none.
+     */
+    public static function moreTime(int $seconds = 60): void
+    {
+        if ((int)ini_get('max_execution_time') !== 0) {
+            set_time_limit($seconds);
+        }
+    }
+
+    /**
      * Decodes and encodes the image again (nothing hidden in it survives): turned upright as the camera recorded
      * it (the EXIF orientation is about to be dropped), scaled down to the longest side allowed.
      * @return array{0: string, 1: int, 2: int}|null content, width, height
@@ -503,14 +516,28 @@ final class MediaService
     {
         $rotate = static fn(\GdImage $i, int $deg): \GdImage => ($r = imagerotate($i, $deg, 0)) instanceof \GdImage ? $r : $i;
         switch ($orientation) {
-            case 2: imageflip($img, IMG_FLIP_HORIZONTAL); return $img;
-            case 3: return $rotate($img, 180);
-            case 4: imageflip($img, IMG_FLIP_VERTICAL); return $img;
-            case 5: $img = $rotate($img, 270); imageflip($img, IMG_FLIP_HORIZONTAL); return $img;
-            case 6: return $rotate($img, 270);
-            case 7: $img = $rotate($img, 90); imageflip($img, IMG_FLIP_HORIZONTAL); return $img;
-            case 8: return $rotate($img, 90);
-            default: return $img;
+            case 2:
+                imageflip($img, IMG_FLIP_HORIZONTAL);
+                return $img;
+            case 3:
+                return $rotate($img, 180);
+            case 4:
+                imageflip($img, IMG_FLIP_VERTICAL);
+                return $img;
+            case 5:
+                $img = $rotate($img, 270);
+                imageflip($img, IMG_FLIP_HORIZONTAL);
+                return $img;
+            case 6:
+                return $rotate($img, 270);
+            case 7:
+                $img = $rotate($img, 90);
+                imageflip($img, IMG_FLIP_HORIZONTAL);
+                return $img;
+            case 8:
+                return $rotate($img, 90);
+            default:
+                return $img;
         }
     }
 
@@ -545,7 +572,7 @@ final class MediaService
         if (!self::heicSupported()) {
             return ['error' => \Aktora\I18n\PanelText::t('Questo server non sa leggere le foto HEIC. Caricale da Safari (le converte da solo), oppure su iPhone scegli Impostazioni → Fotocamera → Formati → "Più compatibile".')];
         }
-        set_time_limit(60);
+        self::moreTime();
         try {
             $im = new \Imagick();
             // Bounds for everything ImageMagick does with this file; each limit only where this build knows it.

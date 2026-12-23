@@ -79,4 +79,6 @@ return [
     // Live preview notices (Aktora\Http\LivePreview)
     'Il campo {field} è troppo grande per l\'anteprima (come per il salvataggio, al massimo 2 MB).' => 'The field {field} is too large for the preview (as for saving, at most 2 MB).',
     'Troppe anteprime in un minuto: aspetta qualche secondo e premi "Aggiorna".' => 'Too many previews in a minute: wait a few seconds and press "Update".',
+    // 0.63: skip link
+    'Vai al contenuto' => 'Skip to content',
 ];

@@ -80,10 +80,15 @@ final class LoginLink
             // The owner (not the requester) learns why nothing came. The same database work as a link, no row left.
             $this->app->audit()->record($id, 'login_link.refused', 'user', (string)$id, $request->ip, $request->userAgent(), ['reason' => 'administrator']);
             $this->decoy();
-            $this->send($user, static fn(): array => [PanelText::t('Accesso con link non disponibile'), Email::notice(PanelText::t('Sicurezza'), PanelText::t('Accesso con link non disponibile'), 'warn', PanelText::t('Richiesta non eseguita'),
+            $this->send($user, static fn(): array => [PanelText::t('Accesso con link non disponibile'), Email::notice(
+                PanelText::t('Sicurezza'),
+                PanelText::t('Accesso con link non disponibile'),
+                'warn',
+                PanelText::t('Richiesta non eseguita'),
                 PanelText::t('Qualcuno ha chiesto un link per entrare nel pannello con il tuo account (utente {username}).', ['username' => (string)$user['username']]) . "\n\n"
                 . PanelText::t('Gli amministratori non possono entrare con un link via email: usa la tua passkey, oppure la password.') . "\n\n"
-                . PanelText::t('Se non sei stato tu, non devi fare nulla.'))]);
+                . PanelText::t('Se non sei stato tu, non devi fare nulla.')
+            )]);
             return;
         }
         [$token, $code] = $this->issue($id, $browser);

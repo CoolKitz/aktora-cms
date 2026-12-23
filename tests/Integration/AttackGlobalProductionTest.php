@@ -80,14 +80,16 @@ final class AttackGlobalProductionTest extends AppTestCase
         $this->assertNotSame(403, $options->status(), 'the panel\'s own script, in a subfolder: ' . substr($options->body(), 0, 120));
         $this->assertNotSame(403, $this->at('POST', '/sito/admin/links/check', self::script('https://esempio.test/sito/admin/links'), ['_token' => $token])->status());
 
-        foreach ([
+        foreach (
+            [
             'https://esempio.test/sito/chi-siamo' => 'a public page of the site',
             'https://esempio.test/admin/x' => 'a page outside the folder (another application on the same host)',
             'https://esempio.test/altro/sito/admin/x' => 'a folder that only contains the name',
             'https://esempio.test/sitoadmin/x' => 'a folder whose name starts like the site\'s',
             'https://esempio.test/sito/chi-siamo/../admin/x' => 'a referrer with dot segments',
             '' => 'no referrer',
-        ] as $referer => $why) {
+            ] as $referer => $why
+        ) {
             $this->assertSame(403, $this->at('POST', '/sito/admin/users', self::script($referer), ['_token' => $token])->status(), $why);
         }
         $this->assertSame(403, $this->at('GET', '/sito/admin/users', self::script('https://esempio.test/sito/admin/'))->status(), 'a GET from a script never passes');
@@ -141,8 +143,10 @@ final class AttackGlobalProductionTest extends AppTestCase
             $this->assertSame(303, $r->status(), $uri);
             $this->assertSame('/sito/admin/login', $r->header('Location'), $uri);
         }
-        foreach (['/sito/admin/./users', '/sito/chi-siamo/../admin/users', '/sito/index.php/admin/users', '/sito/public/index.php/admin/users', '/sito/../sito/admin/users',
-            '/sito/admin%2f..%2fusers', '/sito/bozza', '/sito/chi-siamo/..%2fbozza', '/sito/..;/admin/users'] as $uri) {
+        foreach (
+            ['/sito/admin/./users', '/sito/chi-siamo/../admin/users', '/sito/index.php/admin/users', '/sito/public/index.php/admin/users', '/sito/../sito/admin/users',
+            '/sito/admin%2f..%2fusers', '/sito/bozza', '/sito/chi-siamo/..%2fbozza', '/sito/..;/admin/users'] as $uri
+        ) {
             $r = $this->at('GET', $uri);
             $this->assertContains($r->status(), [303, 404], $uri);
             if ($r->status() === 303) {

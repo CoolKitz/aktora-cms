@@ -41,8 +41,10 @@ final class AuditLabelTest extends TestCase
             for ($i = 1; $i < $n - 1; $i++) {
                 $t = $tokens[$i];
                 $prev = $tokens[$i - 1];
-                if (!is_array($t) || $t[0] !== T_STRING || !isset(self::CALLS[$t[1]]) || $tokens[$i + 1] !== '('
-                    || !is_array($prev) || !in_array($prev[0], [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR], true)) {
+                if (
+                    !is_array($t) || $t[0] !== T_STRING || !isset(self::CALLS[$t[1]]) || $tokens[$i + 1] !== '('
+                    || !is_array($prev) || !in_array($prev[0], [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR], true)
+                ) {
                     continue;
                 }
                 // The tokens of the argument at the code's position.
@@ -78,8 +80,10 @@ final class AuditLabelTest extends TestCase
                     // Only the codes themselves: not a value compared in a condition, nor an array key.
                     $before = $tokens[$k - 1];
                     $after = $tokens[$k + 1] ?? null;
-                    if ($before === '[' || (is_array($before) && in_array($before[0], self::COMPARE, true))
-                        || (is_array($after) && in_array($after[0], self::COMPARE, true))) {
+                    if (
+                        $before === '[' || (is_array($before) && in_array($before[0], self::COMPARE, true))
+                        || (is_array($after) && in_array($after[0], self::COMPARE, true))
+                    ) {
                         continue;
                     }
                     $code = substr($tok[1], 1, -1);

@@ -31,6 +31,6 @@
     <?php foreach ($topics as $key => $label): ?><a class="badge" href="<?= $e($url('/admin/ai-guide.md?compito=' . $key)) ?>"><?= $e(\Aktora\Mcp\Guide::topicLabel((string)$key)) ?></a> <?php endforeach; ?>
   </p>
   <p class="help"><?= $e($t('Dentro non ci sono password, token né indirizzi email: solo come è fatto il sito.')) ?></p>
-  <pre class="ai-guide"><?= $e($guide) ?></pre>
+  <pre class="ai-guide" tabindex="0" aria-label="<?= $e($t('Istruzioni per l\'AI')) ?>"><?= $e($guide) ?></pre>
 </div>
 <?php $content = ob_get_clean(); echo $view->render('admin/layout', get_defined_vars()); ?>

@@ -3,7 +3,7 @@
 
 # Checks of every push and pull request: syntax, tests on SQLite and MariaDB for every supported PHP version,
 # static analysis (PHPStan, Psalm with taint analysis), the build of the code editor with its licence notices,
-# REUSE compliance and, on pull requests, the Developer Certificate of Origin (Signed-off-by).
+# a repeatable package (two builds, one hash), REUSE compliance and, on pull requests, the Developer Certificate of Origin (Signed-off-by).
 name: CI
 
 on:
@@ -88,6 +88,27 @@ jobs:
           AKTORA_TEST_DB: mysql://root:ci-only-password@127.0.0.1:3306
         run: vendor/bin/phpunit --no-progress --display-deprecations
 
+  coverage:
+    name: Copertura delle prove (minimo 80%)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_LATEST }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          ini-values: memory_limit=2G
+          coverage: pcov
+          tools: composer:v2
+      - name: Dipendenze (composer.lock)
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: PHPUnit con la misura della copertura (PCOV)
+        run: vendor/bin/phpunit --no-progress --coverage-clover build/clover.xml --coverage-text
+      - name: Almeno l'80% delle istruzioni
+        run: php tools/coverage-check.php build/clover.xml 80
+
   static:
     name: PHPStan e Psalm (taint)
     runs-on: ubuntu-24.04
@@ -102,6 +123,8 @@ jobs:
           coverage: none
           tools: composer:v2
       - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Stile del codice (PHP_CodeSniffer, PSR-12)
+        run: vendor/bin/phpcs -q --no-colors
       - name: PHPStan
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G --error-format=github
       - name: Psalm
@@ -110,6 +133,31 @@ jobs:
         run: vendor/bin/psalm --taint-analysis --no-progress --output-format=github --threads=4
       - name: composer audit
         run: composer audit --locked
+
+  repeatable:
+    name: Pacchetto riproducibile (due build, stesso hash)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_LATEST }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Due build dello stesso commit danno lo stesso zip
+        run: |
+          set -euo pipefail
+          AKTORA_UPDATES_DIR="$RUNNER_TEMP/a" php tools/release.php build
+          sleep 2
+          AKTORA_UPDATES_DIR="$RUNNER_TEMP/b" php tools/release.php build
+          a=$(sha256sum "$RUNNER_TEMP"/a/aktora-updates-data/packages/*.zip | cut -d' ' -f1)
+          b=$(sha256sum "$RUNNER_TEMP"/b/aktora-updates-data/packages/*.zip | cut -d' ' -f1)
+          echo "prima: $a"; echo "seconda: $b"
+          test "$a" = "$b" || { echo "::error::due build dello stesso commit danno pacchetti diversi"; exit 1; }
 
   editor:
     name: Editor (build e avvisi di licenza)

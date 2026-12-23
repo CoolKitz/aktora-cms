@@ -122,12 +122,19 @@ function build(string $root, string $out, string $version): string
         $files[] = $rel;
     }
     sort($files);
+    // Repeatable build: every file carries the time of the commit, not the time of the build, so two builds of
+    // the same commit (with the same Composer and libzip) give the same zip, byte for byte.
+    $time = (int)trim((string)shell_exec('cd ' . escapeshellarg($root) . ' && git log -1 --format=%ct HEAD'));
+    if ($time <= 0) {
+        fail('ora del commit non leggibile');
+    }
     @unlink($zipPath);
     $zip = new ZipArchive();
     $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::EXCL);
     foreach ($files as $rel) {
         $zip->addFile("$tmp/$rel", $rel);
         $zip->setExternalAttributesName($rel, ZipArchive::OPSYS_UNIX, 0100644 << 16);
+        $zip->setMtimeName($rel, $time);
     }
     $zip->close();
     run('rm -rf ' . escapeshellarg($tmp));
@@ -330,6 +337,7 @@ switch ($cmd) {
         // Since 0.36.0 the server's keys.json is the only copy (the Hub writes it): uploading a local one would
         // delete the keys made since.
         fail("le chiavi dei siti ora si gestiscono dall'Hub (Sistema → Siti collegati): non caricare più keys.json sul server");
+        // no break: fail() ends the script
 
     case 'hub:secret':
         // The Hub signs its requests with this secret; the server keeps it in hub.json, outside the published folder.

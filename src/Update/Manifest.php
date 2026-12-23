@@ -51,9 +51,11 @@ final class Manifest
         }
         $versions = [];
         foreach ($data['versions'] as $v) {
-            if (!is_array($v) || !is_string($v['version'] ?? null) || preg_match(self::VERSION_PATTERN, $v['version']) !== 1
+            if (
+                !is_array($v) || !is_string($v['version'] ?? null) || preg_match(self::VERSION_PATTERN, $v['version']) !== 1
                 || !is_string($v['sha256'] ?? null) || preg_match('/^[a-f0-9]{64}$/', $v['sha256']) !== 1
-                || !is_int($v['size'] ?? null) || $v['size'] < 1) {
+                || !is_int($v['size'] ?? null) || $v['size'] < 1
+            ) {
                 throw new UpdateException(PanelText::t('L\'elenco delle versioni contiene una voce non valida.'));
             }
             $versions[] = [

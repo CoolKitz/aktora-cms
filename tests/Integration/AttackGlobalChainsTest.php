@@ -209,8 +209,10 @@ final class AttackGlobalChainsTest extends AppTestCase
         $rt->currentPlugin = 'probe';
         require_once $root . '/src/Wp/functions.php';
         try {
-            foreach ([$this->app->storageDir() . '/sessions/sess_a12probe', $this->app->storageDir() . '/sessions/../sessions/sess_a12probe',
-                $root . '/config/config.php', $root . '/src/Core/App.php', $this->app->storageDir() . '/aktora.sqlite'] as $path) {
+            foreach (
+                [$this->app->storageDir() . '/sessions/sess_a12probe', $this->app->storageDir() . '/sessions/../sessions/sess_a12probe',
+                $root . '/config/config.php', $root . '/src/Core/App.php', $this->app->storageDir() . '/aktora.sqlite'] as $path
+            ) {
                 $this->assertFalse(\aktora_file_get_contents($path), $path);
             }
         } finally {

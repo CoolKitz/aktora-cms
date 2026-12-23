@@ -48,8 +48,11 @@ final class AttackGlobalAuthTest extends AppTestCase
         // Same account, same IP, correct password, but a different case/spacing spelling: still locked, and even the
         // right password does not get in.
         foreach (['EDITOR', '  editor', "Editor\t"] as $variant) {
-            $this->assertSame('locked', $this->app->auth()->attemptPassword($variant, 'CorrectHorse-Battery-9', $this->loginRequest($ip))['status'],
-                'case/space variant must share the throttle: ' . json_encode($variant));
+            $this->assertSame(
+                'locked',
+                $this->app->auth()->attemptPassword($variant, 'CorrectHorse-Battery-9', $this->loginRequest($ip))['status'],
+                'case/space variant must share the throttle: ' . json_encode($variant)
+            );
         }
     }
 
@@ -67,8 +70,11 @@ final class AttackGlobalAuthTest extends AppTestCase
             $this->app->auth()->attemptPassword('editor', 'nope', $this->loginRequest($ip));
         }
         foreach (["ed\u{00EF}t\u{00F6}r", "edit\u{00F6}r", "EDIT\u{00D6}R", "edito\u{0308}r"] as $variant) {
-            $this->assertSame('locked', $this->app->auth()->attemptPassword($variant, 'CorrectHorse-Battery-9', $this->loginRequest($ip))['status'],
-                'accented variant must share the throttle: ' . json_encode($variant));
+            $this->assertSame(
+                'locked',
+                $this->app->auth()->attemptPassword($variant, 'CorrectHorse-Battery-9', $this->loginRequest($ip))['status'],
+                'accented variant must share the throttle: ' . json_encode($variant)
+            );
         }
 
         // The per-account lock (10x the per-IP cap, here 30 failures) counts every spelling together, from any IP.

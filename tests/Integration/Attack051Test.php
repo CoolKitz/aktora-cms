@@ -94,12 +94,18 @@ final class Attack051Test extends AppTestCase
         $this->loginAs($this->adminId);
         [$r, $stray] = $this->getWithStrayOutput('/admin/plugins');
         $this->assertSame(200, $r->status());
-        $this->assertStringNotContainsString('a51-admin-xss', $stray,
-            'Un plugin senza permessi ha stampato uno <script> fuori dalla risposta di Aktora su /admin/plugins (arriva al browser prima di CSP e pagina).');
+        $this->assertStringNotContainsString(
+            'a51-admin-xss',
+            $stray,
+            'Un plugin senza permessi ha stampato uno <script> fuori dalla risposta di Aktora su /admin/plugins (arriva al browser prima di CSP e pagina).'
+        );
         $this->logout();
         [, $stray] = $this->getWithStrayOutput('/');
-        $this->assertStringNotContainsString('a51-public-xss', $stray,
-            'Un plugin senza il permesso "public" ha stampato uno <script> sulla home, fuori dalla risposta di Aktora.');
+        $this->assertStringNotContainsString(
+            'a51-public-xss',
+            $stray,
+            'Un plugin senza il permesso "public" ha stampato uno <script> sulla home, fuori dalla risposta di Aktora.'
+        );
     }
 
     /**
@@ -116,8 +122,11 @@ final class Attack051Test extends AppTestCase
     {
         $this->installPlugin('attack051-router', ['routes', 'public']);
         [$r, $stray] = $this->getWithStrayOutput('/a51/x?m=escape');
-        $this->assertStringNotContainsString('a51-route-escape', $stray,
-            'La pagina del plugin ha chiuso il buffer di Aktora: il suo <script> è uscito prima delle intestazioni (no-store, CSP, noindex). Stato ' . $r->status());
+        $this->assertStringNotContainsString(
+            'a51-route-escape',
+            $stray,
+            'La pagina del plugin ha chiuso il buffer di Aktora: il suo <script> è uscito prima delle intestazioni (no-store, CSP, noindex). Stato ' . $r->status()
+        );
     }
 
     /**
@@ -137,8 +146,11 @@ final class Attack051Test extends AppTestCase
         $this->installPlugin('attack051-router', ['routes', 'public']);
         $this->installPlugin('attack051-hijack', ['public']); // niente "routes"
         $r = $this->get('/a51/pagina');
-        $this->assertStringNotContainsString('HIJACKED-BY-PUBLIC-ONLY', $r->body(),
-            'Il plugin attack051-hijack (senza "routes") ha risposto sulla pagina di un altro plugin.');
+        $this->assertStringNotContainsString(
+            'HIJACKED-BY-PUBLIC-ONLY',
+            $r->body(),
+            'Il plugin attack051-hijack (senza "routes") ha risposto sulla pagina di un altro plugin.'
+        );
     }
 
     /**
@@ -158,8 +170,11 @@ final class Attack051Test extends AppTestCase
     {
         $this->installPlugin('attack051-router', ['routes', 'public']);
         $r = $this->get('/admin/a51-phish');
-        $this->assertStringNotContainsString('<input name="password"', $r->body(),
-            'Il plugin ha risposto su /admin/a51-phish (stato ' . $r->status() . ') con una finta pagina di accesso.');
+        $this->assertStringNotContainsString(
+            '<input name="password"',
+            $r->body(),
+            'Il plugin ha risposto su /admin/a51-phish (stato ' . $r->status() . ') con una finta pagina di accesso.'
+        );
     }
 
     /**
@@ -176,8 +191,10 @@ final class Attack051Test extends AppTestCase
         $this->installPlugin('attack051-router', ['routes', 'public']);
         $die = $this->get('/a51/x?m=die101')->status();
         $json = $this->get('/a51/x?m=json100')->status();
-        $this->assertTrue($die >= 200 && $die < 600 && $json >= 200 && $json < 600,
-            "Stato della pagina del plugin: wp_die → $die, wp_send_json → $json (dovrebbero restare tra 200 e 599).");
+        $this->assertTrue(
+            $die >= 200 && $die < 600 && $json >= 200 && $json < 600,
+            "Stato della pagina del plugin: wp_die → $die, wp_send_json → $json (dovrebbero restare tra 200 e 599)."
+        );
     }
 
     /**
@@ -197,7 +214,10 @@ final class Attack051Test extends AppTestCase
         $this->post('/admin/plugins/attack051-router/scan');
         $page = $this->get('/admin/plugins')->body();
         $this->assertStringContainsString('Indirizzo del plugin', $page, 'la scheda mostra gli indirizzi del plugin');
-        $this->assertDoesNotMatchRegularExpression('#href="/\\\\#', $page,
-            'Nella scheda c\'è un link "Indirizzo del plugin" che inizia con "/\\" (per il browser: un altro sito).');
+        $this->assertDoesNotMatchRegularExpression(
+            '#href="/\\\\#',
+            $page,
+            'Nella scheda c\'è un link "Indirizzo del plugin" che inizia con "/\\" (per il browser: un altro sito).'
+        );
     }
 }

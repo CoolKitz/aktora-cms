@@ -578,4 +578,9 @@ return [
     'Carica un backup da questo computer' => 'Upload a backup from this computer',
     'Esporta' => 'Export',
     'Salva colori, font, CSS e JavaScript.' => 'Save colors, fonts, CSS and JavaScript.',
+    // 0.63: accessible names of upload fields
+    'Backup da caricare' => 'Backup to upload',
+    'File da caricare' => 'Files to upload',
+    'Visibilità dei file caricati' => 'Visibility of the uploaded files',
+    'Pacchetto del plugin (.zip)' => 'Plugin package (.zip)',
 ];

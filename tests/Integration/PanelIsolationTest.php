@@ -183,4 +183,3 @@ final class PanelIsolationTest extends AppTestCase
         $this->assertFalse(is_file($lock), 'the real lock is never touched');
     }
 }
-

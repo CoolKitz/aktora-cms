@@ -206,7 +206,9 @@ final class Updater
             'cron_last' => (int)$s->get('update_cron_last', '0'),
             'accepts_commands' => $this->acceptsCommands(),
             'last_update' => $last === null ? null : [
-                'result' => match ($last['action']) { 'update.completed' => 'ok', 'update.failed' => 'failed', default => 'rolledback' },
+                'result' => match ($last['action']) {
+            'update.completed' => 'ok', 'update.failed' => 'failed', default => 'rolledback'
+                },
                 'version' => (string)$last['target_id'],
                 'at' => (int)strtotime($last['created_at'] . ' UTC'),
             ],
@@ -846,8 +848,10 @@ final class Updater
     {
         @mkdir($this->dir . '/rescue', 0750, true);
         @unlink($this->dir . '/rescue/code-done');
-        if (!copy(__DIR__ . '/CodeSwap.php', $this->dir . '/rescue/CodeSwap.php') || !copy(__DIR__ . '/SchemaSnapshot.php', $this->dir . '/rescue/SchemaSnapshot.php')
-            || @file_put_contents($this->dir . '/rescue/items.json', (string)json_encode(Package::ITEMS)) === false) {
+        if (
+            !copy(__DIR__ . '/CodeSwap.php', $this->dir . '/rescue/CodeSwap.php') || !copy(__DIR__ . '/SchemaSnapshot.php', $this->dir . '/rescue/SchemaSnapshot.php')
+            || @file_put_contents($this->dir . '/rescue/items.json', (string)json_encode(Package::ITEMS)) === false
+        ) {
             throw new UpdateException(PanelText::t('Impossibile preparare il ritorno alla versione precedente.'));
         }
     }

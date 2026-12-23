@@ -95,8 +95,10 @@ final class Stats
             : $db->fetch("SELECT id, access_hash, access_version FROM {pages} WHERE id = ? AND status = 'published'", [$pageId]);
         // A protected page counts only for a browser that holds its access cookie (sent along with the beacon):
         // nobody else can add visits to it.
-        if ($page === null || !$this->app->pageAccess()->granted($page, $request)
-            || $db->value('SELECT id FROM {stats_views} WHERE view_key = ?', [$key]) !== null) {
+        if (
+            $page === null || !$this->app->pageAccess()->granted($page, $request)
+            || $db->value('SELECT id FROM {stats_views} WHERE view_key = ?', [$key]) !== null
+        ) {
             return;
         }
         $day = $this->today();
@@ -213,8 +215,10 @@ final class Stats
     private function dim(string $day, string $dim, string $value): void
     {
         $db = $this->app->db();
-        if ($db->value('SELECT id FROM {stats_dims} WHERE day = ? AND dim = ? AND value = ?', [$day, $dim, $value]) === null
-            && (int)$db->value('SELECT COUNT(*) FROM {stats_dims} WHERE day = ? AND dim = ?', [$day, $dim]) >= self::DIM_VALUES_PER_DAY) {
+        if (
+            $db->value('SELECT id FROM {stats_dims} WHERE day = ? AND dim = ? AND value = ?', [$day, $dim, $value]) === null
+            && (int)$db->value('SELECT COUNT(*) FROM {stats_dims} WHERE day = ? AND dim = ?', [$day, $dim]) >= self::DIM_VALUES_PER_DAY
+        ) {
             $value = self::OTHERS;
         }
         $this->bump('stats_dims', ['day' => $day, 'dim' => $dim, 'value' => $value], ['visits' => 1]);
@@ -448,11 +452,13 @@ final class Stats
         $ids = array_map(static fn(array $r): int => (int)$r['id'], $rows);
         $views = [];
         if ($ids !== []) {
-            foreach ($db->fetchAll(
-                'SELECT v.visit_id, v.page_id, v.at, v.seconds, p.title, p.slug FROM {stats_views} v LEFT JOIN {pages} p ON p.id = v.page_id WHERE v.visit_id IN ('
+            foreach (
+                $db->fetchAll(
+                    'SELECT v.visit_id, v.page_id, v.at, v.seconds, p.title, p.slug FROM {stats_views} v LEFT JOIN {pages} p ON p.id = v.page_id WHERE v.visit_id IN ('
                     . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY v.id ASC',
-                $ids
-            ) as $v) {
+                    $ids
+                ) as $v
+            ) {
                 $views[(int)$v['visit_id']][] = $v;
             }
         }

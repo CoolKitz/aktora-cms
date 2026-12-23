@@ -73,17 +73,37 @@ vendor/bin/phpunit                          # tutte le prove, su SQLite
 tests/mariadb.sh                            # le stesse prove su MariaDB (serve Docker)
 vendor/bin/phpstan analyse                  # analisi statica (livello 6)
 vendor/bin/psalm                            # analisi statica e dei flussi di dati (taint)
+vendor/bin/phpcs                            # stile del codice (PSR-12, regole in phpcs.xml)
 reuse lint                                  # licenze e copyright di ogni file (https://reuse.software)
+```
+
+La CI misura anche la copertura delle prove con PCOV e si ferma sotto l'80% delle istruzioni. In locale, con PCOV installato:
+
+```sh
+vendor/bin/phpunit --coverage-clover build/clover.xml && php tools/coverage-check.php build/clover.xml 80
 ```
 
 Altre prove:
 
 - **Aggiornamento dal pannello**: `tests/e2e/update.sh <versione di partenza>` prova un aggiornamento completo in un Chrome vero. Serve chi pubblica le versioni, perché richiede la chiave di firma: non serve per una pull request normale.
+- **Pacchetto riproducibile**: `php tools/release.php build` costruisce lo zip del commit corrente con le date dei file fissate a quella del commit; due build dello stesso commit, con le stesse versioni di Composer e libzip, danno lo stesso SHA-256. La CI lo controlla a ogni modifica (job «Pacchetto riproducibile»).
 - **Editor di codice del pannello**: se tocchi `resources/editor/`, ricostruisci `public/assets/editor.js` con `npm ci && npm run build` dentro `resources/editor`. La build riporta in fondo al file gli avvisi di licenza dei pacchetti inclusi.
 
 Una correzione arriva con la prova che, senza la correzione, fallisce. Una funzione nuova arriva con le sue prove, comprese quelle di sicurezza: permessi per ruolo, input ostili, CSRF.
 
 ## Stile del codice
+
+Lo standard è **[PSR-12](https://www.php-fig.org/psr/psr-12/)**, controllato da PHP_CodeSniffer con le regole di `phpcs.xml`; la CI si ferma se il controllo non passa. `vendor/bin/phpcbf` corregge da solo quasi tutto. Le eccezioni a PSR-12 sono cinque:
+
+- nessuna riga vuota tra il tag `<?php` e l'intestazione SPDX (`PSR12.Files.FileHeader`);
+- nessun limite di lunghezza delle righe, che in PSR-12 è solo un consiglio: HTML, SQL e messaggi restano su una riga (`Generic.Files.LineLength`);
+- nomi dei metodi liberi nelle prove (`PSR1.Methods.CamelCapsMethodName`);
+- più classi nello stesso file, per le classi di supporto delle prove (`PSR1.Classes.ClassDeclaration`);
+- punti d'ingresso e strumenti che dichiarano ed eseguono nello stesso file (`PSR1.Files.SideEffects`).
+
+Restano fuori dal controllo i template (`templates/`, HTML con PHP) e i plugin di prova in `tests/fixtures/`, che imitano plugin WordPress veri. `WP_Error` e `WP_User` in `src/Wp/functions.php` hanno i nomi delle classi di WordPress.
+
+Oltre allo standard:
 
 - `declare(strict_types=1);` e intestazione SPDX in ogni file PHP:
   ```php

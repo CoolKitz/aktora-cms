@@ -118,5 +118,4 @@ trait UpdateFixtures
         $this->assertIsArray($data, 'rescue output: ' . $out);
         return $data;
     }
-
 }

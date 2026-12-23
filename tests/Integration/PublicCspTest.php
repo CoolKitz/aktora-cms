@@ -241,8 +241,10 @@ final class PublicCspTest extends AppTestCase
         $this->assertTrue(PublicCsp::isOpenHost('https://cdn.jsdelivr.net'));
         $this->assertTrue(PublicCsp::isOpenHost('https://qualcuno.github.io'));
         $this->assertFalse(PublicCsp::isOpenHost('https://www.googletagmanager.com'));
-        foreach (['http://x.example.com', 'https://localhost', "https://a.example.com'; script-src *", 'https://*', 'javascript:alert(1)', 'https://a b.com', 'https://x.example.com:99999',
-            'https://*.co.uk', 'https://*.com.br', 'https://*.github.io', 'https://*.vercel.app', 'https://' . str_repeat('a', 60) . '.' . str_repeat('b', 60) . '.it'] as $bad) {
+        foreach (
+            ['http://x.example.com', 'https://localhost', "https://a.example.com'; script-src *", 'https://*', 'javascript:alert(1)', 'https://a b.com', 'https://x.example.com:99999',
+            'https://*.co.uk', 'https://*.com.br', 'https://*.github.io', 'https://*.vercel.app', 'https://' . str_repeat('a', 60) . '.' . str_repeat('b', 60) . '.it'] as $bad
+        ) {
             $this->assertNull(PublicCsp::origin($bad), $bad);
         }
         $this->assertSame([self::sha('a();')], PublicCsp::hashes('<script>a();</script><script src="x.js">ignored();</script><SCRIPT type="module" >a();</SCRIPT  >'));

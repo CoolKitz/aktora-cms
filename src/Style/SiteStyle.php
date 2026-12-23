@@ -298,10 +298,12 @@ final class SiteStyle
         $usable = [];
         $ids = array_values(array_unique(array_map(static fn(array $f): int => $f['media'], $s['fonts'])));
         $files = [];
-        foreach ($ids === [] ? [] : $this->app->db()->fetchAll(
-            "SELECT id, original_name, mime FROM {media} WHERE visibility = 'public' AND mime IN ('font/woff2', 'font/woff') AND id IN (" . implode(',', array_fill(0, count($ids), '?')) . ')',
-            $ids
-        ) as $f) {
+        foreach (
+            $ids === [] ? [] : $this->app->db()->fetchAll(
+                "SELECT id, original_name, mime FROM {media} WHERE visibility = 'public' AND mime IN ('font/woff2', 'font/woff') AND id IN (" . implode(',', array_fill(0, count($ids), '?')) . ')',
+                $ids
+            ) as $f
+        ) {
             $files[(int)$f['id']] = $f;
         }
         foreach ($s['fonts'] as $font) {

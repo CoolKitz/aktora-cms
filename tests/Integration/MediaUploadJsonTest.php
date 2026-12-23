@@ -13,8 +13,13 @@ final class MediaUploadJsonTest extends AppTestCase
 {
     private function upload(array $file, string $folder = '0'): array
     {
-        $r = $this->request('POST', '/admin/media/upload', ['_token' => $this->app->csrf()->token(), 'visibility' => 'public', 'folder_id' => $folder],
-            ['Origin' => 'http://localhost', 'Accept' => 'application/json'], $file === [] ? [] : ['file' => $file]);
+        $r = $this->request(
+            'POST',
+            '/admin/media/upload',
+            ['_token' => $this->app->csrf()->token(), 'visibility' => 'public', 'folder_id' => $folder],
+            ['Origin' => 'http://localhost', 'Accept' => 'application/json'],
+            $file === [] ? [] : ['file' => $file]
+        );
         return [$r->status(), json_decode($r->body(), true)];
     }
 

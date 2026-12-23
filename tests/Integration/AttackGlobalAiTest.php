@@ -258,8 +258,10 @@ final class AttackGlobalAiTest extends AppTestCase
         $r = $this->call($t, 'create_page', ['title' => 'Home', 'slug' => 'home', 'html' => '<p>ai</p>', 'status' => 'published', 'publish_at' => '2020-01-01T00:00']);
         $this->assertSame('draft', $this->app->pages()->find((int)($r['data']['id'] ?? 0))['status'] ?? 'draft');
         $this->assertStringNotContainsString('<p>ai</p>', $this->get('/home')->body());
-        foreach (['publish_page' => ['id' => 1], 'schedule_page' => ['id' => 1, 'publish_at' => '2030-01-01T00:00'], 'schedule_proposal' => ['id' => 1, 'revision_id' => 1, 'apply_at' => ''],
-            'save_redirect' => ['source' => '/x', 'target' => '/y'], 'delete_redirect' => ['id' => 1], 'publish_snippet' => ['id' => 1, 'revision_id' => 1]] as $tool => $args) {
+        foreach (
+            ['publish_page' => ['id' => 1], 'schedule_page' => ['id' => 1, 'publish_at' => '2030-01-01T00:00'], 'schedule_proposal' => ['id' => 1, 'revision_id' => 1, 'apply_at' => ''],
+            'save_redirect' => ['source' => '/x', 'target' => '/y'], 'delete_redirect' => ['id' => 1], 'publish_snippet' => ['id' => 1, 'revision_id' => 1]] as $tool => $args
+        ) {
             $res = $this->call($t, $tool, $args);
             $this->assertTrue($res['error'], $tool);
             $this->assertMatchesRegularExpression('/(pages|snippets):publish/', $res['text'], $tool);
@@ -328,12 +330,14 @@ final class AttackGlobalAiTest extends AppTestCase
         foreach (['https://claude.ai/api/mcp/auth_callback', 'http://localhost/cb', 'http://localhost:1234/cb', 'http://127.0.0.1/cb', 'http://[::1]/cb'] as $ok) {
             $this->assertTrue($o->redirectAllowed($ok), $ok);
         }
-        foreach (['https://claude.ai/api/mcp/auth_callback/', 'https://claude.ai/api/mcp/auth_callback?x=1', 'https://CLAUDE.ai/api/mcp/auth_callback',
+        foreach (
+            ['https://claude.ai/api/mcp/auth_callback/', 'https://claude.ai/api/mcp/auth_callback?x=1', 'https://CLAUDE.ai/api/mcp/auth_callback',
             'https://claude.ai.evil.com/api/mcp/auth_callback', 'http://claude.ai/api/mcp/auth_callback', 'http://LOCALHOST/cb', 'http://localhost./cb',
             'http://127.1/cb', 'http://0.0.0.0/cb', 'http://[::ffff:127.0.0.1]/cb', 'http://127.0.0.1@evil.com/cb', 'http://evil.com#@127.0.0.1/',
             'http://localhost%2eevil.com/', 'javascript://localhost/%0aalert(1)', 'data://localhost/x', 'file://localhost/etc/passwd', 'myapp://localhost/cb',
             'http://localhost\\@evil.com/', 'http://localhost:99999/cb', 'http:/localhost/cb', '//localhost/cb', 'http://localhost/cb#x', "http://localhost/c b",
-            "http://localhost/cb\u{2028}", 'http://localhost:8080/cbé', "http://127.0.0.1/\u{E0041}cb", "http://localhost/cb\x80"] as $bad) {
+            "http://localhost/cb\u{2028}", 'http://localhost:8080/cbé', "http://127.0.0.1/\u{E0041}cb", "http://localhost/cb\x80"] as $bad
+        ) {
             $this->assertFalse($o->redirectAllowed($bad), $bad);
         }
         $client = $o->client($o->registerClient('x', ['http://localhost/cb'], '127.0.0.1')) ?? [];

@@ -810,14 +810,18 @@ final class AttackGlobalAuthzTest extends AppTestCase
         $this->page('home', 'published', null);
         $this->loginAs($this->ids[Roles::ADMIN]);
         $huge = '99999999999999999999';
-        foreach (['/admin/pages/-1/edit', "/admin/pages/$huge/edit", '/admin/pages/0/edit', '/admin/pages/1e3/edit', '/admin/pages/0x1/edit',
+        foreach (
+            ['/admin/pages/-1/edit', "/admin/pages/$huge/edit", '/admin/pages/0/edit', '/admin/pages/1e3/edit', '/admin/pages/0x1/edit',
             "/admin/users/$huge/edit", "/admin/forms/$huge/submissions", "/admin/snippets/$huge/edit", "/admin/redirects/$huge/edit",
-            "/admin/import/$huge", "/media/$huge/x.jpg", "/admin/pages/1/revisions/$huge/diff"] as $url) {
+            "/admin/import/$huge", "/media/$huge/x.jpg", "/admin/pages/1/revisions/$huge/diff"] as $url
+        ) {
             $s = $this->get($url)->status();
             $this->assertContains($s, [404, 405], $url . ' → ' . $s);
         }
-        foreach (['/admin/audit?p=-5', "/admin/audit?p=$huge", '/admin/audit?p=9223372036854775807', '/admin/audit?p[]=1', '/admin/pages?id[]=1', '/admin/media?cartella[]=1&tipo[]=x',
-            '/admin/stats?periodo[]=x', '/admin/redirects?tab[]=404', '/cerca?q[]=a', '/admin/privacy?q[]=a'] as $url) {
+        foreach (
+            ['/admin/audit?p=-5', "/admin/audit?p=$huge", '/admin/audit?p=9223372036854775807', '/admin/audit?p[]=1', '/admin/pages?id[]=1', '/admin/media?cartella[]=1&tipo[]=x',
+            '/admin/stats?periodo[]=x', '/admin/redirects?tab[]=404', '/cerca?q[]=a', '/admin/privacy?q[]=a'] as $url
+        ) {
             $s = $this->get($url)->status();
             $this->assertLessThan(500, $s, $url);
         }
@@ -827,10 +831,12 @@ final class AttackGlobalAuthzTest extends AppTestCase
         $this->assertSame(200, $this->get("/admin/forms/$form/submissions?p=$huge")->status());
         $this->assertSame(200, $this->get("/admin/audit?p=$huge")->status());
         // Array where the controller expects a string, on mutations.
-        foreach (['/admin/pages' => ['title' => ['x'], 'slug' => ['../admin'], 'status' => ['published'], 'html' => ['x']],
+        foreach (
+            ['/admin/pages' => ['title' => ['x'], 'slug' => ['../admin'], 'status' => ['published'], 'html' => ['x']],
             '/admin/media/move' => ['ids' => ['1', ['2']], 'folder_id' => ['1']],
             '/admin/media/delete-selected' => ['ids' => 'x'],
-            '/admin/redirects' => ['source' => ['/a'], 'target_type' => ['url']]] as $url => $post) {
+            '/admin/redirects' => ['source' => ['/a'], 'target_type' => ['url']]] as $url => $post
+        ) {
             $this->assertLessThan(500, $this->post($url, $post)->status(), $url);
         }
     }

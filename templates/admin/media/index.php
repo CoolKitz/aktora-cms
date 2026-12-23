@@ -31,8 +31,8 @@ $folderOptions = static function (?int $selected) use ($tree, $e, $t): string {
   <input type="hidden" name="folder_id" value="<?= $current !== null ? (int)$current['id'] : 0 ?>">
   <input type="hidden" name="from" value="<?= $e($from) ?>">
   <div class="inline">
-    <input type="file" name="file" required multiple class="grow" aria-describedby="upload-drop-hint" accept="<?= $e(implode(',', array_map(static fn(string $x): string => '.' . $x, $allowed))) ?>,.jpeg,.heif">
-    <select name="visibility" class="shrink">
+    <input type="file" name="file" required multiple class="grow" aria-label="<?= $e($t('File da caricare')) ?>" aria-describedby="upload-drop-hint" accept="<?= $e(implode(',', array_map(static fn(string $x): string => '.' . $x, $allowed))) ?>,.jpeg,.heif">
+    <select name="visibility" class="shrink" aria-label="<?= $e($t('Visibilità dei file caricati')) ?>">
       <option value="public"><?= $e($t('Pubblico')) ?></option>
       <option value="private"><?= $e($t('Privato (solo utenti loggati)')) ?></option>
     </select>

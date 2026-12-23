@@ -117,8 +117,10 @@ final class ProposalNotifier
     {
         $limiter = $this->app->limiter();
         $target = $type . ':' . $id;
-        if ($limiter->used('notify-proposal', $target, self::PER_TARGET_WINDOW) > 0
-            || $limiter->used('notify-proposal-all', 'site', 3600) >= self::PER_HOUR) {
+        if (
+            $limiter->used('notify-proposal', $target, self::PER_TARGET_WINDOW) > 0
+            || $limiter->used('notify-proposal-all', 'site', 3600) >= self::PER_HOUR
+        ) {
             return;
         }
         $limiter->consume('notify-proposal', $target, 1, self::PER_TARGET_WINDOW);
@@ -247,8 +249,10 @@ final class ProposalNotifier
             return;
         }
         $limiter = $this->app->limiter();
-        if ($limiter->used('notify-published', $target, self::PER_TARGET_WINDOW) > 0
-            || $limiter->used('notify-proposal-all', 'site', 3600) >= self::PER_HOUR) {
+        if (
+            $limiter->used('notify-published', $target, self::PER_TARGET_WINDOW) > 0
+            || $limiter->used('notify-proposal-all', 'site', 3600) >= self::PER_HOUR
+        ) {
             return;
         }
         $limiter->consume('notify-published', $target, 1, self::PER_TARGET_WINDOW);
@@ -296,8 +300,12 @@ final class ProposalNotifier
                 // Links only from the configured address of the site, as for proposals.
                 $back = $baseUrl !== '' && $backPath !== '' ? $baseUrl . $backPath : '';
                 $all = $baseUrl !== '' && $allPath !== '' ? $baseUrl . $allPath : '';
-                $email->button($back !== '' ? PanelText::t('Guarda cosa è cambiato e, se serve, torna indietro') : PanelText::t('Apri nel pannello'), $back !== '' ? $back : $all,
-                        $back !== '' ? PanelText::t('Tutte le revisioni') : '', $back !== '' ? $all : '')
+                $email->button(
+                    $back !== '' ? PanelText::t('Guarda cosa è cambiato e, se serve, torna indietro') : PanelText::t('Apri nel pannello'),
+                    $back !== '' ? $back : $all,
+                    $back !== '' ? PanelText::t('Tutte le revisioni') : '',
+                    $back !== '' ? $all : ''
+                )
                     ->note(PanelText::t('Altre modifiche dell\'AI allo stesso elemento nei prossimi 10 minuti non manderanno altre email: le trovi nelle revisioni.'))
                     ->footer(PanelText::t('Le notifiche si gestiscono in Impostazioni → Notifiche.'));
                 return [$addresses, '[' . $site . '] ' . $subject, $email];

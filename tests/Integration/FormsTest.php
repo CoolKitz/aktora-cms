@@ -221,4 +221,17 @@ final class FormsTest extends AppTestCase
         $this->assertSame('0x4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB', $this->app->turnstileSecret());
         $this->assertStringNotContainsString('0x4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB', $this->get('/admin/settings')->body(), 'secret never echoed back');
     }
+
+    /** Without JavaScript the error page names each field by the label the visitor saw (WCAG 3.3.1). */
+    public function testErrorPageUsesTheFieldLabels(): void
+    {
+        $this->createForm(['turnstile' => '0']);
+        $this->logout();
+        $data = $this->goodData();
+        unset($data['privacy']);
+        $r = $this->submit($data);
+        $this->assertSame(422, $r->status());
+        $this->assertStringContainsString('Accetto la privacy policy:', $r->body());
+        $this->assertStringNotContainsString('privacy:', $r->body());
+    }
 }

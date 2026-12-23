@@ -274,8 +274,12 @@ final class Attack049Test extends AppTestCase
 
     public function testTitlesDescriptionsAndTextAreEscapedInResults(): void
     {
-        $this->page('xss', '<script>alert(1)</script>Origano', '<p>&lt;img src=x onerror=alert(3)&gt; origano <b onclick="x">grassetto</b></p>',
-            ['meta_description' => '"><svg onload=alert(2)> origano']);
+        $this->page(
+            'xss',
+            '<script>alert(1)</script>Origano',
+            '<p>&lt;img src=x onerror=alert(3)&gt; origano <b onclick="x">grassetto</b></p>',
+            ['meta_description' => '"><svg onload=alert(2)> origano']
+        );
         $this->page('xss2', 'Due', '<p>altro</p>', ['meta_description' => '<iframe src=javascript:alert(4)> origano']);
         $html = $this->visitor('/cerca?q=origano')->body();
         foreach (['<script>alert(1)', '<img src=x', '<svg onload', '<iframe', 'onclick'] as $bad) {

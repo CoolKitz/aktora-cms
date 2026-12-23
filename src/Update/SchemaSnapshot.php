@@ -107,8 +107,10 @@ final class SchemaSnapshot
     public static function open(string $sealed, string $key): ?array
     {
         $outer = json_decode($sealed, true);
-        if ($key === '' || !is_array($outer) || !is_string($outer['data'] ?? null) || !is_string($outer['mac'] ?? null)
-            || !hash_equals(hash_hmac('sha256', $outer['data'], $key), $outer['mac'])) {
+        if (
+            $key === '' || !is_array($outer) || !is_string($outer['data'] ?? null) || !is_string($outer['mac'] ?? null)
+            || !hash_equals(hash_hmac('sha256', $outer['data'], $key), $outer['mac'])
+        ) {
             return null;
         }
         $data = json_decode($outer['data'], true);

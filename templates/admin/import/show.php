@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026-present Mauro Vallotti
 // SPDX-License-Identifier: GPL-2.0-or-later
 ?>
-<?php $title = $t('Importa da WordPress'); $currentPath = '/admin/pages'; ob_start();
+<?php $title = $t('Rapporto di migrazione'); $currentPath = '/admin/pages'; ob_start();
 $wpStatus = ['publish' => $t('pubblicato'), 'draft' => $t('bozza'), 'pending' => $t('in revisione'), 'future' => $t('programmato'), 'private' => $t('privato')];
 $kb = static fn(int $b): string => $b >= 1048576 ? number_format($b / 1048576, 1, ',', '.') . ' MB' : number_format(max(1, (int)round($b / 1024)), 0, ',', '.') . ' KB';
 $pagesCount = count(array_filter($items, static fn(array $i): bool => $i['kind'] === 'page'));

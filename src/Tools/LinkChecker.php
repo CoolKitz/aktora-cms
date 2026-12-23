@@ -152,8 +152,10 @@ final class LinkChecker
     private function normalize(string $href, string $ownSlug): ?string
     {
         $href = html_entity_decode($href, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        if ($href === '' || $href === '#' || strlen($href) > 2000 || preg_match(self::SKIP_SCHEMES, $href) === 1 || preg_match('/[\x00-\x1F\x7F]/', $href) === 1
-            || str_contains($href, '{{') || str_contains($href, '<?')) {
+        if (
+            $href === '' || $href === '#' || strlen($href) > 2000 || preg_match(self::SKIP_SCHEMES, $href) === 1 || preg_match('/[\x00-\x1F\x7F]/', $href) === 1
+            || str_contains($href, '{{') || str_contains($href, '<?')
+        ) {
             return null;
         }
         if (str_starts_with($href, '#')) {
@@ -479,13 +481,15 @@ final class LinkChecker
     public function sourcesOf(int $linkId): array
     {
         $out = [];
-        foreach ($this->app->db()->fetchAll(
-            "SELECT s.source_type, s.source_id, p.title AS page_title, n.name AS snippet_name FROM {link_sources} s
+        foreach (
+            $this->app->db()->fetchAll(
+                "SELECT s.source_type, s.source_id, p.title AS page_title, n.name AS snippet_name FROM {link_sources} s
              LEFT JOIN {pages} p ON s.source_type = 'page' AND p.id = s.source_id
              LEFT JOIN {snippets} n ON s.source_type = 'snippet' AND n.id = s.source_id
              WHERE s.link_id = ? ORDER BY s.id",
-            [$linkId]
-        ) as $s) {
+                [$linkId]
+            ) as $s
+        ) {
             $page = $s['source_type'] === 'page';
             $out[] = [
                 'title' => (string)($page ? ($s['page_title'] ?? '#' . $s['source_id']) : PanelText::t('Frammento "{name}"', ['name' => (string)($s['snippet_name'] ?? '#' . $s['source_id'])])),

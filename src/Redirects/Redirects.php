@@ -152,8 +152,10 @@ final class Redirects
                 return ['path', null, $target, null];
             case 'url':
                 $parts = parse_url($target);
-                if (preg_match('#^https://[^\s<>"\'\\\\]+$#i', $target) !== 1 || filter_var($target, FILTER_VALIDATE_URL) === false || strlen($target) > self::MAX_TARGET
-                    || !is_array($parts) || isset($parts['user']) || isset($parts['pass'])) {
+                if (
+                    preg_match('#^https://[^\s<>"\'\\\\]+$#i', $target) !== 1 || filter_var($target, FILTER_VALIDATE_URL) === false || strlen($target) > self::MAX_TARGET
+                    || !is_array($parts) || isset($parts['user']) || isset($parts['pass'])
+                ) {
                     return ['url', null, null, PanelText::t('Indirizzo esterno non valido: serve un indirizzo completo https://.')];
                 }
                 return ['url', null, $target, null];

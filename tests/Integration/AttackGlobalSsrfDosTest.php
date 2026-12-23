@@ -110,8 +110,10 @@ final class AttackGlobalSsrfDosTest extends AppTestCase
             $calls[] = $url;
             return ['status' => 200, 'location' => null, 'error' => null];
         });
-        foreach (['http://reb%69nd.attacker.example/', 'https://%72ebind.attacker.example/', 'http://ⓡebind.attacker.example/',
-            'http://rebind。attacker.example/', 'http://ｒebind.attacker.example/', 'http://ⓛocalhost/', 'http://１２７.１/'] as $url) {
+        foreach (
+            ['http://reb%69nd.attacker.example/', 'https://%72ebind.attacker.example/', 'http://ⓡebind.attacker.example/',
+            'http://rebind。attacker.example/', 'http://ｒebind.attacker.example/', 'http://ⓛocalhost/', 'http://１２７.１/'] as $url
+        ) {
             $this->assertSame('warning', $probe->check($url)['state'], $url);
         }
         $this->assertSame([], $calls);
@@ -217,8 +219,10 @@ final class AttackGlobalSsrfDosTest extends AppTestCase
             $this->assertNull($make($host)->fetch('https://' . $host . '/a.jpg')[0], $host);
         }
         $this->assertSame([], $calls);
-        foreach (['127.0.0.1', '0.0.0.0', '169.254.169.254', '100.64.0.1', '198.18.0.1', '::', '::1', '::ffff:127.0.0.1', '64:ff9b::a9fe:a9fe',
-            '2002:7f00:1::', 'fe80::1', 'fc00::1', 'ff02::1', '224.0.0.1', '192.0.0.8', '2001:db8::1'] as $ip) {
+        foreach (
+            ['127.0.0.1', '0.0.0.0', '169.254.169.254', '100.64.0.1', '198.18.0.1', '::', '::1', '::ffff:127.0.0.1', '64:ff9b::a9fe:a9fe',
+            '2002:7f00:1::', 'fe80::1', 'fc00::1', 'ff02::1', '224.0.0.1', '192.0.0.8', '2001:db8::1'] as $ip
+        ) {
             $this->assertFalse(SafeFetcher::isPublicIp($ip), $ip);
         }
         $this->assertTrue(SafeFetcher::isPublicIp(self::PUBLIC_IP));

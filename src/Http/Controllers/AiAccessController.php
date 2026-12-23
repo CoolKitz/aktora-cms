@@ -96,8 +96,15 @@ final class AiAccessController extends BaseController
             $this->flash('error', PanelText::t('Il token non è più attivo: creane uno nuovo.'));
             return $this->redirect('/admin/ai-access');
         }
-        return $this->changeScopes($request, 'token', (int)$token['id'], (int)$token['user_id'], (string)$token['scopes'], (string)$token['name'],
-            fn(array $scopes) => $this->app->tokens()->updateScopes((int)$token['id'], $scopes));
+        return $this->changeScopes(
+            $request,
+            'token',
+            (int)$token['id'],
+            (int)$token['user_id'],
+            (string)$token['scopes'],
+            (string)$token['name'],
+            fn(array $scopes) => $this->app->tokens()->updateScopes((int)$token['id'], $scopes)
+        );
     }
 
     /**
@@ -116,8 +123,15 @@ final class AiAccessController extends BaseController
             return $this->redirect('/admin/ai-access');
         }
         $name = (string)(array_values($usable)[0]['client_name'] ?? 'Client MCP');
-        return $this->changeScopes($request, 'grant', (int)$grant['id'], (int)$grant['user_id'], (string)$grant['scopes'], $name,
-            fn(array $scopes) => $this->app->oauth()->updateGrantScopes((int)$grant['id'], $scopes));
+        return $this->changeScopes(
+            $request,
+            'grant',
+            (int)$grant['id'],
+            (int)$grant['user_id'],
+            (string)$grant['scopes'],
+            $name,
+            fn(array $scopes) => $this->app->oauth()->updateGrantScopes((int)$grant['id'], $scopes)
+        );
     }
 
     /**

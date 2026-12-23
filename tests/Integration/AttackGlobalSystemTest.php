@@ -414,8 +414,10 @@ final class AttackGlobalSystemTest extends AppTestCase
 
     public function testPackageZipSlipAndOversizedEntries(): void
     {
-        foreach (['src/../../x.php', 'public/assets/../../x.php', 'public/index.php/../x.php', 'public/x.php', 'publicx/a', 'public', 'srcx/a.php',
-            'vendor/../config/config.php', 'composer.json.php', ' src/a.php', "src/a\n.php", 'src/a:b'] as $bad) {
+        foreach (
+            ['src/../../x.php', 'public/assets/../../x.php', 'public/index.php/../x.php', 'public/x.php', 'publicx/a', 'public', 'srcx/a.php',
+            'vendor/../config/config.php', 'composer.json.php', ' src/a.php', "src/a\n.php", 'src/a:b'] as $bad
+        ) {
             $this->assertFalse(Package::allowedPath($bad), $bad);
         }
         $cases = [
@@ -474,12 +476,14 @@ final class AttackGlobalSystemTest extends AppTestCase
     public function testFakeHubCommandsAndAHoldThatIsNotConfirmed(): void
     {
         $u = $this->updater();
-        foreach ([
+        foreach (
+            [
             '{"hold":false,"update":{"id":"../../x","version":"1.1.0"}}',
             '{"hold":false,"update":{"id":"0123456789abcdef","version":"1.1.0; rm"}}',
             '{"hold":false,"update":{"id":"0123456789ABCDEF","version":"1.1.0"}}',
             '{"hold":false,"update":"1.1.0"}',
-        ] as $body) {
+            ] as $body
+        ) {
             $this->server['/v1/commands'] = $body;
             $this->assertNull($u->commands()['update'], $body);
         }
@@ -565,8 +569,10 @@ final class AttackGlobalSystemTest extends AppTestCase
                 $r = $hit(['install_key' => $key, 'driver' => 'mysql', 'db_host' => '127.0.0.1', 'db_port' => '9451', 'db_name' => 'x', 'db_user' => 'x', 'db_pass' => 'x',
                     'site_name' => 'x', 'email' => 'evil@example.com', 'username' => 'evil', 'password' => 'Una-Password-Lunga-2026!']);
                 $this->assertSame(422, $r->status());
-                $r = $hit(['mode' => 'restore', 'install_key' => $key, 'driver' => 'sqlite', 'backup_password' => 'Password-Lunga-Del-Test'],
-                    ['backup' => ['name' => 'evil.aktorabak', 'tmp_name' => $upload, 'error' => UPLOAD_ERR_OK, 'size' => filesize($upload), 'type' => 'application/octet-stream']]);
+                $r = $hit(
+                    ['mode' => 'restore', 'install_key' => $key, 'driver' => 'sqlite', 'backup_password' => 'Password-Lunga-Del-Test'],
+                    ['backup' => ['name' => 'evil.aktorabak', 'tmp_name' => $upload, 'error' => UPLOAD_ERR_OK, 'size' => filesize($upload), 'type' => 'application/octet-stream']]
+                );
                 $this->assertSame(422, $r->status());
             }
             if ($server !== false) {
