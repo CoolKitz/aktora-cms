@@ -155,13 +155,15 @@ final class PasskeyTest extends AppTestCase
     public function testAttacksOnRegistration(): void
     {
         $this->editor();
-        foreach ([
+        foreach (
+            [
             'another origin' => ['origin' => 'https://evil.example'],
             'another site' => ['rp' => 'evil.example'],
             'not a creation' => ['type' => 'webauthn.get'],
             'no fingerprint or PIN' => ['flags' => 0x41],
             'another challenge' => ['challenge' => WebAuthn::b64url(random_bytes(32))],
-        ] as $case => $tweak) {
+            ] as $case => $tweak
+        ) {
             $dev = $this->device();
             $r = $this->register($dev, $tweak);
             $this->assertSame(422, $r->status(), $case . ': ' . $r->body());
@@ -188,14 +190,16 @@ final class PasskeyTest extends AppTestCase
         $dev = $this->device();
         $this->register($dev);
         $this->logout();
-        foreach ([
+        foreach (
+            [
             'another origin' => ['origin' => 'https://evil.example'],
             'another site' => ['rp' => 'evil.example'],
             'no fingerprint or PIN' => ['flags' => 0x01],
             'a forged signature' => ['signature' => str_repeat("\1", 70)],
             'an old challenge' => ['challenge' => WebAuthn::b64url(random_bytes(32))],
             'another user handle' => ['handle' => WebAuthn::b64url(random_bytes(32))],
-        ] as $case => $tweak) {
+            ] as $case => $tweak
+        ) {
             $r = $this->use($dev, 'login', $tweak);
             $this->assertSame(401, $r->status(), $case . ': ' . $r->body());
             $this->assertNull($this->app->auth()->user(), $case);

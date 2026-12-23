@@ -36,8 +36,10 @@ final class LoginLinkController extends BaseController
             return $this->redirect('/admin/login');
         }
         $login = mb_substr($request->postString('login'), 0, 191);
-        if ($this->app->turnstileOnLogin()
-            && !$this->app->turnstile()->verify($this->app->turnstileSecret(), $request->postString('cf-turnstile-response'), $request->ip)) {
+        if (
+            $this->app->turnstileOnLogin()
+            && !$this->app->turnstile()->verify($this->app->turnstileSecret(), $request->postString('cf-turnstile-response'), $request->ip)
+        ) {
             return $this->render('admin/login_link', ['error' => $this->turnstileRefused($request, 'login_link', $login), 'login' => $login, 'turnstileSiteKey' => $this->siteKey()], 422);
         }
         $this->app->loginLink()->request($login, $request);

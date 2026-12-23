@@ -113,16 +113,26 @@ final class HubController extends BaseController
     public function hold(Request $request, array $params): Response
     {
         $hold = $request->postString('hold') === '1';
-        return $this->act($request, $params, $hold ? 'hub.hold' : 'hub.unhold', static fn(Hub $hub, string $id) => $hub->setHold($id, $hold),
-            $hold ? PanelText::t('Aggiornamenti del sito sospesi: lo saprà al prossimo controllo (entro un\'ora, se ha visite o il cron).') : PanelText::t('Aggiornamenti del sito ripresi.'));
+        return $this->act(
+            $request,
+            $params,
+            $hold ? 'hub.hold' : 'hub.unhold',
+            static fn(Hub $hub, string $id) => $hub->setHold($id, $hold),
+            $hold ? PanelText::t('Aggiornamenti del sito sospesi: lo saprà al prossimo controllo (entro un\'ora, se ha visite o il cron).') : PanelText::t('Aggiornamenti del sito ripresi.')
+        );
     }
 
     /** @param array<string,string> $params */
     public function active(Request $request, array $params): Response
     {
         $active = $request->postString('active') === '1';
-        return $this->act($request, $params, $active ? 'hub.key_enabled' : 'hub.key_disabled', static fn(Hub $hub, string $id) => $hub->setActive($id, $active),
-            $active ? PanelText::t('Chiave riattivata.') : PanelText::t('Chiave disattivata: il server non risponde più a questo sito.'));
+        return $this->act(
+            $request,
+            $params,
+            $active ? 'hub.key_enabled' : 'hub.key_disabled',
+            static fn(Hub $hub, string $id) => $hub->setActive($id, $active),
+            $active ? PanelText::t('Chiave riattivata.') : PanelText::t('Chiave disattivata: il server non risponde più a questo sito.')
+        );
     }
 
     /** @param array<string,string> $params */

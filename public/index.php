@@ -94,8 +94,10 @@ if (PHP_SAPI === 'cli-server') {
         $fh = @fopen($dir . '/step.lock', 'c');
         if ($fh !== false && flock($fh, LOCK_EX | LOCK_NB)) {
             $state = json_decode((string)@file_get_contents($dir . '/state.json'), true);
-            if (is_array($state) && in_array($state['step'] ?? '', ['swap', 'verify', 'rescue'], true)
-                && is_file($dir . '/rescue/CodeSwap.php') && !is_file($dir . '/rescue/code-done')) {
+            if (
+                is_array($state) && in_array($state['step'] ?? '', ['swap', 'verify', 'rescue'], true)
+                && is_file($dir . '/rescue/CodeSwap.php') && !is_file($dir . '/rescue/code-done')
+            ) {
                 require_once $dir . '/rescue/CodeSwap.php';
                 $items = ['bin', 'migrations', 'src', 'templates', 'vendor', 'public/assets', 'public/index.php', 'public/.htaccess', '.htaccess', 'composer.json', 'composer.lock'];
                 $problems = \Aktora\Update\CodeSwap::restore($root, $dir . '/previous', $items, $dir . '/trash-' . bin2hex(random_bytes(4)));

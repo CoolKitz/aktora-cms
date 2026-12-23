@@ -350,7 +350,9 @@ final class AutoUpdater
                         $auto ? PanelText::t('Aggiornamento automatico annullato') : PanelText::t('Aggiornamento richiesto annullato'),
                         ($auto ? PanelText::t('L\'aggiornamento automatico alla versione {version} non ha superato la verifica ed è stato annullato da solo.', $vars)
                             : PanelText::t('L\'aggiornamento richiesto alla versione {version} non ha superato la verifica ed è stato annullato da solo.', $vars)) . "\n\n" . $message,
-                        'err', PanelText::t('Annullato, il sito è tornato com\'era')));
+                        'err',
+                        PanelText::t('Annullato, il sito è tornato com\'era')
+                    ));
                     $this->app->settings()->set('update_auto_skip', (string)($after['to'] ?? ''));
                 }
                 $this->schedule($now);
@@ -428,8 +430,10 @@ final class AutoUpdater
             return null;
         }
         $u = $c['update'];
-        if ($u === null || !$this->updater->acceptsCommands() || $s->get('update_cmd_done', '') === $u['id'] || $this->updater->busy()
-            || !version_compare($u['version'], $this->updater->runningVersion(), '>')) {
+        if (
+            $u === null || !$this->updater->acceptsCommands() || $s->get('update_cmd_done', '') === $u['id'] || $this->updater->busy()
+            || !version_compare($u['version'], $this->updater->runningVersion(), '>')
+        ) {
             return null;
         }
         // Never again a version this site already went back from (it would go back again), and only a couple of
@@ -441,10 +445,14 @@ final class AutoUpdater
             $s->set('update_cmd_done', $u['id']);
             $full = $count >= self::COMMANDS_PER_DAY;
             $vars = ['version' => (string)$u['version']];
-            $this->tellOnce('cmd-refused:' . $u['version'], static fn(): array => self::notification(PanelText::t('Aggiornamento richiesto non avviato'), $full
+            $this->tellOnce('cmd-refused:' . $u['version'], static fn(): array => self::notification(
+                PanelText::t('Aggiornamento richiesto non avviato'),
+                $full
                 ? PanelText::t('Chi gestisce gli aggiornamenti ha chiesto di aggiornare alla versione {version}, ma oggi il sito ha già fatto il numero massimo di aggiornamenti richiesti; ci riproverà se la richiesta viene rifatta domani.', $vars)
                 : PanelText::t('Chi gestisce gli aggiornamenti ha chiesto di aggiornare alla versione {version}, ma il sito era già tornato indietro da questa versione: non la installa di nuovo da solo. Si può installare dalla pagina Aggiornamenti.', $vars),
-                'warn', PanelText::t('Non avviato')), $now);
+                'warn',
+                PanelText::t('Non avviato')
+            ), $now);
             return null;
         }
         $s->set('update_cmd_done', $u['id']);
@@ -456,9 +464,13 @@ final class AutoUpdater
             $this->app->logger()->warning('Update asked by the Hub not started: ' . $e->getMessage());
             $version = (string)$u['version'];
             $reason = $e->getMessage();
-            $this->tellOnce('cmd-failed:' . $reason, static fn(): array => self::notification(PanelText::t('Aggiornamento richiesto non avviato'),
+            $this->tellOnce('cmd-failed:' . $reason, static fn(): array => self::notification(
+                PanelText::t('Aggiornamento richiesto non avviato'),
                 PanelText::t('Chi gestisce gli aggiornamenti ha chiesto di aggiornare alla versione {version}, ma l\'aggiornamento non è partito.', ['version' => $version]) . "\n\n"
-                . PanelText::t('Motivo: {reason}', ['reason' => $reason]), 'warn', PanelText::t('Non avviato')), $now);
+                . PanelText::t('Motivo: {reason}', ['reason' => $reason]),
+                'warn',
+                PanelText::t('Non avviato')
+            ), $now);
             return null;
         } catch (Busy) {
             $s->set('update_cmd_done', '');
@@ -475,8 +487,10 @@ final class AutoUpdater
         $check = $this->updater->lastCheck();
         $patch = $check['patch'] ?? null;
         // Never a version that is not newer than the one in place (a check read before the last update).
-        if (!is_array($patch) || $this->app->settings()->get('update_auto_skip', '') === $patch['version']
-            || !version_compare($patch['version'], $this->updater->runningVersion(), '>')) {
+        if (
+            !is_array($patch) || $this->app->settings()->get('update_auto_skip', '') === $patch['version']
+            || !version_compare($patch['version'], $this->updater->runningVersion(), '>')
+        ) {
             return null;
         }
         if ($this->updater->channel() !== 'stable') {
@@ -495,11 +509,14 @@ final class AutoUpdater
             case 'done':
                 $vars = ['from' => (string)($state['from'] ?? ''), 'to' => (string)($state['to'] ?? '')];
                 $byItself = empty($state['command']);
-                $this->tell(static fn(): array => self::notification(PanelText::t('Aggiornato alla versione {to}', $vars),
+                $this->tell(static fn(): array => self::notification(
+                    PanelText::t('Aggiornato alla versione {to}', $vars),
                     ($byItself ? PanelText::t('Il sito è stato aggiornato da solo dalla versione {from} alla {to}.', $vars)
                         : PanelText::t('Il sito è stato aggiornato su richiesta di chi gestisce gli aggiornamenti dalla versione {from} alla {to}.', $vars)) . "\n"
                     . PanelText::t('Prima dell\'aggiornamento è stato fatto un backup; dalla pagina Aggiornamenti si può tornare alla versione precedente.'),
-                    'ok', PanelText::t('Completato')));
+                    'ok',
+                    PanelText::t('Completato')
+                ));
                 $this->app->settings()->set('update_check', '');
                 $this->app->settings()->set('update_next_check', '0');
                 break;
@@ -511,7 +528,10 @@ final class AutoUpdater
                     $auto ? PanelText::t('Aggiornamento automatico non riuscito') : PanelText::t('Aggiornamento richiesto non riuscito'),
                     ($auto ? PanelText::t('L\'aggiornamento automatico alla versione {version} non è riuscito. Il codice del sito non è stato toccato.', $vars)
                         : PanelText::t('L\'aggiornamento richiesto alla versione {version} non è riuscito. Il codice del sito non è stato toccato.', $vars)) . "\n\n"
-                    . PanelText::t('Motivo: {reason}', ['reason' => $reason]), 'err', PanelText::t('Non riuscito')));
+                    . PanelText::t('Motivo: {reason}', ['reason' => $reason]),
+                    'err',
+                    PanelText::t('Non riuscito')
+                ));
                 $this->app->settings()->set('update_auto_skip', (string)($state['to'] ?? ''));
                 break;
         }
@@ -573,8 +593,10 @@ final class AutoUpdater
         } else {
             $patch = $this->updater->lastCheck()['patch'] ?? null;
             $ready = is_array($patch) ? $patch['listed'] + self::STABLE_DELAY : 0;
-            if ($this->enabled() && is_array($patch) && $this->updater->channel() === 'stable' && $patch['listed'] > 0 && $ready > $now
-                && $this->app->settings()->get('update_auto_skip', '') !== $patch['version']) {
+            if (
+                $this->enabled() && is_array($patch) && $this->updater->channel() === 'stable' && $patch['listed'] > 0 && $ready > $now
+                && $this->app->settings()->get('update_auto_skip', '') !== $patch['version']
+            ) {
                 $next = min($next, $ready);
             }
         }

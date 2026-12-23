@@ -117,15 +117,19 @@ final class PanelAddress
             return null;
         }
         $p = parse_url($url);
-        if (!is_array($p) || !isset($p['scheme'], $p['host']) || isset($p['user']) || isset($p['pass']) || isset($p['query']) || isset($p['fragment'])
-            || (isset($p['path']) && $p['path'] !== '/' && $p['path'] !== '')) {
+        if (
+            !is_array($p) || !isset($p['scheme'], $p['host']) || isset($p['user']) || isset($p['pass']) || isset($p['query']) || isset($p['fragment'])
+            || (isset($p['path']) && $p['path'] !== '/' && $p['path'] !== '')
+        ) {
             return null;
         }
         $scheme = strtolower($p['scheme']);
         $host = rtrim(strtolower($p['host']), '.');
         $local = in_array($host, ['localhost', '127.0.0.1'], true) || str_ends_with($host, '.localhost');
-        if (($scheme !== 'https' && !($scheme === 'http' && $local))
-            || preg_match('/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/', $host) !== 1) {
+        if (
+            ($scheme !== 'https' && !($scheme === 'http' && $local))
+            || preg_match('/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/', $host) !== 1
+        ) {
             return null;
         }
         return $scheme . '://' . $host . (isset($p['port']) ? ':' . $p['port'] : '');

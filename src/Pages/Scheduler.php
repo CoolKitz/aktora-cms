@@ -120,8 +120,14 @@ final class Scheduler
             $previous = (int)$db->value('SELECT MAX(id) FROM {page_revisions} WHERE page_id = ? AND pending = 0', [$pageId]);
             if ($this->app->pages()->applyRevision($pageId, $rid, $uid)) {
                 $this->record($uid, 'page.proposal_scheduled_apply', $pageId, ['revision' => $rid]);
-                $this->tellAiPublished(self::id($r['apply_token_id']), $pageId, (string)$page['title'], $changes,
-                    $this->app->notifier()->takeSummary('page', $rid), $previous > 0 ? '/admin/pages/' . $pageId . '/revisions/' . $previous . '/diff' : '');
+                $this->tellAiPublished(
+                    self::id($r['apply_token_id']),
+                    $pageId,
+                    (string)$page['title'],
+                    $changes,
+                    $this->app->notifier()->takeSummary('page', $rid),
+                    $previous > 0 ? '/admin/pages/' . $pageId . '/revisions/' . $previous . '/diff' : ''
+                );
                 $this->app->notifier()->proposalDecided('page', $pageId, (string)$page['title'], $rev['user_id'] !== null ? (int)$rev['user_id'] : null, 'applied', $uid);
                 $done['applied']++;
             }
@@ -164,7 +170,6 @@ final class Scheduler
         }
         // A withdrawal date left on a page that is no longer online has nothing left to do.
         $db->run("UPDATE {pages} SET unpublish_at = NULL WHERE status <> 'published' AND publish_at IS NULL AND unpublish_at IS NOT NULL AND unpublish_at <= ?", [$now]);
-
     }
 
     /** Recomputes when the next item is due. Call it after any change to a schedule. */
@@ -244,8 +249,17 @@ final class Scheduler
         }
         try {
             $t = $this->app->db()->fetch('SELECT t.name, u.username FROM {api_tokens} t JOIN {users} u ON u.id = t.user_id WHERE t.id = ?', [$tokenId]);
-            $this->app->notifier()->aiPublished('page_scheduled', 'page:' . $pageId, $title, (string)($t['name'] ?? ''), (string)($t['username'] ?? ''),
-                $changes, $summary, $backPath, '/admin/pages/' . $pageId . '/revisions');
+            $this->app->notifier()->aiPublished(
+                'page_scheduled',
+                'page:' . $pageId,
+                $title,
+                (string)($t['name'] ?? ''),
+                (string)($t['username'] ?? ''),
+                $changes,
+                $summary,
+                $backPath,
+                '/admin/pages/' . $pageId . '/revisions'
+            );
         } catch (\Throwable $e) {
             $this->app->logger()->warning('Scheduler: published email: ' . $e->getMessage());
         }

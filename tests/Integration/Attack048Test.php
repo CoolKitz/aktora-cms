@@ -380,9 +380,11 @@ final class Attack048Test extends AppTestCase
 
     public function testSiteAddressOddFormsAreRefused(): void
     {
-        foreach (['https://2130706433', 'https://0x7f000001', 'https://017700000001', 'https://127.1', 'https://[::1]', 'https://[::ffff:127.0.0.1]',
+        foreach (
+            ['https://2130706433', 'https://0x7f000001', 'https://017700000001', 'https://127.1', 'https://[::1]', 'https://[::ffff:127.0.0.1]',
             'https://wp.example.', 'https://wp.example:443@evil.example', 'https://wp.example\\@evil.example', 'https://wp.example%2f@evil.example', 'https://ⓦp.example',
-            'https://wp.example:8443', 'gopher://wp.example', 'file:///etc/passwd', '//127.0.0.1', 'https://localhost.'] as $bad) {
+            'https://wp.example:8443', 'gopher://wp.example', 'file:///etc/passwd', '//127.0.0.1', 'https://localhost.'] as $bad
+        ) {
             $s = WpRest::siteUrl($bad);
             if ($s !== null) {
                 // Accepted as a host name (e.g. "127.1"): it must still never be reached (resolved by DNS only, checked).

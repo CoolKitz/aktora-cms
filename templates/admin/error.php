@@ -20,12 +20,12 @@ a{color:#5B31E3}
 </style>
 </head>
 <body>
-<div class="box">
+<main class="box">
   <h1><?= (int)$status ?></h1>
   <p><?= $e($message) ?></p>
   <?php if (!empty($detail)): ?><pre><?= $e($detail) ?></pre><?php endif; ?>
   <?php if (!empty($action)): ?><p><a class="btn" href="<?= $e($action['url']) ?>"><?= $e($action['label']) ?></a></p><?php endif; ?>
   <p><a href="<?= $e($url('/admin')) ?>"><?= $e($t('Torna alla dashboard')) ?></a></p>
-</div>
+</main>
 </body>
 </html>

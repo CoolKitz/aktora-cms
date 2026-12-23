@@ -62,8 +62,10 @@ final class ArchiveReader
                 $ops = unpack('J', self::read($fh, 8))[1];
                 $mem = unpack('J', self::read($fh, 8))[1];
                 // Bound attacker-controlled KDF parameters to avoid a DoS on restore.
-                if ($ops < SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE || $ops > SODIUM_CRYPTO_PWHASH_OPSLIMIT_SENSITIVE
-                    || $mem < SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE || $mem > SODIUM_CRYPTO_PWHASH_MEMLIMIT_MODERATE) {
+                if (
+                    $ops < SODIUM_CRYPTO_PWHASH_OPSLIMIT_INTERACTIVE || $ops > SODIUM_CRYPTO_PWHASH_OPSLIMIT_SENSITIVE
+                    || $mem < SODIUM_CRYPTO_PWHASH_MEMLIMIT_INTERACTIVE || $mem > SODIUM_CRYPTO_PWHASH_MEMLIMIT_MODERATE
+                ) {
                     throw new BackupException(PanelText::t('Parametri di cifratura non validi.'));
                 }
                 $key = sodium_crypto_pwhash(SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_KEYBYTES, $password, $salt, $ops, $mem, SODIUM_CRYPTO_PWHASH_ALG_ARGON2ID13);

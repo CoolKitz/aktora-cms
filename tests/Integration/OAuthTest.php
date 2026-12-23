@@ -206,7 +206,8 @@ final class OAuthTest extends AppTestCase
     public function testRegistrationPolicy(): void
     {
         $reg = fn(array $meta): Response => $this->raw('POST', '/oauth/register', [], (string)json_encode($meta), ['Content-Type' => 'application/json']);
-        foreach ([
+        foreach (
+            [
             ['redirect_uris' => ['https://evil.example/cb']],
             ['redirect_uris' => ['http://claude.ai/api/mcp/auth_callback']],
             ['redirect_uris' => ['https://claude.ai.evil.example/cb']],
@@ -220,7 +221,8 @@ final class OAuthTest extends AppTestCase
             ['redirect_uris' => ['https://claude.ai/other/path']],
             ['redirect_uris' => ['https://claude.ai:8443/api/mcp/auth_callback']],
             ['redirect_uris' => [self::CALLBACK . '?a=b']],
-        ] as $meta) {
+            ] as $meta
+        ) {
             $this->assertSame(400, $reg($meta)->status(), (string)json_encode($meta));
         }
         $this->assertSame(201, $reg(['redirect_uris' => ['http://localhost:3118/callback', 'http://127.0.0.1/callback'], 'client_name' => "Claude\u{202E}\u{061C}\u{FEFF}\u{2060} Code"])->status());
@@ -249,13 +251,15 @@ final class OAuthTest extends AppTestCase
         $this->assertNull($r->header('Location'));
 
         // Other errors go back to the client with error + state.
-        foreach ([
+        foreach (
+            [
             [['code_challenge_method' => 'plain'], 'invalid_request'],
             [['code_challenge' => ''], 'invalid_request'],
             [['response_type' => 'token'], 'unsupported_response_type'],
             [['resource' => 'https://evil.example/mcp'], 'invalid_target'],
             [['scope' => 'admin'], 'invalid_scope'],
-        ] as [$over, $error]) {
+            ] as [$over, $error]
+        ) {
             $r = $this->raw('GET', $this->authorizeUrl($client, $over));
             $this->assertSame(303, $r->status(), (string)json_encode($over));
             $this->assertStringContainsString('error=' . $error, (string)$r->header('Location'));

@@ -138,7 +138,10 @@ final class PdfDocument
     private function roundedPath(float $x, float $y, float $w, float $h, float $r): string
     {
         $k = 0.5523 * $r;
-        $x1 = $x; $x2 = $x + $w; $y1 = self::H - $y - $h; $y2 = self::H - $y;
+        $x1 = $x;
+        $x2 = $x + $w;
+        $y1 = self::H - $y - $h;
+        $y2 = self::H - $y;
         $p = static fn(float ...$v): string => implode(' ', array_map(static fn(float $x): string => self::n($x), $v));
         return $p($x1 + $r, $y1) . ' m ' . $p($x2 - $r, $y1) . ' l ' . $p($x2 - $r + $k, $y1, $x2, $y1 + $r - $k, $x2, $y1 + $r) . ' c '
             . $p($x2, $y2 - $r) . ' l ' . $p($x2, $y2 - $r + $k, $x2 - $r + $k, $y2, $x2 - $r, $y2) . ' c '

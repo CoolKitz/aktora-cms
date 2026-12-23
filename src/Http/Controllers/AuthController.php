@@ -46,8 +46,10 @@ final class AuthController extends BaseController
             return $this->render('admin/forgot', ['unavailable' => true]);
         }
         $login = mb_substr($request->postString('login'), 0, 191);
-        if ($this->app->turnstileOnLogin()
-            && !$this->app->turnstile()->verify($this->app->turnstileSecret(), $request->postString('cf-turnstile-response'), $request->ip)) {
+        if (
+            $this->app->turnstileOnLogin()
+            && !$this->app->turnstile()->verify($this->app->turnstileSecret(), $request->postString('cf-turnstile-response'), $request->ip)
+        ) {
             return $this->render('admin/forgot', ['error' => $this->turnstileRefused($request, 'forgot', $login), 'login' => $login, 'turnstileSiteKey' => $this->loginSiteKey(), 'canReset' => $this->app->passwordReset()->available(), 'loginLink' => $this->app->loginLink()->enabled()], 422);
         }
         $this->app->passwordReset()->request($login, $request);
@@ -107,8 +109,10 @@ final class AuthController extends BaseController
     {
         $login = mb_substr($request->postString('login'), 0, 191);
         $password = $request->postString('password');
-        if ($this->app->turnstileOnLogin()
-            && !$this->app->turnstile()->verify($this->app->turnstileSecret(), $request->postString('cf-turnstile-response'), $request->ip)) {
+        if (
+            $this->app->turnstileOnLogin()
+            && !$this->app->turnstile()->verify($this->app->turnstileSecret(), $request->postString('cf-turnstile-response'), $request->ip)
+        ) {
             return $this->render('admin/login', ['error' => $this->turnstileRefused($request, 'login', $login), 'login' => $login, 'turnstileSiteKey' => $this->loginSiteKey(), 'canReset' => $this->app->passwordReset()->available(), 'loginLink' => $this->app->loginLink()->enabled()], 422);
         }
         $result = $this->app->auth()->attemptPassword($login, $password, $request);
@@ -228,7 +232,7 @@ final class AuthController extends BaseController
         if ($this->app->auth()->user() !== null && !$this->app->auth()->hasSudo()) {
             return $this->redirect('/admin/reauth');
         }
-        $codes =$this->app->auth()->completeEnrollment($request->postString('code'), $request);
+        $codes = $this->app->auth()->completeEnrollment($request->postString('code'), $request);
         if ($codes === null) {
             $this->flash('error', PanelText::t('Codice non valido. Controlla l\'ora del dispositivo e riprova.'));
             return $this->redirect('/admin/2fa/setup');

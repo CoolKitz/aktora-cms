@@ -67,7 +67,9 @@ abstract class AppTestCase extends TestCase
         $p = parse_url((string)getenv('AKTORA_TEST_DB'));
         return self::$mysqlServer ??= new \PDO(
             sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $p['host'] ?? '127.0.0.1', (int)($p['port'] ?? 3306)),
-            rawurldecode($p['user'] ?? 'root'), rawurldecode($p['pass'] ?? ''), [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]
+            rawurldecode($p['user'] ?? 'root'),
+            rawurldecode($p['pass'] ?? ''),
+            [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]
         );
     }
 

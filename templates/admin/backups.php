@@ -34,7 +34,7 @@
   <form method="post" action="<?= $e($url('/admin/backups/upload')) ?>" enctype="multipart/form-data" class="card-row">
     <strong><?= $e($t('Carica un backup da questo computer')) ?></strong>
     <input type="hidden" name="_token" value="<?= $e($csrf) ?>">
-    <input type="file" name="file" accept=".aktorabak" required>
+    <input type="file" name="file" accept=".aktorabak" required aria-label="<?= $e($t('Backup da caricare')) ?>">
     <button class="btn btn-ghost btn-sm" type="submit"><?= $e($t('Carica backup')) ?></button>
   </form>
   <p class="help"><?= $th('Upload massimo del server: {max}. Per file più grandi copia il backup via FTP in {dir}.', ['max' => $e($maxUpload), 'dir' => '<code>storage/backups/</code>']) ?></p>

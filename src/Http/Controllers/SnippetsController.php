@@ -136,8 +136,10 @@ final class SnippetsController extends BaseController
         $revisions = $this->app->snippets()->revisions($id);
         $codeRefused = [];
         foreach ($revisions as $r) {
-            if ((int)$r['pending'] === 1 && ($full = $this->app->snippets()->revision($id, (int)$r['id'])) !== null
-                && ($refused = ProposalCode::refused($this->app, $full, (string)$snippet['html'])) !== []) {
+            if (
+                (int)$r['pending'] === 1 && ($full = $this->app->snippets()->revision($id, (int)$r['id'])) !== null
+                && ($refused = ProposalCode::refused($this->app, $full, (string)$snippet['html'])) !== []
+            ) {
                 $codeRefused[(int)$r['id']] = ProposalCode::message($refused);
             }
         }
@@ -168,8 +170,10 @@ final class SnippetsController extends BaseController
         if ($usedBy !== [] && !$this->canPublish()) {
             return $this->app->errorResponse(403, PanelText::t('Non puoi pubblicare pagine, e questo frammento è usato da pagine pubblicate.'));
         }
-        if ((int)$rev['pending'] === 1 && !$this->app->auth()->can('write_code')
-            && ((string)$rev['js'] !== (string)$snippet['js'] || ActiveContent::added((string)$snippet['html'], (string)$rev['html']) !== [])) {
+        if (
+            (int)$rev['pending'] === 1 && !$this->app->auth()->can('write_code')
+            && ((string)$rev['js'] !== (string)$snippet['js'] || ActiveContent::added((string)$snippet['html'], (string)$rev['html']) !== [])
+        ) {
             return $this->app->errorResponse(403, PanelText::t('Questa proposta contiene codice JavaScript: può applicarla solo chi può scriverlo.'));
         }
         // Whoever applies it: the code its author could not write never goes in (proposals saved before 0.60.1).

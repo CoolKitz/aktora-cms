@@ -130,8 +130,11 @@ final class InstallRestoreTest extends TestCase
         $key = $this->key();
         $tmp = $this->root . '/upload.tmp';
         copy($this->backup, $tmp);
-        $ok = $this->hit('POST', ['mode' => 'restore', 'install_key' => $key, 'driver' => 'sqlite', 'backup_password' => 'Password-Del-Backup-1'],
-            ['backup' => ['name' => 'sito.aktorabak', 'type' => 'application/octet-stream', 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => filesize($tmp)]]);
+        $ok = $this->hit(
+            'POST',
+            ['mode' => 'restore', 'install_key' => $key, 'driver' => 'sqlite', 'backup_password' => 'Password-Del-Backup-1'],
+            ['backup' => ['name' => 'sito.aktorabak', 'type' => 'application/octet-stream', 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => filesize($tmp)]]
+        );
         $this->assertSame(200, $ok->status(), strip_tags($ok->body()));
         $this->assertSame('Vecchio sito', $this->restored()->settings()->get('site_name'));
     }

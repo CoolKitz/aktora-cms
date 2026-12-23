@@ -37,8 +37,10 @@ final class Server
             return self::error(null, self::INVALID_REQUEST, PanelText::t('Invia un solo messaggio JSON-RPC per richiesta.'));
         }
         $id = $message['id'] ?? null;
-        if (($message['jsonrpc'] ?? null) !== '2.0' || !is_string($message['method'] ?? null)
-            || ($id !== null && !is_string($id) && !is_int($id))) {
+        if (
+            ($message['jsonrpc'] ?? null) !== '2.0' || !is_string($message['method'] ?? null)
+            || ($id !== null && !is_string($id) && !is_int($id))
+        ) {
             return self::error(is_string($id) || is_int($id) ? $id : null, self::INVALID_REQUEST, PanelText::t('Richiesta JSON-RPC non valida.'));
         }
         if (!array_key_exists('id', $message)) {

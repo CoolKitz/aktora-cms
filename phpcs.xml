@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<!--
+SPDX-FileCopyrightText: 2026-present Mauro Vallotti
+SPDX-License-Identifier: GPL-2.0-or-later
+-->
+<ruleset name="Aktora">
+    <description>Stile del codice di Aktora: PSR-12 con cinque eccezioni (vedi CONTRIBUTING.md).</description>
+
+    <file>src</file>
+    <file>tests</file>
+    <file>tools</file>
+    <file>migrations</file>
+    <file>public</file>
+
+    <!-- Plugin di prova: imitano plugin WordPress veri, anche ostili, e restano come sono. -->
+    <exclude-pattern>tests/fixtures/*</exclude-pattern>
+
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+    <arg value="sp"/>
+
+    <rule ref="PSR12">
+        <!-- L'intestazione SPDX sta subito dopo il tag di apertura, senza riga vuota. -->
+        <exclude name="PSR12.Files.FileHeader"/>
+        <!-- Le prove usano nomi descrittivi con trattini bassi dove servono. -->
+        <exclude name="PSR1.Methods.CamelCapsMethodName"/>
+        <!-- Alcuni file delle prove dichiarano più classi di supporto. -->
+        <exclude name="PSR1.Classes.ClassDeclaration"/>
+        <!-- I punti d'ingresso e gli strumenti dichiarano e insieme eseguono. -->
+        <exclude name="PSR1.Files.SideEffects"/>
+        <!-- Il limite di 120 caratteri in PSR-12 è un consiglio: HTML, SQL e messaggi restano su una riga. -->
+        <exclude name="Generic.Files.LineLength"/>
+    </rule>
+
+    <!-- WP_Error e WP_User hanno i nomi delle classi di WordPress che i plugin si aspettano. -->
+    <rule ref="Squiz.Classes.ValidClassName.NotCamelCaps">
+        <exclude-pattern>src/Wp/functions.php</exclude-pattern>
+    </rule>
+</ruleset>

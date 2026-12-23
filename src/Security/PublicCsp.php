@@ -411,8 +411,10 @@ final class PublicCsp
     public function apply(Response $response, Request $request): void
     {
         $mode = $this->mode();
-        if ($mode === 'off' || !str_starts_with((string)$response->header('Content-Type'), 'text/html')
-            || $response->header('Content-Security-Policy') !== null || $response->header('Content-Security-Policy-Report-Only') !== null) {
+        if (
+            $mode === 'off' || !str_starts_with((string)$response->header('Content-Type'), 'text/html')
+            || $response->header('Content-Security-Policy') !== null || $response->header('Content-Security-Policy-Report-Only') !== null
+        ) {
             return;
         }
         $name = $mode === 'enforce' ? 'Content-Security-Policy' : 'Content-Security-Policy-Report-Only';
@@ -603,8 +605,10 @@ final class PublicCsp
                 $name = (string)$name; // an attribute named "1" is an int key
                 if (preg_match('/^on[a-z]{3,30}$/D', $name) === 1) {
                     $n++;
-                } elseif (in_array($name, ['href', 'src', 'action', 'formaction', 'xlink:href', 'data'], true)
-                    && str_starts_with(strtolower((string)preg_replace('/[\x00-\x20]+/', '', $value)), 'javascript:')) {
+                } elseif (
+                    in_array($name, ['href', 'src', 'action', 'formaction', 'xlink:href', 'data'], true)
+                    && str_starts_with(strtolower((string)preg_replace('/[\x00-\x20]+/', '', $value)), 'javascript:')
+                ) {
                     $n++;
                 }
             }

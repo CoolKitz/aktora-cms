@@ -13,6 +13,25 @@
     return s;
   }
 
+  // WCAG 2.4.11: a field that gets the focus behind the sticky save bar is scrolled above it (the browser
+  // counts it as visible and would not move it).
+  document.addEventListener('focusin', function (ev) {
+    var bar = document.querySelector('.save-bar');
+    if (!bar || !ev.target || !ev.target.getBoundingClientRect || bar.contains(ev.target)) { return; }
+    var r = ev.target.getBoundingClientRect(), b = bar.getBoundingClientRect();
+    if (r.height > 0 && r.bottom > b.top - 8 && r.top < window.innerHeight) { window.scrollBy(0, r.bottom - b.top + 16); }
+  });
+
+  // The code editors take Tab for indenting (CodeMirror): say how to leave them with the keyboard.
+  if (document.querySelector('script[src*="/assets/editor.js"]')) {
+    document.querySelectorAll('textarea.code[data-lang]').forEach(function (ta) {
+      var p = document.createElement('p');
+      p.className = 'help editor-keys';
+      p.textContent = T('Nell\'editor Tab inserisce un rientro: per uscire con la tastiera premi Esc e poi Tab.');
+      ta.parentNode.insertBefore(p, ta.nextSibling);
+    });
+  }
+
   // A form refused for lack of a password confirmation: put back what the user had written (runs before the code
   // editors and the form builder read their textareas). Every element of that form is set from the sent data, so
   // a checkbox that was not sent is unchecked; files, passwords and the CSRF token are left alone.

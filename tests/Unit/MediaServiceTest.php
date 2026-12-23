@@ -79,4 +79,19 @@ final class MediaServiceTest extends AppTestCase
         $r = $this->app->media()->store(['name' => 'big.txt', 'tmp_name' => $tmp, 'error' => 0, 'size' => filesize($tmp)], null);
         $this->assertArrayHasKey('error', $r);
     }
+
+    public function testMoreTimeNeverLimitsAnUnlimitedRun(): void
+    {
+        $before = ini_get('max_execution_time');
+        try {
+            ini_set('max_execution_time', '0');
+            \Aktora\Media\MediaService::moreTime();
+            $this->assertSame('0', ini_get('max_execution_time'));
+            set_time_limit(300);
+            \Aktora\Media\MediaService::moreTime();
+            $this->assertSame('60', ini_get('max_execution_time'));
+        } finally {
+            set_time_limit((int)$before);
+        }
+    }
 }

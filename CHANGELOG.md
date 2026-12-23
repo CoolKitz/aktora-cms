@@ -6,6 +6,18 @@ La data è quella in cui la versione è stata completata nel codice. Le versioni
 
 ## [Non ancora pubblicato]
 
+## [0.64.0] - 2026-12-23
+
+### Cambiato
+- Pannello più accessibile (WCAG 2.2 AA, autovalutazione in `docs/accessibilita.md`): contrasti dei testi secondari e dei colori principali corretti nei temi; bordi dei campi più visibili; link «Vai al contenuto» come primo elemento della pagina; etichette sui campi di caricamento (Media, Backup, Plugin) e sulla visibilità in Media; sotto gli editor di codice una nota su come uscirne da tastiera (Esc, poi Tab); pagine leggibili anche su schermi larghi 320 px; messaggi di conferma e d'errore annunciati dai lettori di schermo; link nelle note sottolineati.
+- Moduli dei siti: i messaggi d'errore nominano il campo da correggere.
+- La freccia del menu si anima due volte e poi si ferma.
+
+### Corretto
+- Un campo raggiunto con Tab non resta più nascosto dietro la barra del pulsante Salva.
+- Tema Vetro: la barra del pulsante Salva non è più trasparente e il testo bianco del pulsante principale si legge su tutta la sfumatura.
+- Media: il minuto di tempo in più per elaborare un'immagine non mette più un limite quando non ce n'era uno (riga di comando, importazioni lunghe).
+
 ## [0.63.0] - 2026-12-22
 
 ### Cambiato

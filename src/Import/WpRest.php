@@ -38,14 +38,18 @@ final class WpRest
             $input = 'https://' . $input;
         }
         $p = parse_url($input);
-        if (!is_array($p) || !in_array(strtolower($p['scheme'] ?? ''), ['http', 'https'], true) || !isset($p['host'])
-            || isset($p['user']) || isset($p['pass']) || (isset($p['port']) && $p['port'] !== 443)) {
+        if (
+            !is_array($p) || !in_array(strtolower($p['scheme'] ?? ''), ['http', 'https'], true) || !isset($p['host'])
+            || isset($p['user']) || isset($p['pass']) || (isset($p['port']) && $p['port'] !== 443)
+        ) {
             return null;
         }
         $host = strtolower($p['host']);
         // A name, never an address in disguise: the last label (the domain ending) has letters ("127.1" is refused).
-        if (preg_match('/^[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?)+$/D', $host) !== 1 || filter_var($host, FILTER_VALIDATE_IP) !== false
-            || preg_match('/\.[0-9]+$/D', $host) === 1) {
+        if (
+            preg_match('/^[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?)+$/D', $host) !== 1 || filter_var($host, FILTER_VALIDATE_IP) !== false
+            || preg_match('/\.[0-9]+$/D', $host) === 1
+        ) {
             return null;
         }
         $path = rtrim($p['path'] ?? '', '/');

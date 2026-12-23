@@ -169,7 +169,14 @@ final class FormSubmitController extends BaseController
         }
         $referer = $request->header('referer');
         $back = $this->sameSite($request) && is_string($referer) && preg_match('#^https?://#i', $referer) === 1 ? $referer : $this->app->url('/');
-        $text = implode(' ', array_map(fn($k, $v) => ($k === '_form' ? '' : "$k: ") . $v, array_keys($errors), $errors));
+        // Each error under the label the visitor saw, not the field's internal name (WCAG 3.3.1).
+        $labels = [];
+        foreach ((array)json_decode((string)($form['fields'] ?? '[]'), true) as $f) {
+            if (is_array($f) && is_string($f['name'] ?? null) && is_string($f['label'] ?? null) && trim($f['label']) !== '') {
+                $labels[$f['name']] = trim($f['label']);
+            }
+        }
+        $text = implode(' ', array_map(fn($k, $v) => ($k === '_form' ? '' : ($labels[$k] ?? $k) . ': ') . $v, array_keys($errors), $errors));
         return Response::html($this->page($text, $back, false), $status)->withHeader('Cache-Control', 'no-store')->withHeader('X-Robots-Tag', 'noindex');
     }
 

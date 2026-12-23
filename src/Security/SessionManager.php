@@ -90,8 +90,10 @@ final class SessionManager
         $now = time();
         $created = $this->data['_created'] ?? null;
         $last = $this->data['_last'] ?? null;
-        if (($created !== null && $now - (int)$created > $this->absoluteTimeout)
-            || ($last !== null && $now - (int)$last > $this->idleTimeout)) {
+        if (
+            ($created !== null && $now - (int)$created > $this->absoluteTimeout)
+            || ($last !== null && $now - (int)$last > $this->idleTimeout)
+        ) {
             $this->destroy();
             $this->start();
             return;

@@ -25,7 +25,7 @@
 
 <form method="get" action="<?= $e($url('/admin/domain')) ?>" class="card">
   <div class="field-row">
-    <div><label><?= $e($t('Indirizzo attuale')) ?></label><input type="text" value="<?= $e($from ?? '') ?>" readonly class="mono"><p class="help"><?= $e($t('Si cambia solo da qui o in Impostazioni.')) ?></p></div>
+    <div><label for="attuale"><?= $e($t('Indirizzo attuale')) ?></label><input type="text" id="attuale" value=""<?= $e($from ?? '') ?>" readonly class="mono"><p class="help"><?= $e($t('Si cambia solo da qui o in Impostazioni.')) ?></p></div>
     <div><label for="verso"><?= $e($t('Nuovo indirizzo')) ?></label><input type="text" id="verso" name="verso" value="<?= $e($asked !== '' ? $asked : ($to ?? '')) ?>" placeholder="<?= $e($t('https://www.nuovodominio.it')) ?>" class="mono" spellcheck="false" autocapitalize="off">
       <p class="help"><?= $here !== null ? $e($t('Ora stai usando {address}.', ['address' => $here])) : '' ?> <?= $e($t('Scrivilo con https:// e senza la barra finale.')) ?></p></div>
   </div>

@@ -49,8 +49,10 @@ final class McpController extends BaseController
             $token = null;
         }
         // OAuth access tokens are bound to this resource (RFC 8707): one issued for another URL is refused.
-        if ($token !== null && $token['resource'] !== null
-            && Endpoint::normalize((string)$token['resource']) !== Endpoint::normalize(Endpoint::resource($request))) {
+        if (
+            $token !== null && $token['resource'] !== null
+            && Endpoint::normalize((string)$token['resource']) !== Endpoint::normalize(Endpoint::resource($request))
+        ) {
             $token = null;
         }
         if ($token === null) {

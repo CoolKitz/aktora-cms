@@ -37,10 +37,12 @@ final class NotFoundLog
         }
         $q = Redirects::normalizeQuery(array_intersect_key($request->query, array_flip(self::KEPT_PARAMS)));
         $path = mb_strtolower($request->path) . ($q !== '' ? '?' . $q : '');
-        if (strlen($path) > 191 || !mb_check_encoding($path, 'UTF-8') || preg_match('/[\x00-\x1F\x7F]/', $path) === 1
+        if (
+            strlen($path) > 191 || !mb_check_encoding($path, 'UTF-8') || preg_match('/[\x00-\x1F\x7F]/', $path) === 1
             // Invisible and direction characters (Unicode Tags, bidi, zero-width, line separators): no real old page
             // has them, and the list reaches the assistant through list_not_found.
-            || preg_match('/[\p{Cf}\p{Zl}\p{Zp}\x{80}-\x{9F}]/u', $path) === 1) {
+            || preg_match('/[\p{Cf}\p{Zl}\p{Zp}\x{80}-\x{9F}]/u', $path) === 1
+        ) {
             return;
         }
         $referrer = null;

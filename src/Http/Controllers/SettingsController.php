@@ -122,8 +122,10 @@ final class SettingsController extends BaseController
         if ($v['public_csp'] !== '' && preg_match('/^[\x20-\x7E]+$/', $v['public_csp']) !== 1) {
             $errors[] = PanelText::t('La CSP contiene caratteri non validi.');
         }
-        if ($v['site_url'] !== '' && (preg_match('#^https?://[A-Za-z0-9.\-]*[A-Za-z0-9][A-Za-z0-9.\-]*(:(\d{1,5}))?(/[A-Za-z0-9._~\-/]*)?\z#', $v['site_url'], $m) !== 1
-            || (isset($m[2]) && $m[2] !== '' && ((int)$m[2] < 1 || (int)$m[2] > 65535)))) {
+        if (
+            $v['site_url'] !== '' && (preg_match('#^https?://[A-Za-z0-9.\-]*[A-Za-z0-9][A-Za-z0-9.\-]*(:(\d{1,5}))?(/[A-Za-z0-9._~\-/]*)?\z#', $v['site_url'], $m) !== 1
+            || (isset($m[2]) && $m[2] !== '' && ((int)$m[2] < 1 || (int)$m[2] > 65535)))
+        ) {
             $errors[] = PanelText::t('Indirizzo del sito non valido (es. https://www.tuodominio.it).');
         }
         if ($v['mail_from'] !== '' && filter_var($v['mail_from'], FILTER_VALIDATE_EMAIL) === false) {

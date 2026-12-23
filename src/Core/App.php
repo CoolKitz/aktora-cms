@@ -94,7 +94,7 @@ use Aktora\Users\UserRepository;
 
 final class App
 {
-    public const VERSION = '0.63.0';
+    public const VERSION = '0.64.0';
 
     /** What a user who must add a passkey may still reach: the page that adds it, the password confirmation, exit. */
     private const PASSKEY_FREE_PATHS = ['/admin/passkey/setup', '/admin/passkey/options', '/admin/passkey', '/admin/logout',
@@ -1206,9 +1206,11 @@ final class App
             // so the sign-in form and the session never travel in clear. A proxy that already speaks https to the
             // browser (X-Forwarded-Proto, CF-Visitor) without being declared in config.php is left alone: the
             // redirect would come back to it as http again, forever.
-            if (!$request->secure && str_starts_with($panel->url(), 'https://')
+            if (
+                !$request->secure && str_starts_with($panel->url(), 'https://')
                 && strtolower((string)$request->header('x-forwarded-proto')) !== 'https'
-                && !str_contains((string)$request->header('cf-visitor'), 'https')) {
+                && !str_contains((string)$request->header('cf-visitor'), 'https')
+            ) {
                 return $request->isMethodSafe()
                     ? Response::redirect($panel->url() . $request->path . $query, 301)
                     : $this->errorResponse(403, \Aktora\I18n\PanelText::t('Il pannello è su {url}.', ['url' => $panel->url()]));
@@ -1223,8 +1225,10 @@ final class App
         // A domain that is neither the site's nor the panel's: the site was moved with its files and database, and
         // the panel address still lives on the old domain. Signing in and the change of domain stay reachable here,
         // so the owner can move the site; every other panel page keeps going to the panel's address.
-        if ($isPanel && in_array($request->path, self::MOVED_SITE_PATHS, true)
-            && PanelAddress::requestHost($request) !== PanelAddress::hostOf($this->settings()->get('site_url', ''))) {
+        if (
+            $isPanel && in_array($request->path, self::MOVED_SITE_PATHS, true)
+            && PanelAddress::requestHost($request) !== PanelAddress::hostOf($this->settings()->get('site_url', ''))
+        ) {
             return null;
         }
         if ($isPanel) {
@@ -1388,10 +1392,12 @@ final class App
             // (plain http on a real host) a warning (BaseController::render).
             // The update pages are always reachable: during an update the site answers only them (public/index.php),
             // and an administrator sent elsewhere could never finish it.
-            if ($this->auth()->requiresPasskey((string)$user['role']) && !in_array($request->path, self::PASSKEY_FREE_PATHS, true)
+            if (
+                $this->auth()->requiresPasskey((string)$user['role']) && !in_array($request->path, self::PASSKEY_FREE_PATHS, true)
                 && $request->path !== '/admin/updates' && !str_starts_with($request->path, '/admin/updates/')
                 && $this->passkeys()->count((int)$user['id']) === 0 && !$this->passkeyGrace()
-                && ($this->passkeys()->pinned() || $request->secure || $this->passkeys()->unavailable($request) === null)) {
+                && ($this->passkeys()->pinned() || $request->secure || $this->passkeys()->unavailable($request) === null)
+            ) {
                 if ($request->header('x-aktora-step') === '1') {
                     return Response::json(['status' => 'passkey', 'message' => \Aktora\I18n\PanelText::t('Prima aggiungi una passkey: ricarica la pagina.')], 403);
                 }
@@ -1596,8 +1602,10 @@ final class App
      */
     public static function publicReturnPath(string $path): ?string
     {
-        if (strlen($path) > 500 || preg_match('#^/(?!/)[A-Za-z0-9._~\-/]*(\?[A-Za-z0-9._~\-=&%+]*)?$#D', $path) !== 1
-            || str_contains($path, '//') || str_contains($path, '/.') || $path === '/admin' || str_starts_with($path, '/admin/') || str_starts_with($path, '/admin?')) {
+        if (
+            strlen($path) > 500 || preg_match('#^/(?!/)[A-Za-z0-9._~\-/]*(\?[A-Za-z0-9._~\-=&%+]*)?$#D', $path) !== 1
+            || str_contains($path, '//') || str_contains($path, '/.') || $path === '/admin' || str_starts_with($path, '/admin/') || str_starts_with($path, '/admin?')
+        ) {
             return null;
         }
         return $path;
@@ -1619,8 +1627,10 @@ final class App
             return '/admin/updates';
         }
         $request = $this->request();
-        if ($request !== null && $this->panelAddress()->active() && !$this->panelAddress()->onPanelHost($request)
-            && PanelAddress::requestHost($request) !== PanelAddress::hostOf($this->settings()->get('site_url', ''))) {
+        if (
+            $request !== null && $this->panelAddress()->active() && !$this->panelAddress()->onPanelHost($request)
+            && PanelAddress::requestHost($request) !== PanelAddress::hostOf($this->settings()->get('site_url', ''))
+        ) {
             // Moved with its panel address on the old domain: the rest of the panel is out of reach from here.
             $this->session()->remove('intended');
             $this->session()->remove('intended_public');
@@ -1637,8 +1647,10 @@ final class App
 
     public static function adminReturnPath(string $path): ?string
     {
-        if (strlen($path) > 1000 || !mb_check_encoding($path, 'UTF-8') || preg_match('/[\x00-\x20\x7F\\\\]/', $path) === 1
-            || str_contains($path, '//') || ($path !== '/admin' && !str_starts_with($path, '/admin/') && !str_starts_with($path, '/admin?'))) {
+        if (
+            strlen($path) > 1000 || !mb_check_encoding($path, 'UTF-8') || preg_match('/[\x00-\x20\x7F\\\\]/', $path) === 1
+            || str_contains($path, '//') || ($path !== '/admin' && !str_starts_with($path, '/admin/') && !str_starts_with($path, '/admin?'))
+        ) {
             return null;
         }
         $route = (string)strtok($path, '?');

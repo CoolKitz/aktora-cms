@@ -633,9 +633,18 @@ final class Tools
         $this->refuseCode($data, $page, true);
         $proposal = array_intersect_key($data, array_flip(self::PROPOSABLE));
         $rid = $this->app->pages()->propose($id, $proposal, $this->principal['user_id'], 'ai');
-        $this->app->notifier()->proposalCreated('page', $id, $rid, (string)$page['title'], $this->app->pages()->countPending($id),
-            $this->principal['token_name'], $this->principal['username'], [(string)$page['title']], $this->summaryArg($args),
-            in_array('pages:publish', $this->principal['scopes'], true));
+        $this->app->notifier()->proposalCreated(
+            'page',
+            $id,
+            $rid,
+            (string)$page['title'],
+            $this->app->pages()->countPending($id),
+            $this->principal['token_name'],
+            $this->principal['username'],
+            [(string)$page['title']],
+            $this->summaryArg($args),
+            in_array('pages:publish', $this->principal['scopes'], true)
+        );
         return [[
             'id' => $id,
             'status' => (string)$page['status'],
@@ -676,9 +685,17 @@ final class Tools
             $this->app->pages()->applyRevision($id, $rid, $uid, 'published');
             $this->app->notifier()->proposalDecided('page', $id, (string)$page['title'], $rev['user_id'] !== null ? (int)$rev['user_id'] : null, 'applied', $uid);
             $summary = $this->app->notifier()->takeSummary('page', $rid);
-            $this->app->notifier()->aiPublished('page_proposal', 'page:' . $id, (string)$page['title'], $this->principal['token_name'], $this->principal['username'],
-                $changes, $this->summaryArg($args) !== '' ? $this->summaryArg($args) : $summary,
-                $previous > 0 ? '/admin/pages/' . $id . '/revisions/' . $previous . '/diff' : '', '/admin/pages/' . $id . '/revisions');
+            $this->app->notifier()->aiPublished(
+                'page_proposal',
+                'page:' . $id,
+                (string)$page['title'],
+                $this->principal['token_name'],
+                $this->principal['username'],
+                $changes,
+                $this->summaryArg($args) !== '' ? $this->summaryArg($args) : $summary,
+                $previous > 0 ? '/admin/pages/' . $id . '/revisions/' . $previous . '/diff' : '',
+                '/admin/pages/' . $id . '/revisions'
+            );
             $message = PanelText::t('Proposta applicata: la pagina è online.');
         } elseif ($page['status'] === 'published') {
             throw new ToolError(PanelText::t('La pagina è già pubblicata. Per applicare una proposta indica revision_id.'));
@@ -688,8 +705,17 @@ final class Tools
             $data['status'] = 'published';
             $data['translation_group'] = $page['translation_group'];
             $this->app->pages()->update($id, $data, $uid, 'ai');
-            $this->app->notifier()->aiPublished('page_draft', 'page:' . $id, (string)$page['title'], $this->principal['token_name'], $this->principal['username'],
-                [], $this->summaryArg($args), '', '/admin/pages/' . $id . '/edit');
+            $this->app->notifier()->aiPublished(
+                'page_draft',
+                'page:' . $id,
+                (string)$page['title'],
+                $this->principal['token_name'],
+                $this->principal['username'],
+                [],
+                $this->summaryArg($args),
+                '',
+                '/admin/pages/' . $id . '/edit'
+            );
             $message = PanelText::t('Pagina pubblicata.');
         }
         // Online now: a publication date still waiting has nothing left to do.
@@ -869,8 +895,18 @@ final class Tools
         }
         $rule = $this->app->redirects()->find($saved) ?? [];
         $this->app->notFoundLog()->forget((string)($rule['source'] ?? ''));
-        $this->app->notifier()->aiPublished('redirect_saved', 'redirect:' . $saved, '', $this->principal['token_name'], $this->principal['username'],
-            [], '', '', '/admin/redirects', $this->redirectDetails($rule));
+        $this->app->notifier()->aiPublished(
+            'redirect_saved',
+            'redirect:' . $saved,
+            '',
+            $this->principal['token_name'],
+            $this->principal['username'],
+            [],
+            '',
+            '',
+            '/admin/redirects',
+            $this->redirectDetails($rule)
+        );
         return [[
             'id' => $saved,
             'source' => (string)($rule['source'] ?? ''),
@@ -890,8 +926,18 @@ final class Tools
         if ($rule === null || !$this->app->redirects()->delete($id)) {
             throw new ToolError(PanelText::t('Redirect non trovato.'));
         }
-        $this->app->notifier()->aiPublished('redirect_deleted', 'redirect:' . $id, '', $this->principal['token_name'], $this->principal['username'],
-            [], '', '', '/admin/redirects', $this->redirectDetails($rule));
+        $this->app->notifier()->aiPublished(
+            'redirect_deleted',
+            'redirect:' . $id,
+            '',
+            $this->principal['token_name'],
+            $this->principal['username'],
+            [],
+            '',
+            '',
+            '/admin/redirects',
+            $this->redirectDetails($rule)
+        );
         return [['id' => $id, 'message' => PanelText::t('Redirect da {source} eliminato.', ['source' => (string)$rule['source']])], 'redirect', (string)$id];
     }
 
@@ -1227,9 +1273,18 @@ final class Tools
         $this->refuseCode($data, $snippet, false);
         $proposal = array_intersect_key($data, array_flip(self::SNIPPET_PROPOSABLE));
         $rid = $this->app->snippets()->propose($id, $proposal, $this->principal['user_id'], 'ai');
-        $this->app->notifier()->proposalCreated('snippet', $id, $rid, (string)$snippet['name'], $this->app->snippets()->countPending($id),
-            $this->principal['token_name'], $this->principal['username'], array_map(fn($p) => $p['title'], $usedBy), $this->summaryArg($args),
-            in_array('snippets:publish', $this->principal['scopes'], true));
+        $this->app->notifier()->proposalCreated(
+            'snippet',
+            $id,
+            $rid,
+            (string)$snippet['name'],
+            $this->app->snippets()->countPending($id),
+            $this->principal['token_name'],
+            $this->principal['username'],
+            array_map(fn($p) => $p['title'], $usedBy),
+            $this->summaryArg($args),
+            in_array('snippets:publish', $this->principal['scopes'], true)
+        );
         $pages = implode(', ', array_map(fn($p) => $p['title'], $usedBy));
         return [[
             'id' => $id,
@@ -1262,9 +1317,17 @@ final class Tools
         $this->app->snippets()->applyRevision($id, $rid, $this->principal['user_id']);
         $this->app->notifier()->proposalDecided('snippet', $id, (string)$snippet['name'], $rev['user_id'] !== null ? (int)$rev['user_id'] : null, 'applied', $this->principal['user_id']);
         $summary = $this->app->notifier()->takeSummary('snippet', $rid);
-        $this->app->notifier()->aiPublished('snippet', 'snippet:' . $id, (string)$snippet['name'], $this->principal['token_name'], $this->principal['username'],
-            $changes, $this->summaryArg($args) !== '' ? $this->summaryArg($args) : $summary,
-            $previous > 0 ? '/admin/snippets/' . $id . '/revisions/' . $previous . '/diff' : '', '/admin/snippets/' . $id . '/revisions');
+        $this->app->notifier()->aiPublished(
+            'snippet',
+            'snippet:' . $id,
+            (string)$snippet['name'],
+            $this->principal['token_name'],
+            $this->principal['username'],
+            $changes,
+            $this->summaryArg($args) !== '' ? $this->summaryArg($args) : $summary,
+            $previous > 0 ? '/admin/snippets/' . $id . '/revisions/' . $previous . '/diff' : '',
+            '/admin/snippets/' . $id . '/revisions'
+        );
         $this->app->pageCache()->clear();
         return [[
             'id' => $id,
@@ -1321,8 +1384,12 @@ final class Tools
     private function quotaExceeded(string $tool, string $limit): void
     {
         $this->app->audit()->record(
-            $this->principal['user_id'], 'mcp.quota_exceeded', 'token', (string)$this->principal['token_id'],
-            $this->request->ip, $this->request->userAgent(),
+            $this->principal['user_id'],
+            'mcp.quota_exceeded',
+            'token',
+            (string)$this->principal['token_id'],
+            $this->request->ip,
+            $this->request->userAgent(),
             ['tool' => $tool, 'limit' => $limit, 'token_name' => $this->principal['token_name']],
         );
     }

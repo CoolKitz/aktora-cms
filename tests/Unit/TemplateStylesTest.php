@@ -15,9 +15,13 @@ final class TemplateStylesTest extends TestCase
         $found = [];
         $dir = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/templates/admin', \FilesystemIterator::SKIP_DOTS));
         foreach ($dir as $file) {
-            if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php') continue;
+            if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php') {
+                continue;
+            }
             foreach (file($file->getPathname()) ?: [] as $n => $line) {
-                if (preg_match('/<[a-z][^>]*\sstyle="/i', $line)) $found[] = $file->getFilename() . ':' . ($n + 1);
+                if (preg_match('/<[a-z][^>]*\sstyle="/i', $line)) {
+                    $found[] = $file->getFilename() . ':' . ($n + 1);
+                }
             }
         }
         $this->assertSame([], $found, 'style attributes are ignored by the panel CSP: use a class');

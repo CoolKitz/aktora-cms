@@ -67,17 +67,24 @@ final class Attack053Test extends AppTestCase
         $token = $this->app->csrf()->token();
         $page = $this->request('GET', '/contatti', [], self::SCRIPT);
         $this->assertSame(200, $page->status(), 'una pagina pubblica non è bloccata per gli script');
-        $this->assertStringNotContainsString($token, $page->body(),
+        $this->assertStringNotContainsString(
+            $token,
+            $page->body(),
             'La pagina pubblica del plugin contiene il token CSRF della sessione dell\'amministratore (wp_nonce_field → _token): '
-            . 'uno script della pagina lo legge e lo usa per le POST del pannello con Referer /admin falsificato.');
+            . 'uno script della pagina lo legge e lo usa per le POST del pannello con Referer /admin falsificato.'
+        );
     }
 
     /** Il pezzo che rende sfruttabile la fuga: una POST da script con Referer del pannello falsificato passa il guard. */
     public function testScriptPostWithForgedPanelReferrerReachesCsrfCheck(): void
     {
         $this->loginAs($this->adminId);
-        $r = $this->request('POST', '/admin/snippets', ['name' => 'x', 'key' => 'x-a053', 'html' => '<p>x</p>', 'css' => '', 'js' => '', '_token' => $this->app->csrf()->token()],
-            self::SCRIPT + ['Origin' => 'http://localhost', 'Referer' => 'http://localhost/admin/snippets/new']);
+        $r = $this->request(
+            'POST',
+            '/admin/snippets',
+            ['name' => 'x', 'key' => 'x-a053', 'html' => '<p>x</p>', 'css' => '', 'js' => '', '_token' => $this->app->csrf()->token()],
+            self::SCRIPT + ['Origin' => 'http://localhost', 'Referer' => 'http://localhost/admin/snippets/new']
+        );
         $this->assertNotSame(403, $r->status(), 'comportamento attuale: il Referer non distingue uno script della pagina da uno del pannello; la difesa resta il token');
     }
 
