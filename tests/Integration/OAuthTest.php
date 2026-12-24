@@ -278,6 +278,55 @@ final class OAuthTest extends AppTestCase
         $this->assertSame(400, $r->status(), 'localhost and 127.0.0.1 are different registrations');
     }
 
+    public function testConsentLeavesEveryPublishingScopeOff(): void
+    {
+        $client = $this->registerClient();
+        $scope = 'pages:read pages:write pages:publish snippets:read snippets:write snippets:publish offline_access';
+        $r = $this->raw('GET', $this->authorizeUrl($client, ['scope' => $scope]));
+        $this->assertSame(1, preg_match('#/admin/oauth/consent/([a-f0-9]{32})#', $r->body(), $m));
+        $this->loginAs($this->editorId);
+        $page = $this->get('/admin/oauth/consent/' . $m[1])->body();
+        foreach (['pages:read', 'pages:write', 'snippets:read', 'snippets:write'] as $on) {
+            $this->assertMatchesRegularExpression('#value="' . preg_quote($on, '#') . '" checked#', $page, $on);
+        }
+        foreach (['pages:publish', 'snippets:publish'] as $off) {
+            $this->assertStringContainsString('value="' . $off . '"', $page, $off . ' offered');
+            $this->assertDoesNotMatchRegularExpression('#value="' . preg_quote($off, '#') . '" checked#', $page, $off . ' not preselected');
+        }
+        $this->assertStringContainsString('per le pagine e per i frammenti', $page);
+    }
+
+    public function testConsentWithoutPublishingScopesHasNoPublishingNote(): void
+    {
+        $client = $this->registerClient();
+        $r = $this->raw('GET', $this->authorizeUrl($client, ['scope' => 'pages:read snippets:read']));
+        preg_match('#/admin/oauth/consent/([a-f0-9]{32})#', $r->body(), $m);
+        $this->loginAs($this->editorId);
+        $this->assertStringNotContainsString('disattivato di proposito', $this->get('/admin/oauth/consent/' . $m[1])->body());
+    }
+
+    public function testEveryScopeThatPublishesIsInThePublishingList(): void
+    {
+        // A scope added later with the publish_pages capability must not be preselected by mistake.
+        /** @var array<string, array{capability:string}> $all */
+        $all = (new \ReflectionClassConstant(\Aktora\Mcp\Scopes::class, 'SCOPES'))->getValue();
+        $publishing = array_keys(array_filter($all, static fn(array $d): bool => $d['capability'] === 'publish_pages'));
+        sort($publishing);
+        $list = \Aktora\Mcp\Scopes::PUBLISHING;
+        sort($list);
+        $this->assertSame($list, $publishing);
+    }
+
+    public function testNewTokenFormPreselectsNoPublishingScope(): void
+    {
+        $this->loginAs($this->editorId);
+        $page = $this->get('/admin/ai-access')->body();
+        foreach (\Aktora\Mcp\Scopes::PUBLISHING as $s) {
+            $this->assertStringContainsString('value="' . $s . '"', $page);
+            $this->assertDoesNotMatchRegularExpression('#value="' . preg_quote($s, '#') . '" checked#', $page, $s);
+        }
+    }
+
     public function testConsentNeedsLoginSudoCsrfAndIsSingleUse(): void
     {
         $client = $this->registerClient();

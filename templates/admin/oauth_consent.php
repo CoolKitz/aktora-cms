@@ -21,9 +21,11 @@
   <?php if ($offered): ?>
   <label><?= $e($t('Permessi')) ?></label>
   <?php foreach ($offered as $s): ?>
-    <label class="check"><input type="checkbox" name="scopes[]" value="<?= $e($s) ?>" <?= $s === 'pages:publish' ? '' : 'checked' ?>> <span><?= $e($scopeLabel($s)) ?></span></label>
+    <label class="check"><input type="checkbox" name="scopes[]" value="<?= $e($s) ?>" <?= in_array($s, \Aktora\Mcp\Scopes::PUBLISHING, true) ? '' : 'checked' ?>> <span><?= $e($scopeLabel($s)) ?></span></label>
   <?php endforeach; ?>
-  <p class="help"><?= $e($t('Pubblicare è disattivato di proposito: attivalo solo se vuoi che l\'assistente possa mettere online le pagine da solo.')) ?></p>
+  <?php if (array_intersect($offered, \Aktora\Mcp\Scopes::PUBLISHING) !== []): ?>
+  <p class="help"><?= $e($t('Pubblicare è disattivato di proposito, per le pagine e per i frammenti: attivalo solo se vuoi che l\'assistente possa mettere online da solo le pagine e le modifiche ai frammenti già usati da pagine pubblicate.')) ?></p>
+  <?php endif; ?>
   <?php else: ?>
   <div class="flash flash-error"><?= $e($t('Il tuo ruolo non può concedere nessuno dei permessi richiesti.')) ?></div>
   <?php endif; ?>

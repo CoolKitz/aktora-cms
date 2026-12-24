@@ -183,7 +183,7 @@ return [
     'Questo indirizzo è sul tuo computer: è normale per Claude Code, ma qualunque programma locale potrebbe usarlo. Autorizza solo se hai appena avviato tu il collegamento.' => 'This address is on your computer: that is normal for Claude Code, but any local program could use it. Authorize only if you just started the connection yourself.',
     'Hai già il numero massimo di applicazioni collegate: scollegane una in Accesso AI.' => 'You already have the maximum number of connected applications: disconnect one in AI access.',
     'Permessi' => 'Permissions',
-    'Pubblicare è disattivato di proposito: attivalo solo se vuoi che l\'assistente possa mettere online le pagine da solo.' => 'Publishing is off on purpose: turn it on only if you want the assistant to be able to put pages online by itself.',
+    'Pubblicare è disattivato di proposito, per le pagine e per i frammenti: attivalo solo se vuoi che l\'assistente possa mettere online da solo le pagine e le modifiche ai frammenti già usati da pagine pubblicate.' => 'Publishing is off on purpose, for pages and for fragments: turn it on only if you want the assistant to be able to put online by itself pages and changes to fragments already used by published pages.',
     'Il tuo ruolo non può concedere nessuno dei permessi richiesti.' => 'Your role cannot grant any of the requested permissions.',
     'Autorizza' => 'Authorize',
     'Rifiuta' => 'Deny',
