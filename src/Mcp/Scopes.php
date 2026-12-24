@@ -27,6 +27,12 @@ final class Scopes
         'snippets:publish' => ['capability' => 'publish_pages', 'label' => 'Applicare le proposte sui frammenti già usati da pagine pubblicate'],
     ];
 
+    /**
+     * Scopes that put something online without a person approving it: never preselected in a screen that grants
+     * permissions (the OAuth consent, a new token). Every scope that needs publish_pages belongs here.
+     */
+    public const PUBLISHING = ['pages:publish', 'snippets:publish'];
+
     /** @return list<string> */
     public static function all(): array
     {

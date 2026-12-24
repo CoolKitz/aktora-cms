@@ -6,6 +6,11 @@ La data è quella in cui la versione è stata completata nel codice. Le versioni
 
 ## [Non ancora pubblicato]
 
+## [0.64.2] - 2026-12-25
+
+### Corretto
+- Autorizzazione di un'applicazione AI (OAuth): il permesso `snippets:publish`, che applica subito le proposte ai frammenti usati da pagine pubblicate, non è più preselezionato. Come `pages:publish`, va acceso a mano; la nota sotto l'elenco ora vale per pagine e frammenti.
+
 ## [0.64.1] - 2026-12-24
 
 ### Corretto

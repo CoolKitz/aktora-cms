@@ -30,7 +30,8 @@ claude mcp add --transport http aktora https://tuosito.it/mcp --header "Authoriz
 **Bozze e proposte:**
 - le pagine create dall'AI nascono in bozza;
 - le modifiche a una pagina pubblicata, o a un frammento usato da una pagina pubblicata, diventano **proposte**, che una persona vede in anteprima e approva;
-- pubblicare richiede `pages:publish`.
+- pubblicare una pagina, o applicare una proposta, richiede `pages:publish`; applicare una proposta a un frammento usato da pagine pubblicate richiede `snippets:publish`;
+- questi due permessi di pubblicazione non sono mai preselezionati: né nella schermata di autorizzazione di un'applicazione (OAuth), né nella creazione di un token. Chi li vuole li accende a mano.
 
 **Restano fuori dall'MCP per scelta**: utenti, impostazioni, plugin, backup, privacy.
 
