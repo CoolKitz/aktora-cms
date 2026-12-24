@@ -162,7 +162,7 @@ return [
     'Backup automatici' => 'Automatic backups',
     'Un backup al giorno sul server' => 'One backup a day on the server',
     'Quanti backup automatici conservare' => 'How many automatic backups to keep',
-    'Senza cron: il backup parte alla prima visita dell\'area admin dopo 24 ore. Con un cron: {command}. Ultimo backup: {last}.' => 'Without cron: the backup starts at the first visit to the admin area after 24 hours. With a cron: {command}. Last backup: {last}.',
+    'Un backup automatico al giorno, nel fuso orario del sito: senza cron parte alla prima visita dell\'area admin del giorno; con un cron, alla sua chiamata ({command}). I backup manuali e quelli fatti prima di un aggiornamento non lo sostituiscono. Ultimo backup: {last}.' => 'One automatic backup a day, in the site\'s time zone: without cron it starts at the first visit to the admin area that day; with a cron, when it calls ({command}). Manual backups and those taken before an update do not replace it. Last backup: {last}.',
     'I backup sul server non proteggono da un guasto dell\'hosting: scarica periodicamente un backup con password.' => 'Backups on the server do not protect you from a hosting failure: download a password backup from time to time.',
     'Backup disponibili' => 'Available backups',
     'Carica backup' => 'Upload backup',

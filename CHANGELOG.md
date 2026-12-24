@@ -6,6 +6,12 @@ La data è quella in cui la versione è stata completata nel codice. Le versioni
 
 ## [Non ancora pubblicato]
 
+## [0.64.1] - 2026-12-24
+
+### Corretto
+- Manutenzione giornaliera e backup automatico: girano una volta per giorno di calendario, nel fuso orario del sito, invece che ogni 24 ore piene. Con un cron dell'hosting che chiama il sito una volta al giorno (come Ionos) non saltano più un giorno quando il giorno prima sono partiti da una visita al pannello, quando il cron arriva con qualche secondo d'anticipo o nel giorno del passaggio all'ora legale.
+- Un backup manuale, o quello fatto prima di un aggiornamento, non impedisce più il backup automatico del giorno.
+
 ## [0.64.0] - 2026-12-23
 
 ### Cambiato
