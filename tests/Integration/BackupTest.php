@@ -171,7 +171,7 @@ final class BackupTest extends AppTestCase
         $this->app->settings()->set('backup_auto', '1');
         $this->app->settings()->set('backup_keep', '2');
         for ($i = 0; $i < 3; $i++) {
-            $this->app->settings()->set('backup_last', '0');
+            $this->app->settings()->set('backup_auto_last', '1'); // a day long gone
             $summary = $this->app->maintenance()->run();
             $this->assertSame(1, $summary['backup']);
             sleep(1);

@@ -23,7 +23,7 @@
     <label class="check"><input type="checkbox" name="backup_auto" value="1" <?= $auto ? 'checked' : '' ?>> <?= $e($t('Un backup al giorno sul server')) ?></label>
     <label for="backup_keep"><?= $e($t('Quanti backup automatici conservare')) ?></label>
     <input type="number" id="backup_keep" name="backup_keep" min="1" max="60" value="<?= (int)$keep ?>">
-    <p class="help"><?= $th('Senza cron: il backup parte alla prima visita dell\'area admin dopo 24 ore. Con un cron: {command}. Ultimo backup: {last}.', ['command' => '<code>php bin/aktora maintenance:run</code>', 'last' => $last ? $e($time->format(gmdate('Y-m-d H:i:s', $last))) : $e($t('mai'))]) ?></p>
+    <p class="help"><?= $th('Un backup automatico al giorno, nel fuso orario del sito: senza cron parte alla prima visita dell\'area admin del giorno; con un cron, alla sua chiamata ({command}). I backup manuali e quelli fatti prima di un aggiornamento non lo sostituiscono. Ultimo backup: {last}.', ['command' => '<code>php bin/aktora maintenance:run</code>', 'last' => $last ? $e($time->format(gmdate('Y-m-d H:i:s', $last))) : $e($t('mai'))]) ?></p>
     <p class="help"><?= $e($t('I backup sul server non proteggono da un guasto dell\'hosting: scarica periodicamente un backup con password.')) ?></p>
     <div class="actions"><button class="btn btn-ghost" type="submit"><?= $e($t('Salva')) ?></button></div>
   </form>

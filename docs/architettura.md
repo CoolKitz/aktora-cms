@@ -71,5 +71,7 @@ Nome, cartella del marchio, server degli aggiornamenti predefinito e User-Agent 
 - `user:create` crea un utente;
 - `user:reset-2fa` azzera la verifica in due passaggi di un utente;
 - `backup:create`, `backup:restore`;
-- `maintenance:run`, per un cron giornaliero;
+- `maintenance:run` esegue subito la manutenzione giornaliera (il backup automatico solo se oggi non è ancora stato fatto);
 - `cron`, per i lavori periodici e gli aggiornamenti automatici.
+
+**Manutenzione giornaliera** (`src/Core/Maintenance.php`: conservazione dei dati, pulizie, email dell'Hub, backup automatico). Gira al massimo **una volta per giorno di calendario, nel fuso orario del sito**, non ogni 24 ore piene: la fa partire la prima occasione del giorno, cioè una visita al pannello, `bin/aktora cron` o il cron web. Così un cron dell'hosting che chiama una volta al giorno (per esempio alle 3) non salta un giorno se il giorno prima la manutenzione è partita da una visita alle 15, se arriva qualche secondo in anticipo o se il giorno ha 23 ore (ora legale). La presa è atomica (`maintenance_last`, confronto e scrittura in una sola istruzione): due richieste contemporanee non la fanno partire due volte. Il backup automatico segue la stessa regola con un'impostazione sua (`backup_auto_last`): i backup manuali e quelli fatti prima di un aggiornamento aggiornano solo «Ultimo backup» (`backup_last`) e non lo sostituiscono. Nei siti aggiornati da una versione precedente, che non hanno ancora `backup_auto_last`, il valore si ricava una volta dall'archivio automatico più recente, così il giorno dell'aggiornamento non si aggiunge un secondo backup automatico. Le rotazioni non cambiano: si conservano `backup_keep` backup automatici e gli ultimi 5 fatti prima di un aggiornamento.

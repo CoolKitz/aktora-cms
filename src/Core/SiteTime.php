@@ -34,6 +34,12 @@ final class SiteTime
         return $this->zone->getName();
     }
 
+    /** The calendar day ("Y-m-d") of a Unix time in the site zone: the unit of the daily jobs. */
+    public function day(int $timestamp): string
+    {
+        return (new \DateTimeImmutable('@' . $timestamp))->setTimezone($this->zone)->format('Y-m-d');
+    }
+
     /** "17 nov 2026, 22:26" in the site zone; '' for an empty or unreadable value. */
     public function format(?string $utc, bool $seconds = false): string
     {
