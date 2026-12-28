@@ -35,6 +35,22 @@ final class InstallerTest extends TestCase
         return $app->handle($req);
     }
 
+    public function testInstallFromTheReleasePackageWithoutConfigAndStorage(): void
+    {
+        // The release zip has no config/ and no storage/: the installer makes them.
+        exec('rm -rf ' . escapeshellarg($this->root . '/config') . ' ' . escapeshellarg($this->root . '/storage'));
+        $page = $this->hit('GET');
+        $this->assertSame(200, $page->status());
+        $this->assertDirectoryExists($this->root . '/config');
+        $this->assertSame('0750', substr(sprintf('%o', fileperms($this->root . '/config')), -4));
+        $this->assertFileExists($this->root . '/storage/install.key');
+        $this->assertStringNotContainsString('class="dot "', $page->body(), 'no required check fails');
+        $key = trim((string)file_get_contents($this->root . '/storage/install.key'));
+        $ok = $this->hit('POST', ['install_key' => $key, 'driver' => 'sqlite', 'site_name' => 'Test', 'email' => 'admin@example.com', 'username' => 'admin', 'password' => 'Install-Passw0rd-OK']);
+        $this->assertSame(200, $ok->status(), strip_tags($ok->body()));
+        $this->assertFileExists($this->root . '/config/config.php');
+    }
+
     public function testInstallFlow(): void
     {
         $app = new App([], $this->root);
