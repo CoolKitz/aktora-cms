@@ -131,6 +131,12 @@ final class ProposalNotifier
         $path = ($type === 'page' ? '/admin/pages/' : '/admin/snippets/') . $id . '/revisions';
         $baseUrl = $this->app->panelAddress()->base();
         $byAi = $assistant !== '';
+        if ($byAi) {
+            // Names an assistant chose (titles, its own name): shown, never a link to click.
+            $title = self::defang($title);
+            $assistant = self::defang($assistant);
+            $affects = array_map(self::defang(...), $affects);
+        }
         $page = $type === 'page';
         $vars = ['title' => $title, 'site' => $site];
         $batches = [];
@@ -258,7 +264,8 @@ final class ProposalNotifier
         $limiter->consume('notify-published', $target, 1, self::PER_TARGET_WINDOW);
         $limiter->consume('notify-proposal-all', 'site', 1, 3600);
 
-        $title = self::clean($title);
+        $title = self::defang(self::clean($title));
+        $assistant = self::defang($assistant);
         $summary = self::summary($summary);
         $site = self::clean($this->app->settings()->get('site_name', \Aktora\Core\Brand::NAME));
         $baseUrl = $this->app->panelAddress()->base();
@@ -398,8 +405,19 @@ final class ProposalNotifier
         $text = (string)preg_replace('/\n{3,}/', "\n\n", $text);
         // Mail programs turn addresses in plain text into links: an assistant misled by a page it read must not be
         // able to send the approvers, from the site's own address, a link to click. Shown, not clickable.
-        $text = (string)preg_replace(['#([a-z][a-z0-9+.-]*):/{1,2}#i', '/\bwww\./i', '/@/'], ['$1[://]', 'www[.]', '[@]'], $text);
-        return mb_substr($text, 0, self::SUMMARY_MAX);
+        $text = (string)preg_replace(['#([a-z][a-z0-9+.-]*):[/\\\\]{1,2}#i', '/@/'], ['$1[://]', '[@]'], $text);
+        return mb_substr(self::defang($text), 0, self::SUMMARY_MAX);
+    }
+
+    /**
+     * Text an assistant chose, for an email: what reads as a domain is not one any more ("aktora-verifica[.]com"),
+     * because mail programs turn bare domains into links too (no "https://" needed), and so are the dots that some
+     * programs take for one (。．｡). Other text is left as it is.
+     */
+    public static function defang(string $text): string
+    {
+        $text = (string)preg_replace('/[\x{3002}\x{FF0E}\x{FF61}]/u', '[.]', $text);
+        return (string)preg_replace('/(?<=[\p{L}\p{N}-])\.(?=\p{L}[\p{L}\p{N}-]*)/u', '[.]', $text);
     }
 
     /**

@@ -254,9 +254,50 @@ final class ProposalNotifyTest extends AppTestCase
         $this->assertStringNotContainsString('https://', $clean);
         $this->assertStringNotContainsString('www.evil', $clean);
         $this->assertStringNotContainsString('@evil', $clean);
-        $this->assertStringContainsString('https[://]evil.example/login', $clean);
+        $this->assertStringContainsString('https[://]evil[.]example/login', $clean);
         $this->assertStringContainsString('[U+202E]', $clean);
         $this->assertLessThanOrEqual(\Aktora\Notify\ProposalNotifier::SUMMARY_MAX, mb_strlen(\Aktora\Notify\ProposalNotifier::summary(str_repeat('x', 5000))));
+    }
+
+    public function testBareDomainsAreNotClickableEither(): void
+    {
+        // Mail programs link a bare domain too: no "https://" needed.
+        foreach (
+            [
+                'Conferma su aktora-verifica.com/accesso' => 'aktora-verifica[.]com/accesso',
+                'http:\\\\evil.example' => 'http[://]evil[.]example',
+                "vai a evil\u{3002}example" => 'evil[.]example',
+                "vai a evil\u{FF0E}example" => 'evil[.]example',
+                'ftp.evil.example' => 'ftp[.]evil[.]example',
+            ] as $in => $out
+        ) {
+            $this->assertStringContainsString($out, \Aktora\Notify\ProposalNotifier::summary($in), $in);
+        }
+        // Ordinary text stays as it is.
+        $this->assertSame('Prezzo 3.14 euro. Poi il resto, v1.2', \Aktora\Notify\ProposalNotifier::summary('Prezzo 3.14 euro. Poi il resto, v1.2'));
+    }
+
+    public function testTitleAndNameChosenByTheAssistantAreNotClickable(): void
+    {
+        $this->enable();
+        $t = $this->app->tokens()->create($this->editorId, 'Assistente di verifica-aktora.com', ['pages:read', 'pages:write', 'pages:publish'], null)['token'];
+        $draft = $this->app->pages()->create(['title' => 'Accedi su verifica-aktora.com', 'slug' => 'accedi', 'status' => 'draft', 'html' => '<p>x</p>', 'lang' => 'it'], $this->editorId);
+        $this->call($t, 'publish_page', ['id' => $draft]);
+        $this->app->runDeferred();
+        $this->assertCount(1, $this->sent);
+        $this->assertStringContainsString('verifica-aktora[.]com', $this->sent[0]['subject']);
+        $this->assertStringNotContainsString('verifica-aktora.com', $this->sent[0]['subject']);
+        $this->assertStringNotContainsString('verifica-aktora.com', $this->sent[0]['body'], 'title and assistant name, both parts');
+
+        // A proposal email (the assistant cannot publish fragments here: it goes at once).
+        $this->sent = [];
+        $id = $this->app->pages()->create(['title' => 'Promo su sconti.example', 'slug' => 'promo', 'status' => 'published', 'html' => '<p>a</p>', 'lang' => 'it'], $this->editorId);
+        $writer = $this->app->tokens()->create($this->editorId, 'Bot di evil.example', ['pages:read', 'pages:write'], null)['token'];
+        $this->call($writer, 'update_page', ['id' => $id, 'html' => '<p>b</p>']);
+        $this->app->runDeferred();
+        $this->assertNotSame([], $this->sent);
+        $this->assertStringNotContainsString('sconti.example', $this->sent[0]['subject'] . $this->sent[0]['body']);
+        $this->assertStringNotContainsString('evil.example', $this->sent[0]['body']);
     }
 
     public function testAnAssistantWithoutPublishingStillSendsTheProposalAtOnce(): void
