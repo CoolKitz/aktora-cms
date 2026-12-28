@@ -6,6 +6,9 @@ La data è quella in cui la versione è stata completata nel codice. Le versioni
 
 ## [Non ancora pubblicato]
 
+### Cambiato
+- Server degli aggiornamenti: quando la chiave di un sito viene disattivata dall'Hub, il suo rapporto tecnico viene cancellato.
+
 ## [0.64.3] - 2026-12-28
 
 ### Sicurezza

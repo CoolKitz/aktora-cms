@@ -318,6 +318,13 @@ declare(strict_types=1);
                     $dropCommand($in['id']);
                 }
             }
+            // A key switched off: the site's technical report goes with it (the privacy notice for the testers says so).
+            if ($action === 'set_active' && ($in['active'] ?? null) === false && is_string($in['id'] ?? null)) {
+                $update('reports.json', static function (array $all) use ($in): array {
+                    unset($all[$in['id']]);
+                    return [$all, null];
+                });
+            }
             $json(['ok' => true]);
             return;
         }

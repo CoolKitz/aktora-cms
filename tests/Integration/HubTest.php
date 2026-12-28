@@ -460,10 +460,15 @@ final class HubTest extends AppTestCase
         $this->assertSame(200, $this->action(['action' => 'edit_key', 'id' => 'sito-a', 'name' => "Sito\u{202E}A\u{200B}B\u{0085}"])['status']);
         $this->assertSame('Sito A B', preg_replace('/\s+/', ' ', array_column($this->stored('keys.json')['keys'], null, 'id')['sito-a']['name']), 'no invisible characters');
 
-        // Commands that can no longer be carried out go.
+        // Commands that can no longer be carried out go, and so does the technical report of a key switched off.
         $this->action(['action' => 'command', 'ids' => ['sito-a'], 'version' => '1.1.0']);
+        $this->assertSame(200, $this->call('POST', '/v1/report', ['X-Aktora-Key: ' . self::KEY_A], (string)json_encode(['version' => '1.0.0', 'channel' => 'stable']))['status']);
+        $this->assertArrayHasKey('sito-a', $this->stored('reports.json'));
+        $this->action(['action' => 'set_hold', 'id' => 'sito-a', 'hold' => true]);
+        $this->assertArrayHasKey('sito-a', $this->stored('reports.json'), 'a hold keeps the report');
         $this->action(['action' => 'set_active', 'id' => 'sito-a', 'active' => false]);
         $this->assertArrayNotHasKey('sito-a', $this->stored('commands.json'), 'gone with the key switched off');
+        $this->assertArrayNotHasKey('sito-a', $this->stored('reports.json'), 'the report goes with the key switched off');
         $this->action(['action' => 'set_active', 'id' => 'sito-a', 'active' => true]);
         $this->action(['action' => 'command', 'ids' => ['sito-a'], 'version' => '1.1.0']);
         $this->action(['action' => 'edit_key', 'id' => 'sito-a', 'preview' => false]);
