@@ -6,6 +6,11 @@ La data è quella in cui la versione è stata completata nel codice. Le versioni
 
 ## [Non ancora pubblicato]
 
+## [0.64.4] - 2026-12-28
+
+### Corretto
+- Installazione dal pacchetto di rilascio: l'installer crea da solo le cartelle `config/` e `storage/`, che il pacchetto non contiene. Prima la procedura si fermava sul controllo «Cartella config/ scrivibile» e il codice d'installazione non veniva creato.
+
 ### Cambiato
 - Server degli aggiornamenti: quando la chiave di un sito viene disattivata dall'Hub, il suo rapporto tecnico viene cancellato.
 
