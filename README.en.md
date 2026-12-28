@@ -8,6 +8,9 @@
 
 *[Italiano](README.md)*
 
+> [!NOTE]
+> **Private beta, 15 February – 12 April 2027**: 4 places, free, for people who build websites; held in Italian. [Apply here](https://aktora.maurovallotti.it/beta).
+
 A lightweight, security-minded CMS for websites written in HTML, CSS and JavaScript, also with the help of an AI assistant. It installs over FTP on ordinary shared hosting.
 
 - **Pages made of code**, with no themes or visual builders: every page has its own HTML, CSS, JavaScript and head. Shared parts are reusable snippets.
