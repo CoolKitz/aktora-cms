@@ -6,6 +6,11 @@ La data è quella in cui la versione è stata completata nel codice. Le versioni
 
 ## [Non ancora pubblicato]
 
+## [0.64.3] - 2026-12-28
+
+### Sicurezza
+- Email delle modifiche fatte da un assistente AI: nella spiegazione dell'assistente, nel titolo della pagina o del frammento e nel nome dell'assistente nessun indirizzo resta cliccabile, nemmeno un dominio scritto senza `https://`, che i programmi di posta trasformano comunque in link.
+
 ## [0.64.2] - 2026-12-25
 
 ### Corretto

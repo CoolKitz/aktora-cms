@@ -49,6 +49,11 @@ final class PanelIsolationTest extends AppTestCase
         $this->assertSame(200, $this->get('/admin/users')->status(), 'browsers without Sec-Fetch-*');
         $this->assertSame(200, $this->request('GET', '/chi-siamo', [], $script)->status(), 'public addresses are not concerned');
         $this->assertSame(403, $this->request('GET', '/sw.js', [], ['Service-Worker' => 'script'])->status(), 'no service workers');
+        // Addresses whose answer a plugin shapes (its content type too, with the "headers" permission): /wp-ajax sits at
+        // the root, where a service worker would control the whole site, panel included.
+        foreach (['/wp-ajax?action=x', '/plugins/demo/sw.js', '/converto/sw.js', '/admin/plugins/post?action=x', '/media/1/x.js'] as $path) {
+            $this->assertSame(403, $this->request('GET', $path, [], ['Service-Worker' => 'script'])->status(), 'no service worker from ' . $path);
+        }
     }
 
     public function testPanelAndPagesLiveInDifferentWindowGroups(): void
