@@ -37,4 +37,6 @@ for _ in $(seq 1 60); do
 done
 echo "MariaDB $(docker exec "$NAME" mariadb -uroot -p"$PASS" -N -e 'SELECT VERSION()')"
 
-AKTORA_TEST_DB="mysql://root:$PASS@127.0.0.1:$PORT" exec vendor/bin/phpunit --display-deprecations "$@"
+# The same memory as the CI (memory_limit=1G): with the 128M of a default php.ini the image tests can be refused
+# halfway through the suite, when the memory already in use leaves no room for decoding a large photo.
+AKTORA_TEST_DB="mysql://root:$PASS@127.0.0.1:$PORT" exec php -d memory_limit=1G -d max_execution_time=0 vendor/bin/phpunit --display-deprecations "$@"
